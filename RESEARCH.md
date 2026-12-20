@@ -10,6 +10,16 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Searching both sampling phases
+
+[Two-to-one sampling](https://github.com/groovybits/ffmpeg-phalign/blob/c2f810a3024c70ba6ce21eda32f84e2c22c9a104/STRIDE.md) · [Motion across regions](https://github.com/groovybits/ffmpeg-phalign/blob/c2f810a3024c70ba6ce21eda32f84e2c22c9a104/TILE-MOTION.md) · [Compression and picture identity](https://github.com/groovybits/ffmpeg-phalign/blob/c2f810a3024c70ba6ce21eda32f84e2c22c9a104/RESIDUAL.md)
+
+We tried both sampling phases on 40 clean generated comparisons. The baseline found 257/1,600 pairs. The two extra searches proposed another 1,150 correct pairs and zero wrong ones. Adding a single 5% blend per clip exposed 29 additional wrong matches. Use the proposals to study timing. Keep them out of fidelity measurements.
+
+A separate five-position motion warning flagged 44 of 1,319 wrong pairs and zero of 4,501 correct pairs across 120 comparisons, all 44 in two scene families. In a small-edit test, nine of 108 distinct changed inputs decoded identically to their controls over all 80 pictures. The studies overlap. Neither the numbers nor the encoder settings represent an overall accuracy rate.
+
+The standalone CLI and the Rust-backed FFmpeg filter agreed in both orders. The experimental rules run offline in Python. Bridge.7 and its defaults are unchanged.
+
 ## December 20, 2026 · When blending starts again
 
 [Blend and compression study](https://github.com/groovybits/ffmpeg-phalign/blob/3e0dc3ecade02aa4b789c07ea9a50d34ef14d40e/BLEND-GRID.md) · [Restart and alternating-frame tests](https://github.com/groovybits/ffmpeg-phalign/blob/3e0dc3ecade02aa4b789c07ea9a50d34ef14d40e/RESTART.md) · [Per-pair evidence](https://github.com/groovybits/ffmpeg-phalign/blob/3e0dc3ecade02aa4b789c07ea9a50d34ef14d40e/blend-restart.json)
