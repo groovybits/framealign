@@ -1,5 +1,7 @@
 # FrameAlign
 
+Created by **Christi Kennedy** · [Try the interactive frame map](https://ensomnia.net/lab/#framealign)
+
 A Rust command-line experiment for finding corresponding pictures across two encodes. A dropped frame and a later insert can leave two files with identical frame counts. Comparing those files by frame number would put every comparison between the edits out of sync.
 
 **Preview 0.1.0** measures correspondence and leaves uncertain pictures unpaired. It does not grade quality, change either file, or control an encoder.
