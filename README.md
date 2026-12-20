@@ -59,6 +59,21 @@ target/release/framealign --phash mean64 --temporal --sadd --check-phase --recov
 
 The comparison checks both directions for every pair of inputs. See the [recorded results](phase-results.json) and [research log](RESEARCH.md) for the remaining boundary errors.
 
+#### Does blend length matter?
+
+```sh
+python3 phase_edges.py target/release/framealign --json edge-run.json
+```
+
+The [follow-up data](phase-edges.json) come from a moving chart and a chart with a second moving object. The test mixes 25% of the preceding or following frame into a run of five or 21 pictures. It compares the same source encoded at H.264 CRF 28 and 41 in both orders. The first and last mixed pictures are edges. Other mixed pictures are interior.
+
+| Blend length | Eligible | Correct before → after | False accepts before → after | Remaining edge / interior |
+| --- | ---: | ---: | ---: | ---: |
+| 5 frames | 728 | 612 → 605 | 13 → 12 | 5 / 7 |
+| 21 frames | 600 | 514 → 508 | 31 → 6 | 0 / 6 |
+
+All 18 remaining false accepts occurred at CRF 41 and paired pictures at the correct time. Thirteen were inside the run. Phase review also rejected 13 genuine matches, six of them more than five frames outside a blend. A boundary correction alone would leave most errors in this set. The next test should distinguish compression from a fractional offset across different regions of a picture and check runs shorter than the support window.
+
 ## Match slow motion across resolutions
 
 In a slow pan, neighboring frames sometimes look more alike than two encodes of the same picture. I use `--temporal` to examine the motion over 13 pictures when the default tracker leaves an ambiguous gap. It checks the proposed offset in both directions and rejects conflicting evidence, repeated grids and apparent fractional-frame shifts. It can reject an isolated inexact match without sufficient support. This pass is experimental and off by default.

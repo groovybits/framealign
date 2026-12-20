@@ -1,0 +1,432 @@
+{
+  "binary_sha256": "0820f505d68497421e48bd2a3de5e6725c510860df77e4594325d2224a2fe585",
+  "rows": [
+    {
+      "scene": "pan",
+      "start": 31,
+      "length": 5,
+      "offset": -1,
+      "crf": 28,
+      "eligible": 91,
+      "mix": {
+        "correct": 88,
+        "missed": 3,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 88,
+        "missed": 3,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "pan",
+      "start": 31,
+      "length": 5,
+      "offset": -1,
+      "crf": 41,
+      "eligible": 91,
+      "mix": {
+        "correct": 59,
+        "missed": 32,
+        "edge": 1,
+        "interior": 1,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 57,
+        "missed": 34,
+        "edge": 1,
+        "interior": 1,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [
+        38,
+        40
+      ],
+      "remaining_blends": [
+        31,
+        33
+      ]
+    },
+    {
+      "scene": "pan",
+      "start": 31,
+      "length": 5,
+      "offset": 1,
+      "crf": 28,
+      "eligible": 91,
+      "mix": {
+        "correct": 87,
+        "missed": 4,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 87,
+        "missed": 4,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "pan",
+      "start": 31,
+      "length": 5,
+      "offset": 1,
+      "crf": 41,
+      "eligible": 91,
+      "mix": {
+        "correct": 45,
+        "missed": 46,
+        "edge": 1,
+        "interior": 3,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 45,
+        "missed": 46,
+        "edge": 1,
+        "interior": 3,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": [
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "scene": "pan",
+      "start": 27,
+      "length": 21,
+      "offset": -1,
+      "crf": 28,
+      "eligible": 75,
+      "mix": {
+        "correct": 74,
+        "missed": 1,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 74,
+        "missed": 1,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "pan",
+      "start": 27,
+      "length": 21,
+      "offset": -1,
+      "crf": 41,
+      "eligible": 75,
+      "mix": {
+        "correct": 50,
+        "missed": 25,
+        "edge": 0,
+        "interior": 4,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 50,
+        "missed": 25,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "pan",
+      "start": 27,
+      "length": 21,
+      "offset": 1,
+      "crf": 28,
+      "eligible": 75,
+      "mix": {
+        "correct": 73,
+        "missed": 2,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 73,
+        "missed": 2,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "pan",
+      "start": 27,
+      "length": 21,
+      "offset": 1,
+      "crf": 41,
+      "eligible": 75,
+      "mix": {
+        "correct": 43,
+        "missed": 32,
+        "edge": 0,
+        "interior": 5,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 43,
+        "missed": 32,
+        "edge": 0,
+        "interior": 5,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": [
+        29,
+        30,
+        32,
+        34,
+        36
+      ]
+    },
+    {
+      "scene": "object",
+      "start": 31,
+      "length": 5,
+      "offset": -1,
+      "crf": 28,
+      "eligible": 91,
+      "mix": {
+        "correct": 91,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 91,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "object",
+      "start": 31,
+      "length": 5,
+      "offset": -1,
+      "crf": 41,
+      "eligible": 91,
+      "mix": {
+        "correct": 76,
+        "missed": 15,
+        "edge": 2,
+        "interior": 1,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 74,
+        "missed": 17,
+        "edge": 1,
+        "interior": 1,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [
+        29,
+        37
+      ],
+      "remaining_blends": [
+        33,
+        35
+      ]
+    },
+    {
+      "scene": "object",
+      "start": 31,
+      "length": 5,
+      "offset": 1,
+      "crf": 28,
+      "eligible": 91,
+      "mix": {
+        "correct": 91,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 91,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "object",
+      "start": 31,
+      "length": 5,
+      "offset": 1,
+      "crf": 41,
+      "eligible": 91,
+      "mix": {
+        "correct": 75,
+        "missed": 16,
+        "edge": 2,
+        "interior": 2,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 72,
+        "missed": 19,
+        "edge": 2,
+        "interior": 2,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [
+        64,
+        65,
+        67
+      ],
+      "remaining_blends": [
+        31,
+        32,
+        33,
+        35
+      ]
+    },
+    {
+      "scene": "object",
+      "start": 27,
+      "length": 21,
+      "offset": -1,
+      "crf": 28,
+      "eligible": 75,
+      "mix": {
+        "correct": 75,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 75,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "object",
+      "start": 27,
+      "length": 21,
+      "offset": -1,
+      "crf": 41,
+      "eligible": 75,
+      "mix": {
+        "correct": 64,
+        "missed": 11,
+        "edge": 2,
+        "interior": 8,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 60,
+        "missed": 15,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [
+        48,
+        70,
+        72,
+        78
+      ],
+      "remaining_blends": []
+    },
+    {
+      "scene": "object",
+      "start": 27,
+      "length": 21,
+      "offset": 1,
+      "crf": 28,
+      "eligible": 75,
+      "mix": {
+        "correct": 75,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 75,
+        "missed": 0,
+        "edge": 0,
+        "interior": 0,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [],
+      "remaining_blends": []
+    },
+    {
+      "scene": "object",
+      "start": 27,
+      "length": 21,
+      "offset": 1,
+      "crf": 41,
+      "eligible": 75,
+      "mix": {
+        "correct": 60,
+        "missed": 15,
+        "edge": 2,
+        "interior": 10,
+        "off_diagonal": 0
+      },
+      "phase": {
+        "correct": 58,
+        "missed": 17,
+        "edge": 0,
+        "interior": 1,
+        "off_diagonal": 0
+      },
+      "lost_genuine_indices": [
+        48,
+        49
+      ],
+      "remaining_blends": [
+        34
+      ]
+    }
+  ],
+  "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+}
