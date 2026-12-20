@@ -10,6 +10,16 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Short holds and skips
+
+[Shared Rust check](https://github.com/groovybits/framealign/blob/ad7ccc64f85477c69cb983ea6348d89f459e7707/FFMPEG.md#short-holds-and-skips) · [FFmpeg study and commands](https://github.com/groovybits/ffmpeg-phalign/blob/dff21f96d9a4e401f22357db84f49030d4476e78/EXCURSION.md)
+
+Can a repeat and a nearby deletion fool a longer motion comparison? In the fish test, candidate 42 contains source 41. The previous matcher accepted 42 in both directions. The optional bridge.6 context check looks for a better one-frame path near a hold, then tests for a jump consistent with two source steps. Both programs now withhold the bad pair and keep all 75 correct pairs in this case.
+
+Across 648 generated comparisons, wrong source IDs fell from 8/32,011 to 3/31,988 accepted. Ambiguous copies fell from 22 to 4. No correct pairs were gained or lost. Both versions missed 18,611 of 50,592 eligible pairs. On the last two scenes, the check withheld two ambiguous copies but neither wrong source ID. Every remaining wrong or repeated acceptance occurred with a deletion first.
+
+Keep the check experimental. Run `python3 -B test_excursion.py "$OLD" "$CLI" "$FF" extra.json --extra` in the paired FFmpeg checkout for the final scenes at the central edit position. Next, test the motion across the deletion when the wrong picture looks closer or a confirming match is missing on one side.
+
 ## December 20, 2026 · Small regions and BT.709 agreement
 
 [Shared Rust check](https://github.com/groovybits/framealign/blob/c46df51146070f40aafa4dcf42965feb8c00ad83/FFMPEG.md#small-moving-regions) · [FFmpeg adapter, results and commands](https://github.com/groovybits/ffmpeg-phalign/blob/f34b1c6a36cdf40c12db9820516f5b7e918d6871/SPARSE.md)
