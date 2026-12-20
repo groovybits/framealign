@@ -11,7 +11,7 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 
 ## Before and after a proposed pair
 
-The third bridge experiment adds an optional `--context` pass. In the FFmpeg filter use `context=1`. Enable temporal matching and mixture review in the CLI. The existing options keep their previous behavior when the new pass is off.
+The third bridge experiment adds an optional `--context` pass. In the FFmpeg filter use `context=1`. Enable temporal matching and mixture review in the CLI. The two context recovery passes require this option. Distant search uses its own relock setting.
 
 ```sh
 target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock --texture --blend-guard --context demo/reference.mkv demo/edited.mp4 -o context-map.json
@@ -23,6 +23,18 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 * To recover a missing match, use two already screened endpoints at the same offset and no more than 24 positions apart. The proposed picture must win in both directions against all other pictures in that bracket. A second comparison estimates a persistent image difference from the two adjoining pictures. Both transitions need spatially varying motion, and a competing temporal displacement vetoes recovery. The hash cutoff still applies. New pairs cannot anchor other new pairs in this pass. See `context_recovered_left` in the JSON report.
 
 Both rules are experiments. Strong compression can still mimic a blend. Near-identical pictures can leave no initial match, and two consistent endpoints cannot exclude an intervening edit. A disjoint brightness ramp exposed a false recovery during development and is now a negative control. The FFmpeg adapter still waits for both inputs to finish. See the [paired experiments and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CONTEXT.md).
+
+## Sequence recovery
+
+Version `0.3.0-alpha.9-bridge.7` shares two changes between the CLI and the in-process filter. The command above enables both. They use the existing options and C interface.
+
+* **Find the sequence again** with `--relock` or `relock=1`. When several nearby frames have similar hashes, [rank them by thumbnail error](recovery.rs). Look up four 16-bit hash bands, ignoring buckets larger than 32. Among distinct positions within three bits, the best mean absolute error must be at most three gray levels and more than 20% below the runner-up if present. A tied or duplicated winner fails. Four consecutive reciprocal winners at one offset may move the tracker. The tracker still decides each match separately.
+* **Extend a confirmed sequence** with `--context` or `context=1`. After the earlier screens, [propose an offset](sequence.rs) for an ambiguous position from two surviving matches within 18 frames, at least one within 12. They may be on the same side. A competing offset close to the proposal vetoes it. Only ambiguous positions on both sides are eligible. Require a reciprocal spatial win within 18 positions, an RMS error at most two gray levels, a passing hash, and spatially varying motion into and out of the center. If a separated alternative within the same error limit fits as well as or better than both immediate neighbors of the winner, it may be a differently compressed copy. Withhold that proposal in either input order.
+* **Check motion before accepting.** Compare seven consecutive centers using the existing [sparse motion records](sparse.rs). These cover nine pictures. A blend can imitate a small time shift. Require evidence of close timing both at the center and across the run. Apply the existing mixture, exposure and sparse motion vetoes. Reject crossings and ties. Require two or more consecutive new pairs, each passing independently. One proposal cannot seed another. Accepted positions appear in `context_recovered_left`.
+
+The second step cannot start an empty map. Even several consistent timing estimates can describe a different picture. Weak blends and holds remain difficult. See the [paired compression tests and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/SEQUENCE.md).
+
+The new logic retains no additional full-resolution pictures. Local tests reuse compact features. The search index, reciprocal choices, duplicate detection and earlier reviews still depend on the batch. A local reach of 18 frames does not establish a safe output delay. The adapter waits for both inputs to end.
 
 ## Short holds and skips
 
@@ -79,7 +91,7 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 
 ## Distant recovery
 
-Use `--relock` in the CLI or `framealign=relock=1` in the filter. The tracker keeps its short local window and ordinary recovery radius. A second index looks across the available input using four bands from a 64-bit visual hash. It ignores heavily populated buckets. A candidate must be close in both hash and thumbnail and must be unique among the inspected candidates. Four consecutive pictures have to support one offset before it can move a distant search center. Both scans must still agree. No missing frames are filled and no matches are created just to maintain a cadence.
+Use `--relock` in the CLI or `framealign=relock=1` in the filter. The tracker keeps its short local window and ordinary recovery radius. A second index looks across the available input using four bands from a 64-bit visual hash. It ignores heavily populated buckets. A candidate must be close in both hash and thumbnail and win clearly in each direction. Four consecutive pictures have to support one offset before it can move a distant search center. Both scans must still agree. No missing frames are filled and no matches are created just to maintain a cadence.
 
 The index can fail on long holds, repeated graphics, strong compression, slow changes, or when the next four frames have different sampling. It examines the available batch. An unbounded stream requires a different buffering strategy.
 

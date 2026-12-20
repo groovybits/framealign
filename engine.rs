@@ -116,12 +116,20 @@ pub fn compare(
     } else {
         Vec::new()
     };
-    // Evaluate all final pairs against one snapshot. Rejecting a candidate
-    // must not alter anchor selection or trigger another round of recovery.
+    // Finish all existing vetoes before extending a sequence. A rejected
+    // picture can neither seed a proposal nor be recovered by this pass.
     if let Some(r) = &mut review {
         if opts.context {
             r.screen_exposures(first, second, &mut a);
             crate::excursion::screen(&first.grids, &second.grids, &mut a);
+            context.extend(crate::sequence::recover(
+                first,
+                second,
+                &mut a,
+                opts.distance,
+                opts.blend_guard,
+            ));
+            context.sort_unstable();
         }
         for list in [&mut context, &mut picked, &mut recovered, &mut detail] {
             list.retain(|&i| a.left[i] == align::Reason::Matched);

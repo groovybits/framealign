@@ -16,6 +16,7 @@ mod overlay;
 mod recovery;
 mod refine;
 mod sadd;
+mod sequence;
 mod sparse;
 mod temporal;
 mod texture;

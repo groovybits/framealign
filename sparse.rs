@@ -72,7 +72,20 @@ struct Vote {
     nearby: bool,
 }
 
-fn measure(a: &Trace, b: &Trace) -> Vote {
+#[derive(Default)]
+struct Common {
+    motion: Vector,
+    bend: Vector,
+    light: Vector,
+    error: Vector,
+    cross: f64,
+    energy: f64,
+    fourth: f64,
+    n: usize,
+    speed: f64,
+}
+
+fn common(a: &Trace, b: &Trace) -> Common {
     let (mut i, mut j, mut n) = (0, 0, 0);
     let mut motion = [0.; KEEP];
     let mut bend = [0.; KEEP];
@@ -101,6 +114,61 @@ fn measure(a: &Trace, b: &Trace) -> Vote {
         }
     }
     let speed = dot(&motion, &motion);
+    Common {
+        motion,
+        bend,
+        light,
+        error,
+        cross,
+        energy,
+        fourth,
+        n,
+        speed,
+    }
+}
+
+// A missing mixture warning is insufficient evidence of identity. Test seven
+// adjacent centers on the original 32x32 changes, before pooling. Each
+// screen uses only the strongest locations independently selected by both
+// inputs. Badly compressed motion may not have enough shared locations.
+pub(crate) fn synchronized(a: &[Trace], b: &[Trace], i: usize, j: usize) -> bool {
+    // Trace k describes picture k+1. A seven-center test needs nine pictures.
+    if i < 4 || j < 4 || i + 2 >= a.len() || j + 2 >= b.len() {
+        return false;
+    }
+    let (mut cross, mut power, mut absolute, mut close) = (0., 0., 0., 0);
+    for center in 0..7 {
+        let v = common(&a[i - 4 + center], &b[j - 4 + center]);
+        if v.n < 6 || v.speed < 4. * v.n as f64 || v.cross < 0.6 * v.energy {
+            return false;
+        }
+        let projection = dot(&v.motion, &v.error);
+        let lag = projection.abs() / v.speed;
+        if center == 3 && lag > 0.05 {
+            return false;
+        }
+        if lag <= 0.025 {
+            close += 1;
+        }
+        absolute += lag;
+        cross += projection;
+        power += v.speed;
+    }
+    close >= 4 && absolute <= 7. * 0.04 && cross.abs() <= 0.02 * power
+}
+
+fn measure(a: &Trace, b: &Trace) -> Vote {
+    let Common {
+        mut motion,
+        bend,
+        mut light,
+        error,
+        cross,
+        energy,
+        fourth,
+        n,
+        speed,
+    } = common(a, b);
     let residual = dot(&error, &error);
     if n < 12 || speed < 16. * n as f64 || residual < 1. || cross < 0.8 * energy {
         return Vote::default();
