@@ -8,6 +8,16 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Hard cuts and repeated shots
+
+[Scene report and offline viewer](https://github.com/groovybits/framealign/blob/2babddc4444146a2c67f782b36a7a01033057fb1/SCENES.md) · [FFmpeg build and tests](https://github.com/groovybits/ffmpeg-phalign/blob/0f49e0b8e15001bdb869f0a24a6d7e1099afdd89/SCENES.md) · [Recorded counts](https://github.com/groovybits/ffmpeg-phalign/blob/0f49e0b8e15001bdb869f0a24a6d7e1099afdd89/scene-results.json) · [Generated edit lists](https://github.com/groovybits/ffmpeg-phalign/blob/0f49e0b8e15001bdb869f0a24a6d7e1099afdd89/scene_inputs.py)
+
+FrameAlign [bridge.8](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.8) adds optional hard cuts, recurring shots and possible extra intervals. Use `--scenes` on one or two inputs, or `scenes=1` with the paired Rust-backed FFmpeg filter. The native filter and the default pair decisions are unchanged.
+
+Across 16 generated comparisons the detector located 60 of 60 authored cuts with no extra cuts. Recurrence flagged all 80 ambiguous copy pairs and no uniquely correct pair. The alternating-frame control linked the same scene even though the inputs shared no frames. Filling equal-length scenes at a fixed offset would have added two correct positions and 36 incorrect ones. The matcher keeps this evidence separate. The study is small and uses repeated scene families.
+
+Reproduce with [the pinned Rust build](https://github.com/groovybits/ffmpeg-phalign/blob/0f49e0b8e15001bdb869f0a24a6d7e1099afdd89/BRIDGE.md#reproduce-the-build) and [the test command](https://github.com/groovybits/ffmpeg-phalign/blob/0f49e0b8e15001bdb869f0a24a6d7e1099afdd89/SCENES.md#reproduce).
+
 ### Checking the location and length of a missing run
 
 [Did one frame disappear?](https://github.com/groovybits/ffmpeg-phalign/blob/42a6242e8ce08740cbab4c308ef83b34a915227e/CUT-BOUNDARY.md) · [Rust probe](https://github.com/groovybits/ffmpeg-phalign/blob/42a6242e8ce08740cbab4c308ef83b34a915227e/cut_boundary.rs) · [Generate tests](https://github.com/groovybits/ffmpeg-phalign/blob/42a6242e8ce08740cbab4c308ef83b34a915227e/test_cut_boundary.py) · [200 result maps](https://github.com/groovybits/ffmpeg-phalign/blob/42a6242e8ce08740cbab4c308ef83b34a915227e/cut-boundary.jsonl) · [Totals](https://github.com/groovybits/ffmpeg-phalign/blob/42a6242e8ce08740cbab4c308ef83b34a915227e/cut-totals.json)
