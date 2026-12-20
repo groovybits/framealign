@@ -7,6 +7,7 @@ mod input;
 pub mod mean64;
 mod mixture;
 mod overlay;
+mod phase;
 mod refine;
 mod report;
 mod sadd;
@@ -36,6 +37,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
   --check-mixes       Withhold suspected temporal mixtures (experimental)
+  --check-phase       Add a motion phase test to --check-mixes (implies it)
   --recover-overlays  Match unchanged regions around fixed overlays (experimental)
   --global            Compare all frame combinations with thumbnail refinement
   --hash-only         Global hash matching without thumbnails
@@ -77,6 +79,7 @@ struct Options {
     sadd: bool,
     mean64: bool,
     check_mixes: bool,
+    check_phase: bool,
     recover_overlays: bool,
     radius: usize,
     search: usize,
@@ -113,6 +116,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut sadd = false;
     let mut mean64 = false;
     let mut check_mixes = false;
+    let mut check_phase = false;
     let mut recover_overlays = false;
     let mut radius = None;
     let mut search = None;
@@ -165,6 +169,10 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
             Some("--check-mixes") => check_mixes = true,
+            Some("--check-phase") => {
+                check_mixes = true;
+                check_phase = true;
+            }
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
             Some("--phash") => {
@@ -285,6 +293,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         sadd,
         mean64,
         check_mixes,
+        check_phase,
         recover_overlays,
         radius,
         search,
@@ -366,7 +375,7 @@ fn compute(opts: Options) -> Result<u8, String> {
         .recover_overlays
         .then(|| overlay::recover(&first, &second, &mut a, opts.search, opts.distance));
     let review = opts.check_mixes.then(|| {
-        let r = mixture::filter(&first.grids, &second.grids, &mut a);
+        let r = mixture::filter(&first.grids, &second.grids, &mut a, opts.check_phase);
         recovered.retain(|&i| a.left[i] == align::Reason::Matched);
         picked.retain(|&i| a.left[i] == align::Reason::Matched);
         r
@@ -471,6 +480,20 @@ mod tests {
         }
     }
     #[test]
+    fn phase_is_opt_in_and_implies_mix_review() {
+        for (args, mix, phase) in [
+            ("a b", false, false),
+            ("--check-mixes a b", true, false),
+            ("--check-phase a b", true, true),
+            ("--check-phase --check-mixes a b", true, true),
+        ] {
+            let Action::Run(o) = opts(args).unwrap() else {
+                panic!()
+            };
+            assert_eq!((o.check_mixes, o.check_phase), (mix, phase));
+        }
+    }
+    #[test]
     fn refuse_invalid_arguments() {
         for args in [
             "",
@@ -481,6 +504,7 @@ mod tests {
             "--temporal --global a b",
             "--temporal --hash-only a b",
             "--check-mixes --hash-only a b",
+            "--check-phase --hash-only a b",
             "--recover-overlays --global a b",
             "--margin 0 a b",
             "--margin 64 a b",

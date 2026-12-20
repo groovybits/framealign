@@ -88,7 +88,7 @@ pub struct Review {
     withheld: Vec<(usize, usize, u32, &'static str)>,
 }
 
-pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment) -> Review {
+pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment, check_phase: bool) -> Review {
     let mut withheld = Vec::new();
     map.pairs.retain(|&(i, j, bits)| {
         if a[i] == b[j] {
@@ -98,6 +98,8 @@ pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment) -> Review {
             "projection"
         } else if alternating(a, b, i, j) {
             "alternating"
+        } else if check_phase && crate::phase::persistent_shift(a, b, i, j) {
+            "phase"
         } else {
             return true;
         };
@@ -152,7 +154,7 @@ mod tests {
                 left: vec![Reason::Matched; 2],
                 right: vec![Reason::Matched; 2],
             };
-            let report = filter(&x, &y, &mut map);
+            let report = filter(&x, &y, &mut map, false);
             assert_eq!(map.pairs, [(1, 1, 0)]);
             assert_eq!(map.resolved_left, [1]);
             assert_eq!(map.left, [Reason::PossibleMix, Reason::Matched]);
