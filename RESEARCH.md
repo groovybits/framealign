@@ -10,6 +10,22 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · A compression error can outlast a blend
+
+[Shared Rust change](https://github.com/groovybits/framealign/blob/e60505e6440f8f7fab278726466e25d9b87f99ba/FFMPEG.md#screening-the-last-accepted-pairs) · [Paired FFmpeg tests, source and commands](https://github.com/groovybits/ffmpeg-phalign/blob/05ab6fb820fe2d04331a8bdc9d56bc983020feab/EXPOSURE.md)
+
+Can an untouched picture look like a weak blend? In the generated courtyard clip the last mixture ended at picture 68. The two encoder inputs then had 11 identical pictures. Every one of the resulting 11 gray thumbnails differed between the two encodes. Forcing a keyframe at 69 in both files reduced the count to zero. Reproduce with `python3 -B test_exposure_tail.py "$CLI" "$FF" run-tail.json` on the linked filter revision.
+
+The first rule incorrectly withheld picture 69. We now require the neighboring picture to explain at least a third of the residual energy and compare that evidence with eight nearby observations. The stricter rule kept picture 69 and gave up 18 blend detections across the two development sets. In the final 120 comparisons the CLI and Rust-backed FFmpeg filter agreed in both directions.
+
+| Generated mixed cases | Misses / eligible | Wrong / accepted before | Wrong / accepted after | Correct lost |
+| --- | ---: | ---: | ---: | ---: |
+| Four fixed patterns | 344 / 2,016 | 705 / 2,377 | 580 / 2,252 | 0 |
+| Two refinement patterns | 283 / 1,008 | 528 / 1,253 | 515 / 1,240 | 0 |
+| Two held-out patterns | 356 / 1,008 | 320 / 972 | 279 / 931 | 0 |
+
+The new check runs only under the context option in research version `0.3.0-alpha.9-bridge.4`. It excluded 179 more blends and added no pairs. No direct pairs were lost in the 24 clean controls. Weak mixtures still pass, particularly when only a small part of the picture moves. Next test local motion evidence against the same compression control. Keep defaults unchanged.
+
 ## December 20, 2026 · When the sequence is right but the picture is wrong
 
 [Generated scenes, measurements and commands](https://github.com/groovybits/ffmpeg-phalign/blob/2c1d72ff2ae79ff6d74476012f4f80bf801b3338/MOTION-WINDOWS.md) · [Weak blend sweep](https://github.com/groovybits/ffmpeg-phalign/blob/2c1d72ff2ae79ff6d74476012f4f80bf801b3338/test_trend_blends.py)
