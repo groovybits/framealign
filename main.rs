@@ -17,6 +17,7 @@ mod recovery;
 mod refine;
 mod report;
 mod sadd;
+mod sparse;
 mod source;
 mod temporal;
 mod texture;

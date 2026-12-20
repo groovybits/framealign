@@ -133,16 +133,33 @@ pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment, guard: bool, context:
 }
 
 impl Review {
-    pub(crate) fn screen_exposures(&mut self, a: &[Grid], b: &[Grid], map: &mut Alignment) {
+    pub(crate) fn screen_exposures(
+        &mut self,
+        first: &crate::refine::Clip,
+        second: &crate::refine::Clip,
+        map: &mut Alignment,
+    ) {
+        let (a, b) = (&first.grids, &second.grids);
         let path = crate::consensus::Diagonal::new(a.len(), b.len(), &map.pairs);
         let count = self.withheld.len();
         map.pairs.retain(|&(i, j, bits)| {
-            if !crate::exposure::suspect(a, b, i, j, &path) {
+            let reason = if crate::exposure::suspect(a, b, i, j, &path) {
+                "neighbor_exposure"
+            } else if crate::sparse::suspect(
+                &first.traces,
+                &second.traces,
+                i,
+                j,
+                &path,
+                [&a[i], &b[j]],
+            ) {
+                "sparse_motion"
+            } else {
                 return true;
-            }
+            };
             map.left[i] = Reason::PossibleMix;
             map.right[j] = Reason::PossibleMix;
-            self.withheld.push((i, j, bits, "neighbor_exposure"));
+            self.withheld.push((i, j, bits, reason));
             false
         });
         if self.withheld.len() != count {

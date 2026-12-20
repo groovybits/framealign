@@ -24,6 +24,16 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 
 Both rules are experiments. Strong compression can still mimic a blend. Near-identical pictures can leave no initial match, and two consistent endpoints cannot exclude an intervening edit. A disjoint brightness ramp exposed a false recovery during development and is now a negative control. The FFmpeg adapter still waits for both inputs to finish. See the [paired experiments and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CONTEXT.md).
 
+## Small moving regions
+
+Version `0.3.0-alpha.9-bridge.5` adds [a sparse motion check](sparse.rs) to the same optional context mode. The existing exposure check runs first. A new rejection appears as `sparse_motion` in `possible_mixtures`. The final screen can only remove a pair.
+
+A moving subject may occupy just a few cells against a static background. Before pooling the 32 × 32 gray image, each input independently records the 32 positions with the largest brightness-corrected change to either neighbor. At least 16 positions must coincide at the tested center. A good fit must persist after accounting for contrast and the part of the change shared by both directions. Both adjacent observations and at least one further observation must indicate a similar signed delay.
+
+A shifted image can look like a temporal blend on a moving edge. The check abstains if a spatial gradient explains a plausible shift. When the selected samples contain less than two thirds of the squared activity in either input, their fitted signal must also exceed the whole picture's pooled RMS error by a factor of 1.5.
+
+The check needs four pictures on either side and a consistent offset wherever an existing match is known. It cannot establish the first match in an empty interval. The reader keeps two previous gray thumbnails while building a record of at most 176 bytes per interior picture for each input. The current implementation stores those records for the batch. A bounded window would suffice for this check alone. See the [paired study and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/SPARSE.md).
+
 ## Screening the last accepted pairs
 
 Version `0.3.0-alpha.9-bridge.4` adds [a final exposure check](exposure.rs) under the same experimental `--context` and `context=1` options. All earlier recovery passes finish first. The new pass can only remove pairs. It records `neighbor_exposure` in `possible_mixtures`, marks both sides as possible mixtures, and removes those pairs from the lists of recoveries. All decisions use the same alignment snapshot. A rejected pair may have served as an anchor earlier. No new match is inferred from a rejection.

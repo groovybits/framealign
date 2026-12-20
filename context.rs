@@ -244,6 +244,7 @@ mod tests {
         Clip {
             hashes: vec![Some(0); grids.len()],
             grids,
+            traces: Vec::new(),
             raw: vec![],
         }
     }

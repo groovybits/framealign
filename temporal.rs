@@ -526,6 +526,7 @@ mod tests {
             })
             .collect();
         Clip {
+            traces: Vec::new(),
             raw: Vec::new(),
             hashes: vec![Some(0); grids.len()],
             grids,

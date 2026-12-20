@@ -74,6 +74,7 @@ mod tests {
     use super::*;
     fn clip(ids: &[usize]) -> Clip {
         Clip {
+            traces: Vec::new(),
             raw: Vec::new(),
             hashes: ids
                 .iter()

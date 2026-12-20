@@ -12,6 +12,7 @@ pub(crate) fn read_planes(
     color: bool,
     mean64: bool,
     texture: bool,
+    context: bool,
 ) -> Result<(Clip, Vec<crate::sadd::Color>), String> {
     let mut colors = Vec::new();
     let hasher = Hasher::new();
@@ -19,6 +20,8 @@ pub(crate) fn read_planes(
     let mut raw = Vec::new();
     let mut hashes = Vec::new();
     let mut grids = Vec::new();
+    let mut traces = Vec::new();
+    let mut history = [[0u8; SIDE * SIDE]; 2];
     let mut input = BufReader::new(input);
     let mut frame = [0u8; SIDE * SIDE];
     loop {
@@ -38,6 +41,17 @@ pub(crate) fn read_planes(
             Some(h) => h.hash(&frame),
             None => hasher.hash(&frame),
         });
+        if context {
+            let n = hashes.len() - 1;
+            if n >= 2 {
+                traces.push(crate::sparse::Trace::new(
+                    &history[n % 2],
+                    &history[1 - n % 2],
+                    &frame,
+                ));
+            }
+            history[n % 2] = frame;
+        }
         if texture {
             let hash = hashes
                 .last()
@@ -65,5 +79,13 @@ pub(crate) fn read_planes(
     if hashes.is_empty() {
         return Err("no video frames were decoded".into());
     }
-    Ok((Clip { hashes, grids, raw }, colors))
+    Ok((
+        Clip {
+            hashes,
+            grids,
+            raw,
+            traces,
+        },
+        colors,
+    ))
 }

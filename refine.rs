@@ -70,6 +70,7 @@ pub struct Clip {
     pub raw: Vec<u64>,
     pub hashes: Vec<Option<u64>>,
     pub grids: Vec<Grid>,
+    pub(crate) traces: Vec<crate::sparse::Trace>,
 }
 
 pub fn resolve(a: &Clip, b: &Clip, map: &mut Alignment, cutoff: u32) {
@@ -151,6 +152,7 @@ mod tests {
     use crate::align::align;
     fn fixture(values: &[u16]) -> Clip {
         Clip {
+            traces: Vec::new(),
             raw: Vec::new(),
             hashes: vec![Some(0); values.len()],
             grids: values.iter().map(|&v| [v; CELLS]).collect(),

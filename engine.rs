@@ -120,7 +120,7 @@ pub fn compare(
     // must not alter anchor selection or trigger another round of recovery.
     if let Some(r) = &mut review {
         if opts.context {
-            r.screen_exposures(&first.grids, &second.grids, &mut a);
+            r.screen_exposures(first, second, &mut a);
         }
         for list in [&mut context, &mut picked, &mut recovered, &mut detail] {
             list.retain(|&i| a.left[i] == align::Reason::Matched);

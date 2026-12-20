@@ -15,6 +15,7 @@ mod overlay;
 mod recovery;
 mod refine;
 mod sadd;
+mod sparse;
 mod temporal;
 mod texture;
 mod window;
@@ -42,8 +43,8 @@ fn compare(
 ) -> Result<usize, String> {
     let texture = flags & 2 != 0;
     let relock = flags & 1 != 0;
-    let (left, lc) = features::read_planes(a, LIMIT, true, true, true, texture)?;
-    let (right, rc) = features::read_planes(b, LIMIT, true, true, true, texture)?;
+    let (left, lc) = features::read_planes(a, LIMIT, true, true, true, texture, flags & 8 != 0)?;
+    let (right, rc) = features::read_planes(b, LIMIT, true, true, true, texture, flags & 8 != 0)?;
     // Same profile as --phash mean64 --temporal --sadd --check-mixes --recover-overlays.
     let tuning = engine::Tuning {
         distance: 8,
