@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 mod align;
 mod cadence;
+mod consensus;
 mod engine;
 mod features;
 mod hash;
@@ -13,6 +14,7 @@ mod recovery;
 mod refine;
 mod sadd;
 mod temporal;
+mod texture;
 mod window;
 
 const LIMIT: usize = 2048;
@@ -33,11 +35,13 @@ fn compare(
     a: &[u8],
     b: &[u8],
     clocks: [&[i64]; 2],
-    relock: bool,
+    flags: u32,
     out: &mut [Pair],
 ) -> Result<usize, String> {
-    let (left, lc) = features::read_planes(a, LIMIT, true, true, true)?;
-    let (right, rc) = features::read_planes(b, LIMIT, true, true, true)?;
+    let texture = flags & 2 != 0;
+    let relock = flags & 1 != 0;
+    let (left, lc) = features::read_planes(a, LIMIT, true, true, true, texture)?;
+    let (right, rc) = features::read_planes(b, LIMIT, true, true, true, texture)?;
     // Same profile as --phash mean64 --temporal --sadd --check-mixes --recover-overlays.
     let tuning = engine::Tuning {
         distance: 8,
@@ -46,6 +50,8 @@ fn compare(
         search: 96,
         global: false,
         relock,
+        texture,
+        blend_guard: flags & 4 != 0,
         refine: true,
         temporal: true,
         sadd: true,
@@ -72,6 +78,8 @@ fn compare(
 }
 
 /// Return the pair count or a negative error. An empty map is valid.
+/// Flags are bit 0 for distant recovery, bit 1 for texture and bit 2 for
+/// the additional blend guard. A caller using 0 or 1 keeps prior behavior.
 ///
 /// # Safety
 /// Each non-null input points to count * 3072 initialized bytes. Frames contain
@@ -87,7 +95,7 @@ pub unsafe extern "C" fn framealign_batch_v1(
     nb: usize,
     apos: *const i64,
     bpos: *const i64,
-    relock: u32,
+    flags: u32,
     out: *mut Pair,
     capacity: usize,
 ) -> i32 {
@@ -96,7 +104,7 @@ pub unsafe extern "C" fn framealign_batch_v1(
         || out.is_null()
         || apos.is_null()
         || bpos.is_null()
-        || relock > 1
+        || flags > 7
         || na == 0
         || nb == 0
         || na > LIMIT
@@ -113,7 +121,7 @@ pub unsafe extern "C" fn framealign_batch_v1(
         let pairs = unsafe { std::slice::from_raw_parts_mut(out, capacity) };
         let ca = unsafe { std::slice::from_raw_parts(apos, na) };
         let cb = unsafe { std::slice::from_raw_parts(bpos, nb) };
-        compare(left, right, [ca, cb], relock == 1, pairs)
+        compare(left, right, [ca, cb], flags, pairs)
     });
     match call {
         Ok(Ok(n)) => n as i32,

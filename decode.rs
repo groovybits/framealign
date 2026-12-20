@@ -16,7 +16,7 @@ pub fn ffmpeg_path() -> OsString {
 
 #[cfg(test)]
 fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, String> {
-    Ok(read_planes(input, limit, refine, false, false)?.0)
+    Ok(read_planes(input, limit, refine, false, false, false)?.0)
 }
 
 type ResultClip = (Clip, crate::timing::Timing, Vec<crate::sadd::Color>);
@@ -138,7 +138,9 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let log = child.stderr.take().expect("piped stderr");
     let frames = child.stdout.take().expect("piped stdout");
     let reader = std::thread::spawn(move || crate::timing::collect(log, MAX_FRAMES));
-    let worker = std::thread::spawn(move || read_planes(frames, MAX_FRAMES, refine, color, mean64));
+    let texture = opts.texture;
+    let worker =
+        std::thread::spawn(move || read_planes(frames, MAX_FRAMES, refine, color, mean64, texture));
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {

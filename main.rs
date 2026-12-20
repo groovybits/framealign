@@ -1,5 +1,6 @@
 mod align;
 mod cadence;
+mod consensus;
 mod decode;
 mod engine;
 mod features;
@@ -16,6 +17,7 @@ mod report;
 mod sadd;
 mod source;
 mod temporal;
+mod texture;
 mod timing;
 mod window;
 
@@ -37,6 +39,8 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
   --window N          Radius during normal tracking (default 4)
   --search N          Radius for initial lock or recovery (default 96)
+  --blend-guard       Review persistent fractional offsets (requires --check-mixes)
+  --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
   --relock            Seek distant matching sequences and report timed steps
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
@@ -79,6 +83,8 @@ struct Options {
     refine: bool,
     global: bool,
     relock: bool,
+    texture: bool,
+    blend_guard: bool,
     temporal: bool,
     sadd: bool,
     mean64: bool,
@@ -116,6 +122,8 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut refine = true;
     let mut global = false;
     let mut relock = false;
+    let mut texture = false;
+    let mut blend_guard = false;
     let mut temporal = false;
     let mut sadd = false;
     let mut mean64 = false;
@@ -172,6 +180,8 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
             Some("--relock") => relock = true,
+            Some("--texture") => texture = true,
+            Some("--blend-guard") => blend_guard = true,
             Some("--check-mixes") => check_mixes = true,
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
@@ -265,6 +275,12 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         return Err("--check-mixes needs thumbnails".into());
     }
     global |= !refine;
+    if texture && (global || !mean64 || !check_mixes) {
+        return Err("--texture requires tracking, --phash mean64 and --check-mixes".into());
+    }
+    if blend_guard && !check_mixes {
+        return Err("--blend-guard requires --check-mixes".into());
+    }
     if global && relock {
         return Err("--relock requires tracking mode".into());
     }
@@ -293,6 +309,8 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         refine,
         global,
         relock,
+        texture,
+        blend_guard,
         temporal,
         sadd,
         mean64,
@@ -323,6 +341,8 @@ fn compute(opts: Options) -> Result<u8, String> {
         refine: opts.refine,
         global: opts.global,
         relock: opts.relock,
+        texture: opts.texture,
+        blend_guard: opts.blend_guard,
         temporal: opts.temporal,
         sadd: opts.sadd,
         check_mixes: opts.check_mixes,
@@ -332,6 +352,7 @@ fn compute(opts: Options) -> Result<u8, String> {
     };
     let engine::Outcome {
         map: a,
+        detail,
         recovered,
         picked,
         overlay,
@@ -355,6 +376,12 @@ fn compute(opts: Options) -> Result<u8, String> {
     }
     if let Some(r) = review {
         r.append(&mut data);
+    }
+    if opts.texture {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(
+            ",\n  \"texture_recovered_left\": {detail:?}\n}}\n"
+        ));
     }
     if opts.relock {
         let steps = cadence::observe(
@@ -455,6 +482,10 @@ mod tests {
             "--unknown a b",
             "--phash random a b",
             "--temporal --global a b",
+            "--texture a b",
+            "--blend-guard a b",
+            "--texture --check-mixes a b",
+            "--texture --phash mean64 a b",
             "--relock --global a b",
             "--relock --hash-only a b",
             "--temporal --hash-only a b",

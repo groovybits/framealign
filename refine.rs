@@ -67,6 +67,7 @@ fn error(a: &Grid, b: &Grid) -> u32 {
 
 #[derive(Debug)]
 pub struct Clip {
+    pub raw: Vec<u64>,
     pub hashes: Vec<Option<u64>>,
     pub grids: Vec<Grid>,
 }
@@ -150,6 +151,7 @@ mod tests {
     use crate::align::align;
     fn fixture(values: &[u16]) -> Clip {
         Clip {
+            raw: Vec::new(),
             hashes: vec![Some(0); values.len()],
             grids: values.iter().map(|&v| [v; CELLS]).collect(),
         }

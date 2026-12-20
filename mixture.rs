@@ -88,8 +88,9 @@ pub struct Review {
     withheld: Vec<(usize, usize, u32, &'static str)>,
 }
 
-pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment) -> Review {
+pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment, guard: bool) -> Review {
     let mut withheld = Vec::new();
+    let path = guard.then(|| crate::consensus::Diagonal::new(a.len(), b.len(), &map.pairs));
     map.pairs.retain(|&(i, j, bits)| {
         if a[i] == b[j] {
             return true;
@@ -98,6 +99,11 @@ pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment) -> Review {
             "projection"
         } else if alternating(a, b, i, j) {
             "alternating"
+        } else if path
+            .as_ref()
+            .is_some_and(|p| crate::consensus::mixed(a, b, i, j, p))
+        {
+            "motion_consensus"
         } else {
             return true;
         };
@@ -152,7 +158,7 @@ mod tests {
                 left: vec![Reason::Matched; 2],
                 right: vec![Reason::Matched; 2],
             };
-            let report = filter(&x, &y, &mut map);
+            let report = filter(&x, &y, &mut map, false);
             assert_eq!(map.pairs, [(1, 1, 0)]);
             assert_eq!(map.resolved_left, [1]);
             assert_eq!(map.left, [Reason::PossibleMix, Reason::Matched]);

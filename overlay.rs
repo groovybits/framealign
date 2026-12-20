@@ -168,10 +168,12 @@ mod tests {
     #[test]
     fn recover_a_gap_with_distinct_backgrounds() {
         let a = Clip {
+            raw: Vec::new(),
             hashes: vec![Some(123); 12],
             grids: (0..12).map(|n| [n * 15 + 70; 256]).collect(),
         };
         let b = Clip {
+            raw: Vec::new(),
             hashes: a.hashes.clone(),
             grids: a
                 .grids

@@ -7,6 +7,8 @@ pub struct Tuning {
     pub refine: bool,
     pub global: bool,
     pub relock: bool,
+    pub texture: bool,
+    pub blend_guard: bool,
     pub temporal: bool,
     pub sadd: bool,
     pub check_mixes: bool,
@@ -17,6 +19,7 @@ pub struct Tuning {
 
 pub struct Outcome {
     pub map: align::Alignment,
+    pub detail: Vec<usize>,
     pub recovered: Vec<usize>,
     pub picked: Vec<usize>,
     pub overlay: Option<overlay::Review>,
@@ -91,14 +94,21 @@ pub fn compare(
     let overlay = opts
         .recover_overlays
         .then(|| overlay::recover(first, second, &mut a, opts.search, opts.distance));
+    let mut detail = if opts.texture {
+        crate::texture::recover(first, second, &mut a, opts.search, opts.recover_overlays)
+    } else {
+        Vec::new()
+    };
     let review = opts.check_mixes.then(|| {
-        let r = mixture::filter(&first.grids, &second.grids, &mut a);
+        let r = mixture::filter(&first.grids, &second.grids, &mut a, opts.blend_guard);
         recovered.retain(|&i| a.left[i] == align::Reason::Matched);
+        detail.retain(|&i| a.left[i] == align::Reason::Matched);
         picked.retain(|&i| a.left[i] == align::Reason::Matched);
         r
     });
     Ok(Outcome {
         map: a,
+        detail,
         recovered,
         picked,
         overlay,

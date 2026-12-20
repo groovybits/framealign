@@ -46,6 +46,12 @@ pub fn json(
     } else {
         format!(r#","window":{},"search":{}"#, opts.radius, opts.search)
     };
+    if opts.blend_guard {
+        bounds.push_str(r#","blend_guard":true"#);
+    }
+    if opts.texture {
+        bounds.push_str(r#","texture":true"#);
+    }
     if opts.relock {
         bounds.push_str(r#","relock":true"#);
     }

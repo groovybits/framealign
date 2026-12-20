@@ -74,6 +74,7 @@ mod tests {
     use super::*;
     fn clip(ids: &[usize]) -> Clip {
         Clip {
+            raw: Vec::new(),
             hashes: ids
                 .iter()
                 .map(|&i| Some((i as u64).wrapping_mul(0x9e3779b97f4a7c15)))

@@ -9,6 +9,19 @@ python3 motion.py target/release/framealign --generate demo
 target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock demo/reference.mkv demo/edited.mp4 -o shared-map.json
 ```
 
+## Fine detail and mixed pictures
+
+The second bridge experiment adds two independent, opt-in checks. Start from the demo above, then compare the maps with both checks enabled.
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock --texture --blend-guard demo/reference.mkv demo/edited.mp4 -o detail-map.json
+```
+
+- [Texture recovery](texture.rs) compares 16 × 16 luma grids when a fine pattern produces a weak low-frequency hash. It requires high contrast, a clear lead in both directions, a four-picture run and no exact duplicate grid anywhere in either input. It preserves the established order. With overlay recovery on, it can mask a small stationary patch on one side during this check. The original frames still go into the quality filters.
+- **Distance exception.** The texture option requires tracking, mean64 and mixture review. It can recover pairs beyond the usual hash cutoff. Each recovered pair carries its actual unmasked hash distance. Check `texture_recovered_left` for the surviving reference indices. Omit `--texture` to retain the regular hash limit.
+- The [blend guard](consensus.rs) checks whether picture differences follow motion in several regions and nearby frames. It discounts mean brightness, contrast and spatial translation. It ignores conflicting offsets at known edits. Suspected pictures get a `motion_consensus` entry in `possible_mixtures`. The guard requires `--check-mixes`.
+- The matching filter options are `framealign=relock=1:texture=1:blend_guard=1`. See the [current measurements and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/ACCURACY.md). Weak mixtures can pass under compression. On some clips these checks also reject genuine pairs.
+
 ## What is shared
 
 - [features.rs](features.rs) reads 32 by 32 gray, Cb and Cr planes. The CLI gets them from its FFmpeg decode pass. The adapter uses libswscale on decoded video.

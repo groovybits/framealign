@@ -306,6 +306,7 @@ mod tests {
 
     fn clip(cells: &[u16]) -> Clip {
         Clip {
+            raw: Vec::new(),
             hashes: vec![Some(0); cells.len()],
             grids: cells.iter().map(|&v| [v; SIDE * SIDE / 4]).collect(),
         }
