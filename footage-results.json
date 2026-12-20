@@ -1,225 +1,906 @@
 {
-  "version": "0.3.0-alpha.3",
-  "mode": "temporal",
-  "forward_trials": 133,
-  "summary": {
-    "eligible": 22792,
-    "correct": 7012,
-    "wrong": 0,
-    "reverse_wrong": 0,
-    "asymmetric": 0,
-    "missed": 15780
-  },
-  "by_clip": [
-    {
-      "eligible": 3256,
-      "correct": 906,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 2350
-    },
-    {
-      "eligible": 3256,
-      "correct": 2335,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 921
-    },
-    {
-      "eligible": 3256,
-      "correct": 284,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 2972
-    },
-    {
-      "eligible": 3256,
-      "correct": 946,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 2310
-    },
-    {
-      "eligible": 3256,
-      "correct": 2370,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 886
-    },
-    {
-      "eligible": 3256,
-      "correct": 171,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 3085
-    },
-    {
-      "eligible": 3256,
-      "correct": 0,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 3256
-    }
+  "version": "0.3.0-alpha.4",
+  "flags": [
+    "--temporal",
+    "--sadd"
   ],
-  "by_test": {
-    "libsvtav1-24": {
-      "eligible": 1267,
-      "correct": 584,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 683
+  "unit": "unique eligible pairs per forward comparison",
+  "results": {
+    "alpha3_median63": {
+      "summary": {
+        "eligible": 29304,
+        "correct": 10718,
+        "missed": 18586,
+        "wrong": 5,
+        "reverse_wrong": 5,
+        "asymmetric": 0
+      },
+      "by_clip": [
+        {
+          "eligible": 3256,
+          "correct": 906,
+          "missed": 2350,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2335,
+          "missed": 921,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 284,
+          "missed": 2972,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 946,
+          "missed": 2310,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2370,
+          "missed": 886,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 171,
+          "missed": 3085,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 241,
+          "missed": 3015,
+          "wrong": 4,
+          "reverse_wrong": 4,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1670,
+          "missed": 1586,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1795,
+          "missed": 1461,
+          "wrong": 1,
+          "reverse_wrong": 1,
+          "asymmetric": 0
+        }
+      ],
+      "by_test": {
+        "libsvtav1-24": {
+          "eligible": 1629,
+          "correct": 894,
+          "missed": 735,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-40": {
+          "eligible": 1629,
+          "correct": 748,
+          "missed": 881,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-55": {
+          "eligible": 1629,
+          "correct": 512,
+          "missed": 1117,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-24": {
+          "eligible": 1629,
+          "correct": 939,
+          "missed": 690,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-40": {
+          "eligible": 1629,
+          "correct": 796,
+          "missed": 833,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-55": {
+          "eligible": 1629,
+          "correct": 379,
+          "missed": 1250,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-16": {
+          "eligible": 1629,
+          "correct": 943,
+          "missed": 686,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-24": {
+          "eligible": 1629,
+          "correct": 847,
+          "missed": 782,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-32": {
+          "eligible": 1629,
+          "correct": 485,
+          "missed": 1144,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-38": {
+          "eligible": 1629,
+          "correct": 280,
+          "missed": 1349,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-44": {
+          "eligible": 1629,
+          "correct": 65,
+          "missed": 1564,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-50": {
+          "eligible": 1629,
+          "correct": 25,
+          "missed": 1604,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-20": {
+          "eligible": 1629,
+          "correct": 970,
+          "missed": 659,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-32": {
+          "eligible": 1629,
+          "correct": 664,
+          "missed": 965,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-42": {
+          "eligible": 1629,
+          "correct": 234,
+          "missed": 1395,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-50": {
+          "eligible": 1629,
+          "correct": 27,
+          "missed": 1602,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "odd": {
+          "eligible": 0,
+          "correct": 0,
+          "missed": 0,
+          "wrong": 5,
+          "reverse_wrong": 5,
+          "asymmetric": 0
+        },
+        "repeat": {
+          "eligible": 1719,
+          "correct": 908,
+          "missed": 811,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "trim": {
+          "eligible": 1521,
+          "correct": 1002,
+          "missed": 519,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      }
     },
-    "libsvtav1-40": {
-      "eligible": 1267,
-      "correct": 478,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 789
+    "alpha4_median63": {
+      "summary": {
+        "eligible": 29304,
+        "correct": 11259,
+        "missed": 18045,
+        "wrong": 0,
+        "reverse_wrong": 0,
+        "asymmetric": 0
+      },
+      "by_clip": [
+        {
+          "eligible": 3256,
+          "correct": 945,
+          "missed": 2311,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2455,
+          "missed": 801,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 284,
+          "missed": 2972,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1016,
+          "missed": 2240,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2467,
+          "missed": 789,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 171,
+          "missed": 3085,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 193,
+          "missed": 3063,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1808,
+          "missed": 1448,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1920,
+          "missed": 1336,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      ],
+      "by_test": {
+        "libsvtav1-24": {
+          "eligible": 1629,
+          "correct": 890,
+          "missed": 739,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-40": {
+          "eligible": 1629,
+          "correct": 739,
+          "missed": 890,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-55": {
+          "eligible": 1629,
+          "correct": 508,
+          "missed": 1121,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-24": {
+          "eligible": 1629,
+          "correct": 933,
+          "missed": 696,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-40": {
+          "eligible": 1629,
+          "correct": 789,
+          "missed": 840,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-55": {
+          "eligible": 1629,
+          "correct": 437,
+          "missed": 1192,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-16": {
+          "eligible": 1629,
+          "correct": 942,
+          "missed": 687,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-24": {
+          "eligible": 1629,
+          "correct": 849,
+          "missed": 780,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-32": {
+          "eligible": 1629,
+          "correct": 552,
+          "missed": 1077,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-38": {
+          "eligible": 1629,
+          "correct": 361,
+          "missed": 1268,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-44": {
+          "eligible": 1629,
+          "correct": 185,
+          "missed": 1444,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-50": {
+          "eligible": 1629,
+          "correct": 25,
+          "missed": 1604,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-20": {
+          "eligible": 1629,
+          "correct": 965,
+          "missed": 664,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-32": {
+          "eligible": 1629,
+          "correct": 690,
+          "missed": 939,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-42": {
+          "eligible": 1629,
+          "correct": 352,
+          "missed": 1277,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-50": {
+          "eligible": 1629,
+          "correct": 28,
+          "missed": 1601,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "odd": {
+          "eligible": 0,
+          "correct": 0,
+          "missed": 0,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "repeat": {
+          "eligible": 1719,
+          "correct": 1013,
+          "missed": 706,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "trim": {
+          "eligible": 1521,
+          "correct": 1001,
+          "missed": 520,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      }
     },
-    "libsvtav1-55": {
-      "eligible": 1267,
-      "correct": 347,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 920
+    "alpha4_mean64": {
+      "summary": {
+        "eligible": 29304,
+        "correct": 11260,
+        "missed": 18044,
+        "wrong": 0,
+        "reverse_wrong": 0,
+        "asymmetric": 0
+      },
+      "by_clip": [
+        {
+          "eligible": 3256,
+          "correct": 945,
+          "missed": 2311,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2455,
+          "missed": 801,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 284,
+          "missed": 2972,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1016,
+          "missed": 2240,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2467,
+          "missed": 789,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 171,
+          "missed": 3085,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 193,
+          "missed": 3063,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1809,
+          "missed": 1447,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 1920,
+          "missed": 1336,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      ],
+      "by_test": {
+        "libsvtav1-24": {
+          "eligible": 1629,
+          "correct": 890,
+          "missed": 739,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-40": {
+          "eligible": 1629,
+          "correct": 739,
+          "missed": 890,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-55": {
+          "eligible": 1629,
+          "correct": 508,
+          "missed": 1121,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-24": {
+          "eligible": 1629,
+          "correct": 933,
+          "missed": 696,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-40": {
+          "eligible": 1629,
+          "correct": 789,
+          "missed": 840,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-55": {
+          "eligible": 1629,
+          "correct": 437,
+          "missed": 1192,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-16": {
+          "eligible": 1629,
+          "correct": 942,
+          "missed": 687,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-24": {
+          "eligible": 1629,
+          "correct": 849,
+          "missed": 780,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-32": {
+          "eligible": 1629,
+          "correct": 552,
+          "missed": 1077,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-38": {
+          "eligible": 1629,
+          "correct": 361,
+          "missed": 1268,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-44": {
+          "eligible": 1629,
+          "correct": 185,
+          "missed": 1444,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-50": {
+          "eligible": 1629,
+          "correct": 25,
+          "missed": 1604,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-20": {
+          "eligible": 1629,
+          "correct": 965,
+          "missed": 664,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-32": {
+          "eligible": 1629,
+          "correct": 690,
+          "missed": 939,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-42": {
+          "eligible": 1629,
+          "correct": 353,
+          "missed": 1276,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-50": {
+          "eligible": 1629,
+          "correct": 28,
+          "missed": 1601,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "odd": {
+          "eligible": 0,
+          "correct": 0,
+          "missed": 0,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "repeat": {
+          "eligible": 1719,
+          "correct": 1013,
+          "missed": 706,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "trim": {
+          "eligible": 1521,
+          "correct": 1001,
+          "missed": 520,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      }
     },
-    "libvpx-vp9-24": {
-      "eligible": 1267,
-      "correct": 622,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 645
-    },
-    "libvpx-vp9-40": {
-      "eligible": 1267,
-      "correct": 496,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 771
-    },
-    "libvpx-vp9-55": {
-      "eligible": 1267,
-      "correct": 282,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 985
-    },
-    "libx264-16": {
-      "eligible": 1267,
-      "correct": 629,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 638
-    },
-    "libx264-24": {
-      "eligible": 1267,
-      "correct": 552,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 715
-    },
-    "libx264-32": {
-      "eligible": 1267,
-      "correct": 329,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 938
-    },
-    "libx264-38": {
-      "eligible": 1267,
-      "correct": 230,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 1037
-    },
-    "libx264-44": {
-      "eligible": 1267,
-      "correct": 48,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 1219
-    },
-    "libx264-50": {
-      "eligible": 1267,
-      "correct": 18,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 1249
-    },
-    "libx265-20": {
-      "eligible": 1267,
-      "correct": 627,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 640
-    },
-    "libx265-32": {
-      "eligible": 1267,
-      "correct": 415,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 852
-    },
-    "libx265-42": {
-      "eligible": 1267,
-      "correct": 189,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 1078
-    },
-    "libx265-50": {
-      "eligible": 1267,
-      "correct": 13,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 1254
-    },
-    "odd": {
-      "eligible": 0,
-      "correct": 0,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 0
-    },
-    "repeat": {
-      "eligible": 1337,
-      "correct": 521,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 816
-    },
-    "trim": {
-      "eligible": 1183,
-      "correct": 632,
-      "wrong": 0,
-      "reverse_wrong": 0,
-      "asymmetric": 0,
-      "missed": 551
+    "alpha4_mean64_fresh": {
+      "summary": {
+        "eligible": 6512,
+        "correct": 4372,
+        "missed": 2140,
+        "wrong": 0,
+        "reverse_wrong": 0,
+        "asymmetric": 0
+      },
+      "by_clip": [
+        {
+          "eligible": 3256,
+          "correct": 1800,
+          "missed": 1456,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        {
+          "eligible": 3256,
+          "correct": 2572,
+          "missed": 684,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      ],
+      "by_test": {
+        "libsvtav1-24": {
+          "eligible": 362,
+          "correct": 319,
+          "missed": 43,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-40": {
+          "eligible": 362,
+          "correct": 309,
+          "missed": 53,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libsvtav1-55": {
+          "eligible": 362,
+          "correct": 256,
+          "missed": 106,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-24": {
+          "eligible": 362,
+          "correct": 320,
+          "missed": 42,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-40": {
+          "eligible": 362,
+          "correct": 315,
+          "missed": 47,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libvpx-vp9-55": {
+          "eligible": 362,
+          "correct": 221,
+          "missed": 141,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-16": {
+          "eligible": 362,
+          "correct": 319,
+          "missed": 43,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-24": {
+          "eligible": 362,
+          "correct": 308,
+          "missed": 54,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-32": {
+          "eligible": 362,
+          "correct": 231,
+          "missed": 131,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-38": {
+          "eligible": 362,
+          "correct": 191,
+          "missed": 171,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-44": {
+          "eligible": 362,
+          "correct": 105,
+          "missed": 257,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx264-50": {
+          "eligible": 362,
+          "correct": 2,
+          "missed": 360,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-20": {
+          "eligible": 362,
+          "correct": 320,
+          "missed": 42,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-32": {
+          "eligible": 362,
+          "correct": 285,
+          "missed": 77,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-42": {
+          "eligible": 362,
+          "correct": 175,
+          "missed": 187,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "libx265-50": {
+          "eligible": 362,
+          "correct": 18,
+          "missed": 344,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "odd": {
+          "eligible": 0,
+          "correct": 0,
+          "missed": 0,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "repeat": {
+          "eligible": 382,
+          "correct": 354,
+          "missed": 28,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        },
+        "trim": {
+          "eligible": 338,
+          "correct": 324,
+          "missed": 14,
+          "wrong": 0,
+          "reverse_wrong": 0,
+          "asymmetric": 0
+        }
+      }
     }
   }
 }

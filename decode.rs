@@ -15,7 +15,7 @@ pub fn ffmpeg_path() -> OsString {
 
 #[cfg(test)]
 fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, String> {
-    Ok(read_planes(input, limit, refine, false)?.0)
+    Ok(read_planes(input, limit, refine, false, false)?.0)
 }
 
 fn read_planes(
@@ -23,9 +23,11 @@ fn read_planes(
     limit: usize,
     refine: bool,
     color: bool,
+    mean64: bool,
 ) -> Result<(Clip, Vec<crate::sadd::Color>), String> {
     let mut colors = Vec::new();
     let hasher = Hasher::new();
+    let mean = mean64.then(crate::mean64::Mean64::new);
     let mut hashes = Vec::new();
     let mut grids = Vec::new();
     let mut input = BufReader::new(input);
@@ -43,7 +45,10 @@ fn read_planes(
         input
             .read_exact(&mut frame[1..])
             .map_err(|e| format!("truncated thumbnail: {e}"))?;
-        hashes.push(hasher.hash(&frame));
+        hashes.push(match &mean {
+            Some(h) => h.hash(&frame),
+            None => hasher.hash(&frame),
+        });
         if color {
             let mut sample = [[0u8; 64]; 3];
             sample[0] = crate::sadd::reduce(&frame);
@@ -73,6 +78,12 @@ use std::time::{Duration, Instant};
 
 // Capture both feeds at once. A failed decoder cancels the other capture.
 pub fn both(opts: &crate::Options) -> Result<(ResultClip, ResultClip), String> {
+    for (i, label) in ["reference", "candidate"].iter().enumerate() {
+        if opts.kinds[i] == Kind::File && opts.raw[i].is_none() {
+            crate::hls::check(&opts.files[i], opts.timeout.is_some())
+                .map_err(|e| format!("{label}: {e}"))?;
+        }
+    }
     let stop = AtomicBool::new(false);
     std::thread::scope(|scope| {
         let run = |index| {
@@ -114,6 +125,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         chain.push(format!("trim=end_frame={n}"));
     }
     let color = opts.sadd;
+    let mean64 = opts.mean64;
     let layout = if color {
         "split=2[grayin][colorin];[grayin]scale=32:32:flags=area,format=gray[yl];[colorin]scale=32:32:flags=area,format=yuv444p,extractplanes=u+v[cb][cr];[yl][cb][cr]vstack=inputs=3"
     } else {
@@ -174,7 +186,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let log = child.stderr.take().expect("piped stderr");
     let frames = child.stdout.take().expect("piped stdout");
     let reader = std::thread::spawn(move || crate::timing::collect(log, MAX_FRAMES));
-    let worker = std::thread::spawn(move || read_planes(frames, MAX_FRAMES, refine, color));
+    let worker = std::thread::spawn(move || read_planes(frames, MAX_FRAMES, refine, color, mean64));
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -203,6 +215,9 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         .map_err(|_| "FFmpeg log reader failed")?
         .map_err(|e| e.to_string())?;
     let status = status?;
+    if timing.hls_loss {
+        return Err("FFmpeg reported missing HLS media. Capture is incomplete".into());
+    }
     let hashes = hashes.map_err(|e| format!("{label}: {e}"))?;
     if !status.success() {
         // A log from a URL can contain access tokens, redirected URLs or credentials.

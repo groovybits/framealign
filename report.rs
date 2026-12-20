@@ -24,7 +24,7 @@ fn gaps(out: &mut String, reasons: &[Reason]) {
     out.push(']');
 }
 
-// Emit numeric measurements and fixed labels. Omit input paths and URLs.
+// Only integers and fixed labels are emitted. Paths and file metadata stay local.
 pub fn json(
     result: &Alignment,
     opts: &crate::Options,
@@ -46,6 +46,8 @@ pub fn json(
     } else {
         format!(r#","window":{},"search":{}"#, opts.radius, opts.search)
     };
+    let method = if opts.mean64 { "mean64" } else { "median63" };
+    write!(bounds, r#","phash":"{method}""#).unwrap();
     for (index, side) in ["left", "right"].iter().enumerate() {
         write!(
             bounds,

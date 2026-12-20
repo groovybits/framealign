@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.3
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.4
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -27,20 +27,20 @@ target/release/framealign reference.mov candidate.mp4 -o report.json
 
 ## Match slow motion across resolutions
 
-In a slow pan, neighboring frames sometimes look more alike than two encodes of the same picture. I use `--temporal` to examine the motion over 13 pictures when the default tracker leaves an ambiguous gap. It checks the proposed offset in both directions and rejects conflicting evidence, repeated grids and apparent fractional-frame shifts. It preserves existing matches. This pass is experimental and off by default.
+In a slow pan, neighboring frames sometimes look more alike than two encodes of the same picture. I use `--temporal` to examine the motion over 13 pictures when the default tracker leaves an ambiguous gap. It checks the proposed offset in both directions and rejects conflicting evidence, repeated grids and apparent fractional-frame shifts. It can reject an isolated inexact match without sufficient support. This pass is experimental and off by default.
 
 The test uses three eight-second scenes at 24 fps. For each scene, six trials compare a 360p MP4 against a 180p rendition. They cover the original sequence, two trims, shifted starts, a drop with an insert and a drop with a freeze. A source picture counts only when it appears once on each side. The test checks both directions and counts the forward result once.
 
 | Scene | Eligible pairs | Default correct | With `--temporal` | Still missed |
 | --- | ---: | ---: | ---: | ---: |
-| Alpine | 1,090 | 0 | 749 | 341 |
+| Alpine | 1,090 | 0 | 735 | 355 |
 | Current | 1,090 | 1,090 | 1,090 | 0 |
 | Orbit | 1,090 | 10 | 1,074 | 16 |
-| **Total** | **3,270** | **1,100** | **2,913** | **357** |
+| **Total** | **3,270** | **1,100** | **2,899** | **371** |
 
 In these 18 trials, neither mode accepted a wrong or ambiguous pair. Both modes matched all 576 pairs in three same-size controls and accepted zero pairs in six negative controls. The negatives compared even frames against odd frames and one scene against another.
 
-Alpine accounts for 341 of the 357 misses. The trials reuse the same pictures across edits. Results on independent footage remain unverified. [Recorded measurements](benchmarks-0.3.json) include the individual trials and controls.
+Alpine accounts for 355 of the 371 misses. The trials reuse the same pictures across edits. The stricter temporal checks lost 14 Alpine matches compared with the previous run.
 
 ## Recreate the motion tests
 
@@ -81,7 +81,7 @@ The CLI retains up to 100,000 pictures per side as signatures. The global and te
 
 ## Offline checks
 
-I ran 53 Rust tests, 12 edit cases, 22 error cases, 13 local stream checks and 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
+I ran 63 Rust tests, 12 edit cases, 22 error cases, 13 local stream checks and 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
 
 The format tests need FFprobe. The stream checks need AAC. The stress sweep includes libx265 when available. On ten H.264 and HEVC trials, both modes matched 1,579 of 1,580 eligible pairs with no wrong or ambiguous accepts.
 
@@ -108,16 +108,36 @@ The experimental `--sadd` option keeps the grayscale hash path and adds an 8 by 
 
 The viewer shows mean absolute changes and signed shifts. In the JSON, `sadd_left` identifies the new matches. `sadd.pairs` follows pair order. Each row contains three sums of absolute differences, then three signed sums (candidate minus reference). Both groups use Y, Cb, Cr order. Divide by 64 for mean sample change. `left_steps` and `right_steps` compare each frame to the next on its own timeline. Interval means include unmatched pictures and can reflect edits. Range conversion, pixel format and chroma subsampling affect the measurements. These are thumbnail diagnostics.
 
+## Compare pHash methods and quiet intervals
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd reference.mov candidate.mp4 -o review.json
+```
+
+The default is `--phash median63`. Both methods use a DCT. With `mean64`, identical 32 by 32 gray samples produce the same fingerprint as the [FFmpeg phash filter](https://github.com/groovybits/ffmpeg-phalign). The two sampling paths can differ on the original video. I observed 10,786 matching fingerprints on identical thumbnails and 218 of 240 on the demo before standardizing the thumbnails. See [the hash checks](HASH-AUDIT.md).
+
+With `--sadd`, `static_chunks` groups six or more low-change frames. The mean absolute difference on each 8 by 8 channel must stay within one code value of both the first and the preceding frame. Frame ranges exclude the end. Time ranges give the first and last observed timestamps in microseconds. The comparison needs monotonic timestamps, a clear visual choice in both directions and consistency with surrounding frame pairs. The search uses the configured frame radius. A low cost indicates similar thumbnails after compensating for a limited channel shift. A repeated slate can still be ambiguous. A chunk comparison never adds exact pairs or quality scores. A 20-frame hold and a 12-frame hold compared as one interval on each side, with zero exact pairs.
+
+For local .m3u8 and .m3u inputs, missing files, explicit gaps and discontinuities now stop a direct comparison. The preflight covers the media playlists in a simple variant master. It checks all listed variants, including unselected ones. It cannot validate network delivery or the contents of each segment. A local open playlist needs a timeout. See [streaming tests and the offline period helper](STREAMS.md).
+
 ## Local footage
 
-Seven eight-second excerpts from four videos were normalized to 640 by 360 at 24 fps. The sweep created 16 downscaled encodes per excerpt across H.264, HEVC, VP9 and AV1. It also tested a trim, a short freeze and disjoint even and odd frames. Each test ran in both directions. The 133 forward trials with `--temporal` accepted 7,012 of 22,792 eligible pairs. There were no incorrect or ambiguous accepts in the final sweep. The clips guided tuning. The nearly static seventh excerpt yielded no accepted pairs. These results show limited coverage on difficult material.
+Nine eight-second excerpts at 24 fps were tested in both directions. The sweep covers 16 edited downscales per clip across H.264, HEVC, VP9 and AV1, a trim, a freeze and disjoint even and odd frames. The counts below use the forward pass with `--temporal --sadd`. A unique source picture in both inputs counts once per trial. Repeated encodes share source frames.
+
+| Build and threshold | Correct | Unresolved eligible pairs | Wrong pairs |
+| --- | ---: | ---: | ---: |
+| alpha.3 median63 | 10,718 | 18,586 | 5 |
+| alpha.4 median63 | 11,259 | 18,045 | 0 |
+| alpha.4 mean64 | 11,260 | 18,044 | 0 |
+
+The nine excerpts guided development. On two new excerpts tested after tuning, mean64 recovered 4,372 of 6,512 eligible pairs and accepted no wrong pairs. These results depend on motion, compression and edits. They do not predict other material. Reversing inputs gave the same pair sets. See [the measurements](footage-results.json).
 
 The tracker checks for a persistent fractional offset when the best thumbnail has a weak lead. Sequence recovery also requires movement across the window. This can reject genuine matches in holds. The full sweep counts repeated source frames across trials and excludes repeated identities within a trial. The source videos stay local.
 
 Run with a local file at least eight seconds long. The sweep requires Python 3.10+, FFmpeg with libx264, libx265, libvpx-vp9, libsvtav1 and FFV1. The packaging test expects a short H.264 file with multiple keyframes.
 
 ```sh
-python3 footage.py target/release/framealign input.mov --temporal
+python3 footage.py target/release/framealign input.mov --temporal --sadd --phash mean64
 python3 packaged.py target/release/framealign clip.mp4
 ```
 

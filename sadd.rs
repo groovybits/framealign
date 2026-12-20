@@ -82,12 +82,16 @@ pub fn recover(
     {
         return Err("color search budget exceeded. Reduce --frames or --search".into());
     }
+    let fixed_shift = uniform_bias(a, b);
     let x = choices(a, b, radius);
     let y = choices(b, a, radius);
     let mut proposals = Vec::new();
     for (i, &choice) in x.iter().enumerate() {
         let Some(j) = choice else { continue };
-        if y[j] != Some(i) || map.left[i] != Reason::Ambiguous || map.right[j] != Reason::Ambiguous
+        if (fixed_shift && i != j)
+            || y[j] != Some(i)
+            || map.left[i] != Reason::Ambiguous
+            || map.right[j] != Reason::Ambiguous
         {
             continue;
         }
@@ -139,6 +143,43 @@ pub fn recover(
     Ok(picked)
 }
 
+// Report low-change intervals independently on each input. Compare to
+// the first sample as well as the last so a slow fade cannot drift far.
+pub(crate) fn quiet_spans(colors: &[Color]) -> Vec<[usize; 2]> {
+    let mut start = 0;
+    let mut spans = Vec::new();
+    for i in 1..=colors.len() {
+        if i == colors.len()
+            || [start, i - 1]
+                .iter()
+                .any(|&k| delta(&colors[k], &colors[i])[..3].iter().any(|&v| v > 64))
+        {
+            if i - start >= 6 {
+                spans.push([start, i]);
+            }
+            start = i;
+        }
+    }
+    spans
+}
+
+// A uniform color change along a linear ramp can impersonate a trim.
+// Do not use chroma alone to move the timeline in that situation.
+fn uniform_bias(a: &[Color], b: &[Color]) -> bool {
+    if a.is_empty() || a.len() != b.len() {
+        return false;
+    }
+    (1..3).all(|plane| {
+        let diff = i16::from(b[0][plane][0]) - i16::from(a[0][plane][0]);
+        a.iter().zip(b).all(|(x, y)| {
+            x[plane]
+                .iter()
+                .zip(y[plane])
+                .all(|(&u, v)| i16::from(v) - i16::from(u) == diff)
+        })
+    })
+}
+
 pub fn append(out: &mut String, a: &[Color], b: &[Color], map: &Alignment, picked: &[usize]) {
     out.truncate(out.trim_end().len() - 1);
     write!(out,",\n  \"sadd_left\": {picked:?},\n  \"sadd\": {{\"cells\":64,\"fields\":[\"abs_y\",\"abs_cb\",\"abs_cr\",\"sum_y\",\"sum_cb\",\"sum_cr\"],\"pairs\":[").unwrap();
@@ -157,6 +198,13 @@ pub fn append(out: &mut String, a: &[Color], b: &[Color], map: &Alignment, picke
             write!(out, "{:?}", delta(&w[0], &w[1])).unwrap();
         }
     }
+    let left_quiet = quiet_spans(a);
+    let right_quiet = quiet_spans(b);
+    write!(
+        out,
+        "],\"left_quiet\":{left_quiet:?},\"right_quiet\":{right_quiet:?}"
+    )
+    .unwrap();
     let means = |v: &[Color]| -> [f64; 3] {
         std::array::from_fn(|p| {
             v.iter().flat_map(|f| f[p]).map(u64::from).sum::<u64>() as f64 / (64 * v.len()) as f64
@@ -164,7 +212,7 @@ pub fn append(out: &mut String, a: &[Color], b: &[Color], map: &Alignment, picke
     };
     write!(
         out,
-        "],\"left_mean\":{:?},\"right_mean\":{:?}",
+        ",\"left_mean\":{:?},\"right_mean\":{:?}",
         means(a),
         means(b)
     )
@@ -175,6 +223,17 @@ pub fn append(out: &mut String, a: &[Color], b: &[Color], map: &Alignment, picke
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn quiet_ranges_have_exclusive_ends_and_break_on_chroma_changes() {
+        let mut frames = vec![[[10; 64]; 3]; 13];
+        frames[6][2].fill(13);
+        assert_eq!(quiet_spans(&frames), vec![[0, 6], [7, 13]]);
+        for (i, f) in frames.iter_mut().enumerate() {
+            f[0].fill(i as u8);
+        }
+        assert!(quiet_spans(&frames).is_empty());
+    }
+
     #[test]
     fn change_and_shift_are_distinct() {
         let a = [[100; 64]; 3];

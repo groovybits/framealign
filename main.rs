@@ -1,7 +1,10 @@
 mod align;
 mod decode;
 mod hash;
+mod hls;
+mod holds;
 mod input;
+pub mod mean64;
 mod refine;
 mod report;
 mod sadd;
@@ -23,6 +26,7 @@ const HELP: &str =
 Usage: framealign [OPTIONS] REFERENCE CANDIDATE
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
+  --phash METHOD      DCT pHash threshold: median63 (default) or mean64
   --max-distance N    Maximum different hash bits, 0-63 (default 8)
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
   --window N          Radius during normal tracking (default 4)
@@ -65,6 +69,7 @@ struct Options {
     global: bool,
     temporal: bool,
     sadd: bool,
+    mean64: bool,
     radius: usize,
     search: usize,
     raw: [Option<input::RawSpec>; 2],
@@ -97,6 +102,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut global = false;
     let mut temporal = false;
     let mut sadd = false;
+    let mut mean64 = false;
     let mut radius = None;
     let mut search = None;
     let mut raw = [None, None];
@@ -147,6 +153,13 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
             Some("--sadd") => sadd = true,
+            Some("--phash") => {
+                mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
+                    Some("mean64") => true,
+                    Some("median63") => false,
+                    _ => return Err("--phash requires median63 or mean64".into()),
+                }
+            }
             Some("--temporal") => temporal = true,
             Some(flag @ ("--window" | "--search")) => {
                 let value = args
@@ -239,6 +252,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         global,
         temporal,
         sadd,
+        mean64,
         radius,
         search,
         raw,
@@ -299,6 +313,7 @@ fn compute(opts: Options) -> Result<u8, String> {
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
     if opts.sadd {
         sadd::append(&mut data, &lc, &rc, &a, &picked);
+        holds::append(&mut data, [&lc, &rc], [&lclock, &rclock], &a, opts.search);
     }
 
     if let Some(path) = opts.output {
@@ -369,12 +384,26 @@ mod tests {
         assert_eq!(o.output, Some(PathBuf::from("x")));
     }
     #[test]
+    fn phash_threshold_is_explicit() {
+        for (args, mean64) in [
+            ("a b", false),
+            ("--phash mean64 a b", true),
+            ("--phash median63 a b", false),
+        ] {
+            let Action::Run(o) = opts(args).unwrap() else {
+                panic!()
+            };
+            assert_eq!(o.mean64, mean64);
+        }
+    }
+    #[test]
     fn refuse_invalid_arguments() {
         for args in [
             "",
             "foo",
             "a b c",
             "--unknown a b",
+            "--phash random a b",
             "--temporal --global a b",
             "--temporal --hash-only a b",
             "--margin 0 a b",

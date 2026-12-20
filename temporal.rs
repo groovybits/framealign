@@ -141,6 +141,31 @@ fn transition(a: &[Grid], b: &[Grid]) -> bool {
         && ab as f64 > 0.1 * ((aa * bb) as f64).sqrt()
 }
 
+// Compare four consecutive changes. Spatial quantization can raise the
+// absolute error while preserving the direction and timing of motion.
+fn motion_similarity(a: &[Grid], b: &[Grid]) -> f64 {
+    let (mut cross, mut power) = (0_i64, 0_i64);
+    for t in 0..4 {
+        for k in 0..CELLS {
+            let x = i64::from(a[t + 1][k]) - i64::from(a[t][k]);
+            let y = i64::from(b[t + 1][k]) - i64::from(b[t][k]);
+            cross += 2 * x * y;
+            power += x * x + y * y;
+        }
+    }
+    cross as f64 / power.max(1) as f64
+}
+
+fn motion_peak(a: &[Grid], b: &[Grid]) -> bool {
+    let score = motion_similarity(&a[1..], &b[1..]);
+    // The center must beat a shift in either input in both directions.
+    score >= 0.50
+        && [0, 2].into_iter().all(|off| {
+            score >= motion_similarity(&a[1..], &b[off..]) + 0.08
+                && score >= motion_similarity(&a[off..], &b[1..]) + 0.08
+        })
+}
+
 // Check for fractional-frame displacement. Fit the midpoint residual to
 // the mean of the two clips' temporal derivatives. Center both signals per
 // cell so a static luma offset cannot look like a timing difference.
@@ -260,6 +285,17 @@ pub fn resolve(
     cutoff: u32,
 ) -> Result<Vec<usize>, String> {
     let (n, m) = (a.grids.len(), b.grids.len());
+    // A single inexact match without a unique hash is too weak to
+    // establish an offset for a whole sequence. Let motion confirm it.
+    if n >= LEN && m >= LEN && map.pairs.len() == 1 {
+        let (i, j, d) = map.pairs[0];
+        if map.resolved_left.contains(&i) && (d > 0 || a.grids[i] != b.grids[j]) {
+            map.pairs.clear();
+            map.resolved_left.clear();
+            map.left[i] = Reason::Ambiguous;
+            map.right[j] = Reason::Ambiguous;
+        }
+    }
     if n <= LEN
         || m <= LEN
         || !map.left.contains(&Reason::Ambiguous)
@@ -317,9 +353,19 @@ pub fn resolve(
             && vote.after
             && left[i].clear(d * 0.20)
             && right[j].clear(d * 0.20);
-        if d > (if noisy { 6.0 } else { 0.7 })
+        let nearest = left[i].first.min(right[j].first);
+        let spatial = d <= (if noisy { 6.0 } else { 0.7 }) && d <= 1.4 * nearest + 0.01;
+        // A change in codec can add a spatial bias. Require two
+        // independent phase votes and a sharp motion peak before
+        // accepting a noisy pair. Do not propagate across a hold.
+        let motion = !spatial
+            && vote.before
+            && vote.after
+            && d <= 16.0
+            && d <= 1.6 * nearest + 0.05
+            && motion_peak(&a.grids[i - 3..], &b.grids[j - 3..]);
+        if !(spatial || motion)
             || displaced(a, b, i, j)
-            || d > 1.4 * left[i].first.min(right[j].first) + 0.01
             || (i > 0 && j > 0 && !transition(&a.grids[i - 1..], &b.grids[j - 1..]))
             || (i + 1 < n && j + 1 < m && !transition(&a.grids[i..], &b.grids[j..]))
         {
@@ -332,6 +378,20 @@ pub fn resolve(
         }
         extra.push((i, j, bits));
     }
+    // An offset supported by only one or two isolated pictures can
+    // also occur when two encodes sample alternating source frames.
+    // Require a local cluster before trusting a new temporal offset.
+    let mut support = vec![None; n];
+    for &(i, j, _) in map.pairs.iter().chain(extra.iter()) {
+        support[i] = Some(j);
+    }
+    extra.retain(|&(i, j, _)| {
+        (i.saturating_sub(6)..(i + 7).min(n))
+            .filter(|&u| support[u].is_some_and(|v| u + j == v + i))
+            .take(3)
+            .count()
+            == 3
+    });
     // Reject both ends of all crossings, including nested ones.
     let mut high = 0;
     for &(i, j, _) in &extra {
@@ -388,6 +448,28 @@ mod tests {
         let newly = resolve(a, b, &mut map, search, 8).unwrap();
         assert_eq!(map.resolved_left, newly);
         map
+    }
+
+    #[test]
+    fn sharp_changes_can_survive_spatial_bias_but_a_hold_cannot() {
+        let a = clip(0..9, 0);
+        let b = clip(0..9, 12);
+        assert!(motion_peak(&a.grids, &b.grids));
+        assert!(!motion_peak(&a.grids, &b.grids[1..]));
+        let hold = [a.grids[0]; 7];
+        assert!(!motion_peak(&hold, &hold));
+    }
+
+    #[test]
+    fn compressed_sequence_requires_evidence_on_both_sides() {
+        let a = clip(0..64, 0);
+        let b = clip(0..64, 12);
+        let result = check(&a, &b, 10);
+        assert!(result.pairs.len() >= 40);
+        assert!(result
+            .pairs
+            .iter()
+            .all(|&(i, j, _)| i == j && (10..54).contains(&i)));
     }
 
     #[test]

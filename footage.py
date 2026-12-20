@@ -59,13 +59,18 @@ if __name__=='__main__':
     p.add_argument('video',type=Path)
     p.add_argument('--start',type=float,default=0)
     p.add_argument('--temporal',action='store_true')
+    p.add_argument('--sadd',action='store_true')
+    p.add_argument('--phash',choices=['mean64','median63'],default='median63')
     opts=p.parse_args()
+    flags=['--phash',opts.phash]
+    if opts.temporal: flags.append('--temporal')
+    if opts.sadd: flags.append('--sadd')
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as t:
         d=Path(t)/'cases'
         make(opts.video,opts.start,d)
         errors=0
-        for row in test(opts.binary.resolve(),d,['--temporal'] if opts.temporal else []):
+        for row in test(opts.binary.resolve(),d,flags):
             print(json.dumps(row),flush=True)
             errors+=row['wrong']+row['reverse_wrong']+row['asymmetric']
         raise SystemExit(int(errors>0))

@@ -6,6 +6,7 @@ use std::io::{self, BufRead, BufReader, Read};
 #[derive(Debug, Default)]
 pub struct Timing {
     pub last_error: String,
+    pub hls_loss: bool,
     frames: usize,
     misaligned: bool,
     microseconds: bool,
@@ -87,6 +88,13 @@ fn bit_depth(fmt: &str) -> Option<u8> {
 
 impl Timing {
     fn record(&mut self, line: &str, limit: usize) {
+        if line.starts_with("[hls @ ")
+            && (line.contains("Failed to open segment")
+                || line.contains("skipping segment")
+                || line.contains("failed to reload playlist"))
+        {
+            self.hls_loss = true;
+        }
         let Some(body) = showinfo(line) else {
             if !line.is_empty() && !line.starts_with("frame=") {
                 self.last_error = line.chars().filter(|c| !c.is_control()).take(384).collect();
@@ -153,6 +161,13 @@ impl Timing {
         self.frames += 1;
     }
 
+    pub(crate) fn monotonic_pts(&self, count: usize) -> Option<&[i64]> {
+        (count == self.frames
+            && !self.misaligned
+            && self.pts.len() == count
+            && self.pts.windows(2).all(|w| w[1] > w[0]))
+        .then_some(self.pts.as_slice())
+    }
     pub fn json(&self, count: usize) -> String {
         let aligned = count != 0 && count == self.frames && !self.misaligned;
         let scan = aligned && !self.unknown_scan;

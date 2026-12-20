@@ -44,6 +44,18 @@ def run(binary):
         changed = make('changed', [3]*20, (6, 8, -4))
         r = align(hold, changed, '--sadd', '--temporal')
         assert not r['pairs']
+        assert r['sadd']['left_quiet'] == r['sadd']['right_quiet'] == [[0, 20]]
+        chunks = r['static_chunks']
+        assert chunks['left'][0]['first_last_pts_us'] == [0,792000], chunks
+        assert chunks['comparisons'][0]['shift_y_cb_cr'] == [6,8,-4]
+        shorter = make('short', [3]*12, (6,8,-4))
+        short_report = align(hold, shorter, '--sadd', '--temporal')
+        assert not short_report['pairs']
+        assert short_report['static_chunks']['right'][0]['frames'] == [0,12]
+        assert short_report['static_chunks']['comparisons'][0]['shift_y_cb_cr'] == [6,8,-4]
+        ramp = make('ramp', range(24), (0, 5, -3))
+        assert not align(ref, ramp, '--sadd', '--temporal')['pairs']
+        assert not align(ramp, ref, '--sadd', '--temporal')['pairs']
         shifts = [b-a for a,b in zip(r['sadd']['left_mean'], r['sadd']['right_mean'])]
         assert shifts == [6,8,-4], shifts
         print('PASS 23 color-only matches, drop at 10, reverse map, static hold, Y/Cb/Cr shifts', shifts)
