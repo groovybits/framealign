@@ -10,6 +10,16 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · When the sequence is right but the picture is wrong
+
+[Generated scenes, measurements and commands](https://github.com/groovybits/ffmpeg-phalign/blob/2c1d72ff2ae79ff6d74476012f4f80bf801b3338/MOTION-WINDOWS.md) · [Weak blend sweep](https://github.com/groovybits/ffmpeg-phalign/blob/2c1d72ff2ae79ff6d74476012f4f80bf801b3338/test_trend_blends.py)
+
+Can we start an alignment from motion alone? The shared Rust CLI and FFmpeg filter agreed in both directions on 270 generated comparisons with context enabled. A seven-picture search in Python added 63 good pairs and one wrong pair to the 96 fixed comparisons. It chose a deleted picture at a cut. Requiring earlier and later matches removed that error but retained only three of the additions. Neither rule found a first match on the two new quiet scenes across 3,936 opportunities.
+
+Following the movement of a pointer for 13 pictures found all 68 interior positions at CRF 25 using larger thumbnails. The same search also produced 54 timing candidates across two tests in which alternating samples shared no source frames. Even a convincing trajectory needs a test of the individual exposure.
+
+Run `python3 -B test_trend_blends.py "$CLI" "$FF" run-blends.json` on the linked PHAlign branch. In the mixed cases, the engine missed 344 of 2,016 eligible pairs and accepted 705 blends among 2,377 matches. A new rule requiring three consecutive observations of motion into and out of the center would add 106 genuine pairs with no losses, but also 31 wrong pairs. All 31 were 5% or 10% blends. Keep the engine unchanged. Next compare explicit weak-blend predictions with the typical compression error nearby.
+
 ## December 20, 2026 · Using motion before and after a candidate
 
 [Shared Rust engine](https://github.com/groovybits/framealign/blob/e794deb38888f806d0c6c35a91402205421cfd00/FFMPEG.md) · [FFmpeg checks, reproducible controls and commands](https://github.com/groovybits/ffmpeg-phalign/blob/e057d33ab79eae671b8430f1515e647dd8f93f53/CONTEXT.md)
