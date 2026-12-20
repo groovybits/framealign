@@ -12,6 +12,8 @@ I check the pairs before comparing two encodes. In the demo, both videos have 12
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
 
+For the shared Rust matcher, use the [bridge.7 source prerelease](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.9-bridge.7) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
+
 ## Run the five-second demo
 
 The build needs Rust 1.75 or newer and no external crates. I tested with Rust 1.100.1 and FFmpeg 9.0.1 on Apple silicon. The demo needs Python 3.10+ and FFmpeg on `PATH` with FFV1, libx264 and the `testsrc2` source. Run the commands from the repository root. `motion.py` creates a new `demo` directory with both videos and two JSON reports. It requires no existing media.
