@@ -10,6 +10,16 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Small regions and BT.709 agreement
+
+[Shared Rust check](https://github.com/groovybits/framealign/blob/c46df51146070f40aafa4dcf42965feb8c00ad83/FFMPEG.md#small-moving-regions) · [FFmpeg adapter, results and commands](https://github.com/groovybits/ffmpeg-phalign/blob/f34b1c6a36cdf40c12db9820516f5b7e918d6871/SPARSE.md)
+
+Can motion in a small part of the image reveal a blend? With the context option enabled, research build bridge.5 retains the strongest 32 changes from each input. The two sets must share at least 16 positions at the tested center. Neighbors must agree on the direction and size of the delay. Spatial shifts and broad compression noise caused false warnings during development, so the final check tests for those too.
+
+Across 144 generated mixed comparisons, the check withheld 166 more blends and lost no correct pairs. It recovered no additional pairs. The 36 clean controls retained every earlier match. On the new fish and drafting wheel scenes, 494 of 1,008 eligible pairs were missed. Wrong matches fell from 466/980 to 412/926. The two final held-out scenes were harder. They missed 685 of 1,008 eligible pairs and wrong matches fell only from 110/433 to 108/431. The frosted window had no first match. An edit test also exposed an existing error where candidate picture 42 contains source 41 but the matcher selected 42.
+
+The two programs selected the same pairs on a BT.709 test but disagreed on 11 of 48 distances. The FFmpeg adapter now uses the frame's color information for gray conversion. The updated adapter agreed on all distances and returned the original YUV bytes. Run `python3 -B test_matrix.py "$CLI" "$FF"` in the linked FFmpeg checkout. Keep the new screen optional and investigate the missing first match separately.
+
 ## December 20, 2026 · A compression error can outlast a blend
 
 [Shared Rust change](https://github.com/groovybits/framealign/blob/e60505e6440f8f7fab278726466e25d9b87f99ba/FFMPEG.md#screening-the-last-accepted-pairs) · [Paired FFmpeg tests, source and commands](https://github.com/groovybits/ffmpeg-phalign/blob/05ab6fb820fe2d04331a8bdc9d56bc983020feab/EXPOSURE.md)
