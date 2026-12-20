@@ -1,6 +1,6 @@
 # FrameAlign
 
-**Christi Kennedy** · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.1
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.1
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -97,4 +97,10 @@ python3 stress.py target/release/framealign
 python3 stress.py target/release/framealign --temporal
 ```
 
-No project license has been selected for this alpha.
+## Development
+
+I used AI to write and test the Rust matcher, the report viewer and the sample comparisons.
+
+## License
+
+Copyright (c) 2026 Christi Kennedy. This preview has no project license.
