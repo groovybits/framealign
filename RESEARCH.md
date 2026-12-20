@@ -10,6 +10,14 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · What carries over after a blend?
+
+[Study and commands](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/TAIL-CONTEXT.md) · [Per-frame evidence](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/tail-context.json) · [Metric checks](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/paired-tail-metrics.json) · [Engineering note](https://ensomnia.net/lab/news/after-the-blend/)
+
+We crossed the decoded beginnings and endings of generated clips. On 11 comparisons, ordinary H.264 compression changed all 121 frames after the last blend. Forcing a keyframe at position 69 made all 121 frames byte-identical between the clean and edited copies. The earlier pictures still changed three match decisions. On the eight new edited comparisons the forced keyframe gained seven valid ending pairs and lost four.
+
+The shared Rust CLI and FFmpeg filter agreed in both directions. Across 12 fixed encodes Rust missed 8/732 eligible pairs and accepted 86 wrong out of 810. Across 32 new encodes it missed 767/1,952 and accepted 136 wrong out of 1,321. All wrong matches involved blends. The scenes are synthetic and related. Keep bridge.7 unchanged and isolate which decisions depend on motion before the edit.
+
 ## December 20, 2026 · Four-codec sequence recovery
 
 [Shared Rust matcher](https://github.com/groovybits/framealign/blob/4d86476f08d5eec51bcb75e60a303fe0d1d35a11/FFMPEG.md#sequence-recovery) · [Reproduction and limits](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/SEQUENCE.md) · [Generated results](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/sequence-summary.json)

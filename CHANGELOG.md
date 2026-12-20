@@ -8,6 +8,34 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Matches after a blend
+
+[441fe65](https://github.com/groovybits/ffmpeg-phalign/commit/441fe65f98d59943f50099389142d168e8704bca) added the [generated scenes](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/tail_scenes.py), [decoded-frame controls](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/test_tail_context.py) and [downstream quality checks](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/test_tail_metrics.py). [387f5e9](https://github.com/groovybits/framealign/commit/387f5e9a051833990ae0b736c4feb0f924dae8d6) linked the earlier source prerelease to its paired build.
+
+[Study and commands](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/TAIL-CONTEXT.md) · [Per-frame evidence](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/tail-context.json) · [Metric checks](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/paired-tail-metrics.json) · [Engineering note](https://ensomnia.net/lab/news/after-the-blend/)
+
+We crossed the decoded beginnings and endings of generated clips. On 11 comparisons, ordinary H.264 compression changed all 121 frames after the last blend. Forcing a keyframe at position 69 made all 121 frames byte-identical between the clean and edited copies. The earlier pictures still changed three match decisions. On the eight new edited comparisons the forced keyframe gained seven valid ending pairs and lost four.
+
+The shared Rust CLI and FFmpeg filter agreed in both directions. Across 12 fixed encodes Rust missed 8/732 eligible pairs and accepted 86 wrong out of 810. Across 32 new encodes it missed 767/1,952 and accepted 136 wrong out of 1,321. All wrong matches involved blends. The scenes are synthetic and related. Keep bridge.7 unchanged and isolate which decisions depend on motion before the edit.
+
+Native PHAlign missed 4/732 and accepted 212 wrong out of 940 on the fixed group. On the new group it missed 1,454/1,952 and accepted 60 wrong out of 558. Against native PHAlign, Rust gained two correct pairs and lost six on the fixed scenes. It gained 777 and lost 90 on the new scenes.
+
+Use Python 3.10+, NumPy, FFmpeg with libx264 and FFV1, ffprobe, Rust, Make, a C compiler, curl, patch, tar and xz. From a clean directory, run the following with a regular FFmpeg on PATH.
+
+```sh
+set -e
+git clone --branch v0.3.0-alpha.9-bridge.7 https://github.com/groovybits/framealign.git tail-core
+git clone https://github.com/groovybits/ffmpeg-phalign.git tail-tests
+git -C tail-tests switch --detach 441fe65f98d59943f50099389142d168e8704bca
+cargo build --manifest-path tail-core/Cargo.toml --release --offline --locked
+cd tail-tests
+sh build-bridge.sh ../tail-core > build-tail.log
+FF=$(sed -n 's/^Research executable: //p' build-tail.log)
+test -x "$FF"
+python3 -B test_tail_context.py ../tail-core/target/release/framealign "$FF" run-context.json
+python3 -B test_tail_metrics.py "$FF" run-context.json run-metrics.json
+```
+
 ### Which version to use
 
 - **Standalone baseline** — [v0.3.0-alpha.8](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.8) at [f6822e2](https://github.com/groovybits/framealign/commit/f6822e2a07919aba4c91e1c2e9a83f7c19294de3). Through [81a3f73](https://github.com/groovybits/framealign/commit/81a3f732f99a17faf115a33eaed98af72646006e), `main` has the same matcher. The [intervening changes](https://github.com/groovybits/framealign/compare/f6822e2a07919aba4c91e1c2e9a83f7c19294de3...81a3f732f99a17faf115a33eaed98af72646006e) update the research log.
