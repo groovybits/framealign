@@ -10,6 +10,14 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Tracing frame rate and bit depth through FFmpeg
+
+[Which pictures survived?](https://github.com/groovybits/ffmpeg-phalign/blob/2433a5d9196ecb3c1570cfa18d9c67aea194ab38/SAMPLE-RELATIONS.md) · [Rust comparator](https://github.com/groovybits/ffmpeg-phalign/blob/2433a5d9196ecb3c1570cfa18d9c67aea194ab38/sample_relation.rs) · [16 generated tests](https://github.com/groovybits/ffmpeg-phalign/blob/2433a5d9196ecb3c1570cfa18d9c67aea194ab38/test_sample_relation.py) · [Per-frame results](https://github.com/groovybits/ffmpeg-phalign/blob/2433a5d9196ecb3c1570cfa18d9c67aea194ab38/sample-relations.json) · [OpenCV check](https://github.com/groovybits/ffmpeg-phalign/blob/2433a5d9196ecb3c1570cfa18d9c67aea194ab38/test_opencv_hash.py)
+
+On a 10-bit to 8-bit FFmpeg conversion, truncation and rounding explained 0/60 pictures. A repeating 2 × 2 quantization pattern explained all the samples. Three independent rate-only decodes confirmed all 180 proposed source positions. The millisecond clock kept source frames 0, 2, 5, 6, 8, 11 and so on. An exact 1/60 clock kept all evens. After three separate single-bit edits, the cadence predicted the three missing times while sample comparison withheld all three links.
+
+Five other rate tests located all 188 interior skips and 72 repeats. The H.264 control had no sample links. On identical thumbnails, all 4,608 generated Rust Mean64 and OpenCV PHash fingerprints agreed. Changing the resizing method changed 113/128 gradient hashes. OpenCV remains an optional test dependency. This short-clip diagnostic leaves both front ends, quality scores and defaults unchanged.
+
 ## December 20, 2026 · Timing a half-rate stream with a short window
 
 [Timing with nine groups](https://github.com/groovybits/ffmpeg-phalign/blob/f715e0875b7e16a528dbce3fc1d8b7ede6cd7287/PHASE-WINDOW.md) · [Rust code](https://github.com/groovybits/ffmpeg-phalign/blob/f715e0875b7e16a528dbce3fc1d8b7ede6cd7287/phase_window.rs) · [140 generated comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/f715e0875b7e16a528dbce3fc1d8b7ede6cd7287/test_phase_window.py) · [Recorded results](https://github.com/groovybits/ffmpeg-phalign/blob/f715e0875b7e16a528dbce3fc1d8b7ede6cd7287/phase-window.json)
