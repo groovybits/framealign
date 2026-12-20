@@ -10,6 +10,18 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Using motion before and after a candidate
+
+[Shared Rust engine](https://github.com/groovybits/framealign/blob/e794deb38888f806d0c6c35a91402205421cfd00/FFMPEG.md) · [FFmpeg checks, reproducible controls and commands](https://github.com/groovybits/ffmpeg-phalign/blob/e057d33ab79eae671b8430f1515e647dd8f93f53/CONTEXT.md)
+
+A 15% contribution from the next exposure measured as a median shift of 0.147 frame at H.264 CRF 27 and 0.128 at CRF 39 on a generated zoom. Under stronger compression the unmodified picture and the blend produced overlapping estimates. The new context option compares a neighborhood with more distant pictures on both sides to account for the ordinary bias in that stretch. It also tests individual missing pictures between two screened matches, using the neighboring residuals to predict persistent spatial error.
+
+* The reference suite retained 3,248 of 3,359 direct pairs. False accepts fell from three to one. In the zoom and spiral suite, the same 1,494 of 2,792 genuine pairs were recovered. False accepts fell from 34 to 26. The weave and shapes suite lost one genuine pair and rejected three more blends.
+* A disjoint brightness ramp exposed eight false recoveries in an early version. Removing uniform changes from the motion check fixed that control. In a moving-marker trial an early version gained 30 genuine pairs and admitted two additional blends. The stricter version gained ten with no new wrong pairs. The 62 existing false accepts in that trial still require work.
+* The 48 additional ticks and waves comparisons found 587 of 3,030 eligible pairs and accepted 12 wrong pairs. The small moving ticks alone had no matches in 1,515 opportunities. A separate [moving-region study](https://github.com/groovybits/ffmpeg-phalign/blob/e057d33ab79eae671b8430f1515e647dd8f93f53/LOCAL-PATCH.md) recovered 414 of those positions. It needs further validation outside generated scenes.
+
+Keep the option experimental. The next challenge is obtaining a reliable first match when the moving part of the image is small. Preserve the disjoint, compensated-edit, blend and repeat controls, and continue testing both input orders with the same shared engine. The original default configuration is unchanged.
+
 ## December 20, 2026 · Recovering fine detail without scoring blends
 
 [Shared implementation](https://github.com/groovybits/framealign/blob/ffb8a46edb94822c28f3c635c6d1a491dbb7300f/FFMPEG.md) · [Tests and results](https://github.com/groovybits/ffmpeg-phalign/blob/1d7f7d55aa4cf7e05db6cf7b8c788375d5a13bda/ACCURACY.md)
