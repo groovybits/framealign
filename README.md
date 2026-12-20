@@ -6,6 +6,10 @@ FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inp
 
 I check the pairs before comparing two encodes. In the demo, both videos have 120 frames. One dropped frame and a later black insert throw the middle of the sequence out of sync even though the counts agree.
 
+[Research log](RESEARCH.md) · [Open experiments](https://github.com/groovybits/framealign/pulls)
+
+The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
+
 ## Run the five-second demo
 
 The build needs Rust 1.75 or newer and no external crates. I tested with Rust 1.100.1 and FFmpeg 9.0.1 on Apple silicon. The demo needs Python 3.10+ and FFmpeg on `PATH` with FFV1, libx264 and the `testsrc2` source. Run the commands from the repository root. `motion.py` creates a new `demo` directory with both videos and two JSON reports. It requires no existing media.

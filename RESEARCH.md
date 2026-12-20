@@ -1,0 +1,53 @@
+# FrameAlign research log
+
+**Goal** — recover every uniquely identifiable pair without accepting a false match. A blend can land at the right time and still be the wrong picture. A repeated frame or a quiet interval can provide timing evidence without establishing a unique pair.
+
+[Run the demo](README.md#run-the-five-second-demo) · [Open experiments](https://github.com/groovybits/framealign/pulls) · [Commit history](https://github.com/groovybits/framealign/commits/main/)
+
+## How to read a result
+
+The denominator is the number of eligible one-to-one correspondences defined before running the matcher. Count a match once after checking both input orders. Report misses and false accepts separately. A blend accepted inside an interval with no eligible pairs still counts as a false accept. Keep timing estimates, repeats, overlays and modified pictures visible in the analysis. Two directions can agree on the same mistake.
+
+The main branch is a working research baseline. Each experiment gets a short branch and a pull request with the question, a reproducible comparison, regressions and the decision. Keep useful negative results here when closing or merging the request. A new experiment should be tested on fresh scenes as well as the existing regression cases.
+
+## December 20, 2026 · Motion phase in compressed blends
+
+**Question.** Can weak evidence spread over several frames identify mixtures that survive the single-picture checks?
+
+The experimental [phase branch](https://github.com/groovybits/framealign/tree/research/phase-check) compares the difference between the two pictures with the motion in both videos. A persistent fractional offset suggests a blend. Testing for horizontal and vertical translations helps avoid rejecting a pan. The extra test can only withhold pairs.
+
+| Generated cases | Eligible | Correct with alpha.8 review | Correct with phase review | False accepts with alpha.8 review | False accepts with phase review |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original scene family, 24 comparisons | 1,575 | 1,419 | 1,419 | 48 | 1 |
+| Moving tiles and FFmpeg testsrc2, 24 comparisons | 1,232 | 702 | 702 | 51 | 1 |
+
+Each row uses the same files for both modes. Input order agreed in every comparison. The additional scenes were generated after the first prototype was fixed. The tiles account for all 530 misses in the second row. These scenes now belong to the regression set.
+
+**What failed.** Both remaining false accepts sit at the boundary of a blend. In the original scene, the last blended frame at index 61 contained 20% of the next picture. In testsrc2 the first blend at index 19 contained 32% of the preceding picture. Both were mistaken for direct matches. Stronger checks also rejected genuine pairs in separate compressed sequences, including sections well away from cuts.
+
+**Decision.** Keep phase review experimental. Compare evidence on both sides of blend boundaries and check whether it persists across separate moving regions. Measure the cost on genuine compressed footage before enabling the check more broadly.
+
+## December 20, 2026 · Alpha.8 and earlier work
+
+| Change | Why it matters |
+| --- | --- |
+| [Alpha.8 blend review and overlays](https://github.com/groovybits/framealign/commit/d897b78) | Check projection, midpoints and alternating cadence. Recover matches outside fixed overlays. On the original generated set, alpha.7 accepted 120 false pairs and alpha.8 accepted 48. Both recovered 1,419 eligible pairs. |
+| [Quiet intervals and mean-threshold hashing](https://github.com/groovybits/framealign/commit/a2aecce) | Keep timing evidence separate when nearly still pictures lack a unique identity. Compare the hash with FFmpeg on equivalent thumbnails. |
+| [Motion and color](https://github.com/groovybits/framealign/commit/99c30c6) | Use nearby motion and chroma when a luminance hash leaves several possibilities. |
+| [Sequence matching and input controls](https://github.com/groovybits/framealign/commit/dd9ce09) | Compare sequences under trims, edits and changes to input format. |
+| [First moving-window preview](https://github.com/groovybits/framealign/commit/e9e1c14) | Pair frames across an edit and show the gaps in a local viewer. |
+
+Reproduce the alpha.8 review with Rust, Python 3.10 or later, NumPy and FFmpeg with FFV1 and libx264. The recorded run used FFmpeg 9.0.1. Decoder and encoder versions can change the results.
+
+```sh
+cargo build --locked --offline --release
+python3 review.py target/release/framealign
+```
+
+[Generated cases](holdout.py) · [Saved comparison](holdout-results.json) · [Hash audit](HASH-AUDIT.md) · [Streaming tests](STREAMS.md)
+
+## Where the same map is used
+
+- [PHAlign](https://github.com/groovybits/ffmpeg-phalign) uses accepted pairs for quality metrics. The generated drop and insert example produced identical PSNR and SSIM on 119 accepted pairs through both matchers.
+- [RogueDetect](https://github.com/groovybits/ffmpeg-roguedetect) maps short interruptions onto the opposite input. An event crossing a withheld picture keeps its gap.
+- [HLS Video Gallery](https://github.com/groovybits/hls-video-gallery) and [Ensomnia Labs](https://ensomnia.net/lab/) show how the frame map relates to playback. Across six rendition comparisons, the matcher recovered 1,101 of 1,152 pairs. The 51 missing pairs all came from Alpine at 180p.
