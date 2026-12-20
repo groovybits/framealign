@@ -1,0 +1,123 @@
+//! In-process prototype for bounded, decoded inputs. No subprocess or file I/O.
+//! Only the matching part of the CLI is linked into the C adapter.
+#![allow(dead_code)]
+mod align;
+mod cadence;
+mod engine;
+mod features;
+mod hash;
+mod mean64;
+mod mixture;
+mod overlay;
+mod recovery;
+mod refine;
+mod sadd;
+mod temporal;
+mod window;
+
+const LIMIT: usize = 2048;
+const STRIDE: usize = 32 * 32 * 3;
+
+#[repr(C)]
+#[derive(Debug, Default, Copy, Clone)]
+pub struct Pair {
+    pub reference: u32,
+    pub candidate: u32,
+    pub distance: u32,
+    pub left_step: u32,
+    pub right_step: u32,
+    pub run: u32,
+}
+
+fn compare(
+    a: &[u8],
+    b: &[u8],
+    clocks: [&[i64]; 2],
+    relock: bool,
+    out: &mut [Pair],
+) -> Result<usize, String> {
+    let (left, lc) = features::read_planes(a, LIMIT, true, true, true)?;
+    let (right, rc) = features::read_planes(b, LIMIT, true, true, true)?;
+    // Same profile as --phash mean64 --temporal --sadd --check-mixes --recover-overlays.
+    let tuning = engine::Tuning {
+        distance: 8,
+        margin: 4,
+        radius: 4,
+        search: 96,
+        global: false,
+        relock,
+        refine: true,
+        temporal: true,
+        sadd: true,
+        check_mixes: true,
+        recover_overlays: true,
+    };
+    let result = engine::compare(&left, &right, &lc, &rc, &tuning)?;
+    let n = result.map.pairs.len();
+    if n > out.len() {
+        return Err("pair buffer too small".to_owned());
+    }
+    let steps = cadence::observe(&result.map.pairs, clocks[0], clocks[1]);
+    for ((item, (i, j, distance)), step) in out.iter_mut().zip(result.map.pairs).zip(steps) {
+        *item = Pair {
+            reference: i as u32,
+            candidate: j as u32,
+            distance,
+            left_step: step.left,
+            right_step: step.right,
+            run: step.run,
+        };
+    }
+    Ok(n)
+}
+
+/// Return the pair count or a negative error. An empty map is valid.
+///
+/// # Safety
+/// Each non-null input points to count * 3072 initialized bytes. Frames contain
+/// a full-range gray plane followed by Cb and Cr, all 32 by 32 and tightly packed.
+/// Both position arrays are aligned input slices of count i64 timestamps in microseconds.
+/// The output is writable, properly aligned, has capacity entries and cannot
+/// overlap either input. The caller retains ownership throughout this call.
+#[no_mangle]
+pub unsafe extern "C" fn framealign_batch_v1(
+    a: *const u8,
+    na: usize,
+    b: *const u8,
+    nb: usize,
+    apos: *const i64,
+    bpos: *const i64,
+    relock: u32,
+    out: *mut Pair,
+    capacity: usize,
+) -> i32 {
+    if a.is_null()
+        || b.is_null()
+        || out.is_null()
+        || apos.is_null()
+        || bpos.is_null()
+        || relock > 1
+        || na == 0
+        || nb == 0
+        || na > LIMIT
+        || nb > LIMIT
+        || capacity < na.min(nb)
+        || capacity > LIMIT
+    {
+        return -1;
+    }
+    let call = std::panic::catch_unwind(|| {
+        // SAFETY: see the caller contract. All sizes above are bounded.
+        let left = unsafe { std::slice::from_raw_parts(a, na * STRIDE) };
+        let right = unsafe { std::slice::from_raw_parts(b, nb * STRIDE) };
+        let pairs = unsafe { std::slice::from_raw_parts_mut(out, capacity) };
+        let ca = unsafe { std::slice::from_raw_parts(apos, na) };
+        let cb = unsafe { std::slice::from_raw_parts(bpos, nb) };
+        compare(left, right, [ca, cb], relock == 1, pairs)
+    });
+    match call {
+        Ok(Ok(n)) => n as i32,
+        Ok(Err(_)) => -2,
+        Err(_) => -3,
+    }
+}

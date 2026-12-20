@@ -303,7 +303,7 @@ pub fn resolve(
     {
         return Ok(Vec::new());
     }
-    if n.min(m).saturating_mul((search * 2 + 1).min(n.max(m))) > crate::decode::MAX_COMPARISONS {
+    if n.min(m).saturating_mul((search * 2 + 1).min(n.max(m))) > crate::features::MAX_COMPARISONS {
         return Err("temporal comparison budget exceeded. Reduce --frames or --search".into());
     }
     let (left, right, forward, reverse) = compare(a, b, search);

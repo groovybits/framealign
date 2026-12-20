@@ -1,5 +1,8 @@
 mod align;
+mod cadence;
 mod decode;
+mod engine;
+mod features;
 mod hash;
 mod hls;
 mod holds;
@@ -7,6 +10,7 @@ mod input;
 pub mod mean64;
 mod mixture;
 mod overlay;
+mod recovery;
 mod refine;
 mod report;
 mod sadd;
@@ -33,6 +37,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
   --window N          Radius during normal tracking (default 4)
   --search N          Radius for initial lock or recovery (default 96)
+  --relock            Seek distant matching sequences and report timed steps
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
   --check-mixes       Withhold suspected temporal mixtures (experimental)
@@ -73,6 +78,7 @@ struct Options {
     margin: u32,
     refine: bool,
     global: bool,
+    relock: bool,
     temporal: bool,
     sadd: bool,
     mean64: bool,
@@ -109,6 +115,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut output = None;
     let mut refine = true;
     let mut global = false;
+    let mut relock = false;
     let mut temporal = false;
     let mut sadd = false;
     let mut mean64 = false;
@@ -164,6 +171,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--relock") => relock = true,
             Some("--check-mixes") => check_mixes = true,
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
@@ -257,6 +265,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         return Err("--check-mixes needs thumbnails".into());
     }
     global |= !refine;
+    if global && relock {
+        return Err("--relock requires tracking mode".into());
+    }
     if global && recover_overlays {
         return Err("--recover-overlays requires tracking mode".into());
     }
@@ -281,6 +292,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         margin,
         refine,
         global,
+        relock,
         temporal,
         sadd,
         mean64,
@@ -305,72 +317,26 @@ fn compute(opts: Options) -> Result<u8, String> {
         }
     }
     let ((first, lclock, lc), (second, rclock, rc)) = decode::both(&opts)?;
-    if opts.global
-        && first.hashes.len().saturating_mul(second.hashes.len()) > decode::MAX_COMPARISONS
-    {
-        return Err("global comparison budget exceeded. Use tracking or cap --frames".into());
-    }
-    let mut a = if opts.global {
-        let mut map = align::align(&first.hashes, &second.hashes, opts.distance, opts.margin);
-        if opts.refine {
-            refine::resolve(&first, &second, &mut map, opts.distance);
-        }
-        map
-    } else {
-        window::track(
-            &first,
-            &second,
-            opts.radius,
-            opts.search,
-            opts.distance,
-            opts.margin,
-        )
+    let tuning = engine::Tuning {
+        distance: opts.distance,
+        margin: opts.margin,
+        refine: opts.refine,
+        global: opts.global,
+        relock: opts.relock,
+        temporal: opts.temporal,
+        sadd: opts.sadd,
+        check_mixes: opts.check_mixes,
+        recover_overlays: opts.recover_overlays,
+        radius: opts.radius,
+        search: opts.search,
     };
-    let mut recovered = if opts.temporal {
-        temporal::resolve(&first, &second, &mut a, opts.search, opts.distance)?
-    } else {
-        Vec::new()
-    };
-    let mut picked = if opts.sadd {
-        sadd::recover(
-            &lc,
-            &rc,
-            &mut a,
-            opts.search,
-            &first.hashes,
-            &second.hashes,
-            opts.distance,
-        )?
-    } else {
-        Vec::new()
-    };
-    if opts.temporal && opts.sadd {
-        recovered.extend(temporal::anchored(
-            &first,
-            &second,
-            [&lc, &rc],
-            &mut a,
-            opts.search,
-            opts.distance,
-        ));
-        recovered.sort_unstable();
-    }
-    if opts.sadd {
-        sadd::opposed_singleton(&lc, &rc, &mut a);
-        if a.pairs.is_empty() {
-            picked.clear();
-            recovered.clear();
-        }
-    }
-    let overlay = opts
-        .recover_overlays
-        .then(|| overlay::recover(&first, &second, &mut a, opts.search, opts.distance));
-    let review = opts.check_mixes.then(|| {
-        let r = mixture::filter(&first.grids, &second.grids, &mut a);
-        recovered.retain(|&i| a.left[i] == align::Reason::Matched);
-        picked.retain(|&i| a.left[i] == align::Reason::Matched);
-        r
-    });
+    let engine::Outcome {
+        map: a,
+        recovered,
+        picked,
+        overlay,
+        review,
+    } = engine::compare(&first, &second, &lc, &rc, &tuning)?;
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
     if opts.sadd {
         sadd::append(&mut data, &lc, &rc, &a, &picked);
@@ -389,6 +355,16 @@ fn compute(opts: Options) -> Result<u8, String> {
     }
     if let Some(r) = review {
         r.append(&mut data);
+    }
+    if opts.relock {
+        let steps = cadence::observe(
+            &a.pairs,
+            lclock.monotonic_pts(first.hashes.len()).unwrap_or_default(),
+            rclock
+                .monotonic_pts(second.hashes.len())
+                .unwrap_or_default(),
+        );
+        cadence::append(&mut data, &steps);
     }
     if let Some(path) = opts.output {
         let mut file = OpenOptions::new()
@@ -479,6 +455,8 @@ mod tests {
             "--unknown a b",
             "--phash random a b",
             "--temporal --global a b",
+            "--relock --global a b",
+            "--relock --hash-only a b",
             "--temporal --hash-only a b",
             "--check-mixes --hash-only a b",
             "--recover-overlays --global a b",

@@ -78,7 +78,7 @@ pub fn recover(
     if a.len()
         .min(b.len())
         .saturating_mul((2 * radius + 1).min(a.len().max(b.len())))
-        > crate::decode::MAX_COMPARISONS
+        > crate::features::MAX_COMPARISONS
     {
         return Err("color search budget exceeded. Reduce --frames or --search".into());
     }

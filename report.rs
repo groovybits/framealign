@@ -46,6 +46,9 @@ pub fn json(
     } else {
         format!(r#","window":{},"search":{}"#, opts.radius, opts.search)
     };
+    if opts.relock {
+        bounds.push_str(r#","relock":true"#);
+    }
     if opts.check_mixes {
         bounds.push_str(r#","check_mixes":true"#);
     }

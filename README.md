@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.8
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.9-bridge.1
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -9,6 +9,10 @@ I check the pairs before comparing two encodes. In the demo, both videos have 12
 [Research log](RESEARCH.md) · [Open experiments](https://github.com/groovybits/framealign/pulls)
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
+
+## Shared matcher experiment
+
+[Build and test the FFmpeg bridge](FFMPEG.md). This branch adds optional distant recovery and cadence evidence to the standalone matcher and the two-output FFmpeg filter.
 
 ## Run the five-second demo
 

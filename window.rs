@@ -93,10 +93,12 @@ fn scan(
     radius: usize,
     search: usize,
     cutoff: u32,
+    relock: bool,
 ) -> (Vec<Option<Proposal>>, Vec<Reason>) {
     let blocked = repeats(b);
     let mut picks: Vec<Option<Proposal>> = vec![None; a.hashes.len()];
     let mut reasons = vec![Reason::Distant; a.hashes.len()];
+    let hints = relock.then(|| crate::recovery::centers(a, b));
     let mut center = 0usize;
     let mut locked = false;
     for (i, &hash) in a.hashes.iter().enumerate() {
@@ -106,6 +108,12 @@ fn scan(
             center = center.saturating_add(1);
             continue;
         };
+        if let Some(j) = hints.as_ref().and_then(|list| list[i]) {
+            if center.abs_diff(j) > search {
+                center = j;
+                locked = false;
+            }
+        }
         let mut image = Hit::new();
         let mut bits = Hit::new();
         let mut width = if locked { radius } else { search };
@@ -177,6 +185,7 @@ fn scan(
     (picks, reasons)
 }
 
+#[cfg(test)]
 pub fn track(
     a: &Clip,
     b: &Clip,
@@ -185,9 +194,21 @@ pub fn track(
     cutoff: u32,
     margin: u32,
 ) -> Alignment {
+    track_with_relock(a, b, radius, search, cutoff, margin, false)
+}
+
+pub fn track_with_relock(
+    a: &Clip,
+    b: &Clip,
+    radius: usize,
+    search: usize,
+    cutoff: u32,
+    margin: u32,
+    relock: bool,
+) -> Alignment {
     let search = search.max(radius);
-    let (forward, mut left) = scan(a, b, radius, search, cutoff);
-    let (reverse, mut right) = scan(b, a, radius, search, cutoff);
+    let (forward, mut left) = scan(a, b, radius, search, cutoff, relock);
+    let (reverse, mut right) = scan(b, a, radius, search, cutoff, relock);
     let mutual = |i: usize| {
         let p = forward[i]?;
         let q = reverse[p.image.index]?;
