@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Testing a graphic that moves faster than the background
+
+[Study and test commands](https://github.com/groovybits/ffmpeg-phalign/blob/7c600142f78513a4097762068b7a434737da92bf/TWO-CLOCKS.md) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/7c600142f78513a4097762068b7a434737da92bf/test_two_clocks.py) · [Source IDs and decisions](https://github.com/groovybits/ffmpeg-phalign/blob/7c600142f78513a4097762068b7a434737da92bf/two-clocks.json) · [Independent recount](https://github.com/groovybits/ffmpeg-phalign/blob/7c600142f78513a4097762068b7a434737da92bf/verify_two_clocks.py)
+
+In 56 generated comparisons, the standalone and FFmpeg paths agreed on 945 of 1,264 eligible pairs. They also accepted 1,055 wrong and 27 ambiguous pairs, mostly errors on blends. Native PHAlign found 882 eligible pairs with 1,391 wrong and 11 ambiguous. Checking a small moving region caught 38 of 93 wrong pairs on alternating ticks but missed all the blends. The experiment stays outside the matcher. These stress tests use a different set of clips from the replay study.
+
 ### Withholding competing replays in bridge.9
 
 [Source prerelease](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.9-bridge.9) · [Rust code](https://github.com/groovybits/framealign/blob/ecd5b6006549ad84918df5dfd92e2050d0aef7ec/replay.rs) · [Paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/BRIDGE.md) · [Study and test commands](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · [Edit maps](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/replay-results.json)
