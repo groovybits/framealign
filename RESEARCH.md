@@ -8,7 +8,19 @@
 
 The denominator is the number of eligible one-to-one correspondences defined before running the matcher. Count a match once after checking both input orders. Report misses and false accepts separately. A blend accepted inside an interval with no eligible pairs still counts as a false accept. Keep timing estimates, repeats, overlays and modified pictures visible in the analysis. Two directions can agree on the same mistake.
 
-The main branch is a working research baseline. Each experiment gets a short branch and a pull request with the question, a reproducible comparison, regressions and the decision. Keep useful negative results here when closing or merging the request. A new experiment should be tested on fresh scenes as well as the existing regression cases.
+The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
+
+## December 20, 2026 · One Rust engine in two programs
+
+[FrameAlign source prerelease](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.8) · [Native PHAlign source prerelease](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.2)
+
+The two prereleases preserve the earlier baselines. The new work lives on paired research branches. [Standalone Rust and the C interface](https://github.com/groovybits/framealign/blob/795689021024ebe696d8d1747644d6ffc140ae19/FFMPEG.md) share one matcher with the [FFmpeg filter](https://github.com/groovybits/ffmpeg-phalign/blob/9c47a7cf8af4c06c9484a9a818614590d0d3aa20/BRIDGE.md). FFmpeg sends matched pictures to ordinary downstream filters. The prototype holds a bounded batch until both inputs end.
+
+**Long gaps and changes in sampling.** The 11 generated tests improved from 510 to 870 correct out of 870 eligible pairs with distant recovery. The two programs agreed in both directions. A 1,200-frame insertion went from 40 to 120 of 120 correct, including the H.264 trial. We observed 2 to 1, 5 to 2 and 4 to 5 sampling on the original timestamps. Repeated exposures stayed out of the direct score.
+
+**Broader accuracy.** Across [54 generated comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/9c47a7cf8af4c06c9484a9a818614590d0d3aa20/parity.json), the shared CLI and filter agreed on the indices, distances and timing observations. They found 2,673 of 3,359 genuine pairs with 99 wrong accepts. Native PHAlign with SADD and window 32 found 2,659 with 208 wrong. The separate phase experiment below still needs work on compressed material.
+
+**Next.** Keep the same tests on both sides of the C interface. Measure how much look-ahead is needed to keep memory bounded while preserving recovery, original timestamps, color fidelity and explicit gaps.
 
 ## December 20, 2026 · Short blends and compression
 
