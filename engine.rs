@@ -9,6 +9,7 @@ pub struct Tuning {
     pub relock: bool,
     pub texture: bool,
     pub blend_guard: bool,
+    pub context: bool,
     pub temporal: bool,
     pub sadd: bool,
     pub check_mixes: bool,
@@ -19,6 +20,7 @@ pub struct Tuning {
 
 pub struct Outcome {
     pub map: align::Alignment,
+    pub context: Vec<usize>,
     pub detail: Vec<usize>,
     pub recovered: Vec<usize>,
     pub picked: Vec<usize>,
@@ -100,14 +102,27 @@ pub fn compare(
         Vec::new()
     };
     let review = opts.check_mixes.then(|| {
-        let r = mixture::filter(&first.grids, &second.grids, &mut a, opts.blend_guard);
+        let r = mixture::filter(
+            &first.grids,
+            &second.grids,
+            &mut a,
+            opts.blend_guard,
+            opts.context,
+        );
         recovered.retain(|&i| a.left[i] == align::Reason::Matched);
         detail.retain(|&i| a.left[i] == align::Reason::Matched);
         picked.retain(|&i| a.left[i] == align::Reason::Matched);
         r
     });
+    // Only screened pairs may anchor a new proposal. Never chain proposals.
+    let context = if opts.context {
+        crate::context::recover(first, second, &mut a, opts.distance, opts.blend_guard)
+    } else {
+        Vec::new()
+    };
     Ok(Outcome {
         map: a,
+        context,
         detail,
         recovered,
         picked,

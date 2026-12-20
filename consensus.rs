@@ -128,7 +128,7 @@ impl Diagonal {
         }
         Self { left, right }
     }
-    fn consistent(&self, i: usize, j: usize) -> bool {
+    pub(crate) fn consistent(&self, i: usize, j: usize) -> bool {
         (-2isize..=2).all(|d| {
             let (Some(x), Some(y)) = (i.checked_add_signed(d), j.checked_add_signed(d)) else {
                 return true;

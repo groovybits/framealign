@@ -46,6 +46,9 @@ pub fn json(
     } else {
         format!(r#","window":{},"search":{}"#, opts.radius, opts.search)
     };
+    if opts.context {
+        bounds.push_str(r#","context":true"#);
+    }
     if opts.blend_guard {
         bounds.push_str(r#","blend_guard":true"#);
     }

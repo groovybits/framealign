@@ -9,6 +9,21 @@ python3 motion.py target/release/framealign --generate demo
 target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock demo/reference.mkv demo/edited.mp4 -o shared-map.json
 ```
 
+## Before and after a proposed pair
+
+The third bridge experiment adds an optional `--context` pass. In the FFmpeg filter use `context=1`. Enable temporal matching and mixture review in the CLI. The existing options keep their previous behavior when the new pass is off.
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock --texture --blend-guard --context demo/reference.mkv demo/edited.mp4 -o context-map.json
+```
+
+[The implementation](context.rs) uses the existing 16 × 16 luma grids and checks both sides of a picture.
+
+* To spot a weak blend, project the brightness difference onto the motion of the two inputs. Check eight neighbors before and eight after, then compare the local shift with the larger same-direction bias on the two flanks, 13–26 frames away. The additional check requires four usable observations on each flank. It abstains in the first and last 17 positions. A known offset change stops the scan. A `context_shift` entry in `possible_mixtures` is evidence of possible mixing. It does not estimate the exact ingredients of a compressed picture.
+* To recover a missing match, use two already screened endpoints at the same offset and no more than 24 positions apart. The proposed picture must win in both directions against all other pictures in that bracket. A second comparison estimates a persistent image difference from the two adjoining pictures. Both transitions need spatially varying motion, and a competing temporal displacement vetoes recovery. The hash cutoff still applies. New pairs cannot anchor other new pairs in this pass. See `context_recovered_left` in the JSON report.
+
+Both rules are experiments. Strong compression can still mimic a blend. Near-identical pictures can leave no initial match, and two consistent endpoints cannot exclude an intervening edit. A disjoint brightness ramp exposed a false recovery during development and is now a negative control. The FFmpeg adapter still waits for both inputs to finish. See the [paired experiments and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CONTEXT.md).
+
 ## Fine detail and mixed pictures
 
 The second bridge experiment adds two independent, opt-in checks. Start from the demo above, then compare the maps with both checks enabled.
