@@ -6,6 +6,7 @@ mod cadence;
 mod consensus;
 mod context;
 mod engine;
+mod excursion;
 mod exposure;
 mod features;
 mod hash;

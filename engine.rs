@@ -121,6 +121,7 @@ pub fn compare(
     if let Some(r) = &mut review {
         if opts.context {
             r.screen_exposures(first, second, &mut a);
+            crate::excursion::screen(&first.grids, &second.grids, &mut a);
         }
         for list in [&mut context, &mut picked, &mut recovered, &mut detail] {
             list.retain(|&i| a.left[i] == align::Reason::Matched);

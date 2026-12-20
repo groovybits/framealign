@@ -24,6 +24,21 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 
 Both rules are experiments. Strong compression can still mimic a blend. Near-identical pictures can leave no initial match, and two consistent endpoints cannot exclude an intervening edit. A disjoint brightness ramp exposed a false recovery during development and is now a negative control. The FFmpeg adapter still waits for both inputs to finish. See the [paired experiments and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CONTEXT.md).
 
+## Short holds and skips
+
+Version `0.3.0-alpha.9-bridge.6` adds a [final check for a hidden edit](excursion.rs) under `--context` and `context=1`. A hold followed by a skip can restore the previous offset. The longer motion window can then select the wrong picture inside the edit, even if both input orders agree.
+
+The check examines three consecutive matches at the same offset, with at most 12 positions between each pair of matches. It reviews the middle match from both sides and in both input orders. It only considers a gap with at least two unmatched positions.
+
+* Inside a suspected shift, a near-still step in one input must be surrounded by movement. Moving one frame along the other input must reduce the squared luma error at every position back to the hold. Both the middle match and the sum over the competing path must improve by at least 20%. Look for the return to the original offset on the opposite side of the disputed match.
+* At the edge of a gap, the middle match itself could be one of two differently compressed copies. Check whether the adjacent picture could be a copy and whether the next picture continues that shift. Each comparison must more than halve the error, with a clear drop in motion at the suspected hold. Look for the return to the original offset on this same side.
+
+In both cases, at the first position where the original offset wins again, a two-frame step must explain the observed change better than a single step and account for at least half its energy. The energy of the jump must also reach 1.5 times that of the larger individual step. Each component must have at least a quarter of the jump’s magnitude. This helps distinguish a skip from a pause caused by compression.
+
+All decisions use the same surviving matches after exposure screening. A rejection marks both positions as `conflict` in the CLI. Neither path inserts a substitute, changes the mixture labels or reruns recovery. The new check uses existing grids and constant extra space. It cannot address a missing anchor, and the full FFmpeg filter still buffers both inputs.
+
+See the [edit study and generated tests](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/EXCURSION.md).
+
 ## Small moving regions
 
 Version `0.3.0-alpha.9-bridge.5` adds [a sparse motion check](sparse.rs) to the same optional context mode. The existing exposure check runs first. A new rejection appears as `sparse_motion` in `possible_mixtures`. The final screen can only remove a pair.
