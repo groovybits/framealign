@@ -15,6 +15,7 @@ mod mixture;
 mod overlay;
 mod recovery;
 mod refine;
+mod replay;
 mod sadd;
 mod scenes;
 mod sequence;
@@ -85,6 +86,7 @@ fn compare(
         texture,
         blend_guard: flags & 4 != 0,
         context: flags & 8 != 0,
+        guard_replays: flags & 16 != 0,
         refine: true,
         temporal: true,
         sadd: true,
@@ -126,7 +128,7 @@ fn compare(
 
 /// Return the pair count or a negative error. An empty map is valid.
 /// Flags are bit 0 for distant recovery, bit 1 for texture and bit 2 for
-/// the additional blend guard. Bit 3 enables before/after checks. A caller using 0 or 1 keeps prior behavior.
+/// the additional blend guard. Bit 3 enables before/after checks. Bit 4 screens replayed runs.
 ///
 /// # Safety
 /// Each non-null input points to count * 3072 initialized bytes. Frames contain
@@ -190,7 +192,7 @@ pub unsafe extern "C" fn framealign_batch_v2(
         || out.is_null()
         || apos.is_null()
         || bpos.is_null()
-        || flags > 15
+        || flags > 31
         || na == 0
         || nb == 0
         || na > LIMIT

@@ -16,6 +16,7 @@ mod mixture;
 mod overlay;
 mod recovery;
 mod refine;
+mod replay;
 mod report;
 mod sadd;
 mod scenes;
@@ -50,6 +51,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --blend-guard       Review persistent fractional offsets (requires --check-mixes)
   --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
   --relock            Seek distant matching sequences and report timed steps
+  --guard-replays     Withhold pairs with competing runs in either input
   --scenes            Report hard cuts and repeat candidates without changing pairs
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
@@ -98,6 +100,7 @@ struct Options {
     temporal: bool,
     sadd: bool,
     scenes: bool,
+    guard_replays: bool,
     single: bool,
     mean64: bool,
     check_mixes: bool,
@@ -140,6 +143,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut temporal = false;
     let mut sadd = false;
     let mut scenes = false;
+    let mut guard_replays = false;
     let mut mean64 = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
@@ -200,6 +204,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--check-mixes") => check_mixes = true,
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
+            Some("--guard-replays") => guard_replays = true,
             Some("--scenes") => scenes = true,
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
@@ -300,6 +305,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         }
         timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
     }
+    if guard_replays && (single || !refine) {
+        return Err("--guard-replays requires two inputs with thumbnails".into());
+    }
     if global && !refine {
         return Err("choose --global or --hash-only".into());
     }
@@ -350,6 +358,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         temporal,
         sadd,
         scenes,
+        guard_replays,
         single,
         mean64,
         check_mixes,
@@ -402,6 +411,7 @@ fn compute(opts: Options) -> Result<u8, String> {
         texture: opts.texture,
         blend_guard: opts.blend_guard,
         context: opts.context,
+        guard_replays: opts.guard_replays,
         temporal: opts.temporal,
         sadd: opts.sadd,
         check_mixes: opts.check_mixes,
@@ -576,6 +586,8 @@ mod tests {
             "--phash random a b",
             "--temporal --global a b",
             "--texture a b",
+            "--guard-replays --hash-only a b",
+            "--guard-replays --scenes a",
             "--context a b",
             "--context --temporal a b",
             "--context --check-mixes a b",

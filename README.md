@@ -12,7 +12,7 @@ The main branch is the current research baseline. Check the results and known fa
 
 ## Shared matcher experiment
 
-[Mark cuts and recurring shots](SCENES.md) · [Offline scene viewer](SceneOverview.html)
+[Screen replays before scoring](FFMPEG.md#screening-replays-before-scoring) · [Mark cuts and recurring shots](SCENES.md) · [Offline scene viewer](SceneOverview.html)
 
 [Build and test the FFmpeg bridge](FFMPEG.md). This branch adds optional distant recovery and cadence evidence to the standalone matcher and the two-output FFmpeg filter.
 

@@ -9,6 +9,24 @@ python3 motion.py target/release/framealign --generate demo
 target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock demo/reference.mkv demo/edited.mp4 -o shared-map.json
 ```
 
+## Screening replays before scoring
+
+Bridge.9 adds `--guard-replays` in the CLI and `guard_replays=1` on the Rust-backed FFmpeg `framealign` filter. Rebuild both parts together. The native `phalign` filter and existing defaults are unchanged.
+
+A scoreboard, ident or edited shot can appear more than once. The same picture may be a very good visual match at two different times. Use this option when a measurement needs a unique source occurrence. It can only withhold pairs. The CLI marks both positions of a withheld pair as `possible_replay` in the gap lists. Other occurrences that had no accepted pair retain their original gap reason. The optional `--scenes` report alone still preserves the map.
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
+  --relock --texture --blend-guard --context --guard-replays reference.mkv candidate.mkv
+"$FF" -i reference.mkv -i candidate.mkv -filter_complex \
+  '[0:v][1:v]framealign=relock=1:texture=1:blend_guard=1:context=1:guard_replays=1[a][b]' \
+  -map '[a]' -map '[b]' -f null -
+```
+
+[The Rust implementation](replay.rs) checks both inputs separately at offsets of 6 through 96 frames. An equal-length recurring shot can nominate a more distant offset within the existing 64-shot history. It takes at least six consecutive pictures with similar luma and chroma. Each step on both occurrences must move more than twice the RMS difference between corresponding pictures at either endpoint. The post-pass runs before cadence, timestamps and output are assembled.
+
+Short holds, stationary titles, severe compression, partial distant replays and speed changes can escape. Two independently recorded takes of nearly identical motion could be withheld. The run test uses a fixed local horizon. The shot list, frame map and adapter still operate in batches. See the [paired experiment](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/REPLAYS.md) for reproduction.
+
 ## Before and after a proposed pair
 
 The third bridge experiment adds an optional `--context` pass. In the FFmpeg filter use `context=1`. Enable temporal matching and mixture review in the CLI. The two context recovery passes require this option. Distant search uses its own relock setting.

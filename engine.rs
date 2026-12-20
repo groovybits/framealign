@@ -10,6 +10,7 @@ pub struct Tuning {
     pub texture: bool,
     pub blend_guard: bool,
     pub context: bool,
+    pub guard_replays: bool,
     pub temporal: bool,
     pub sadd: bool,
     pub check_mixes: bool,
@@ -131,6 +132,11 @@ pub fn compare(
             ));
             context.sort_unstable();
         }
+    }
+    if opts.guard_replays && !a.pairs.is_empty() {
+        crate::replay::screen(first, second, lc, rc, &mut a);
+    }
+    if opts.check_mixes || opts.guard_replays {
         for list in [&mut context, &mut picked, &mut recovered, &mut detail] {
             list.retain(|&i| a.left[i] == align::Reason::Matched);
         }

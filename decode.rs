@@ -83,7 +83,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     if let Some(range) = opts.ranges[index] {
         chain.push(format!("setparams=range={range}"));
     }
-    let color = opts.sadd || opts.scenes;
+    let color = opts.sadd || opts.scenes || opts.guard_replays;
     let mean64 = opts.mean64;
     let layout = if color {
         "split=2[grayin][colorin];[grayin]scale=32:32:flags=area,format=gray[yl];[colorin]scale=32:32:flags=area,format=yuv444p,extractplanes=u+v[cb][cr];[yl][cb][cr]vstack=inputs=3"
