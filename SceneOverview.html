@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>FrameAlign · Scene overview</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;background:#101b29;color:#eef5ff;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{color:#7de1d2;letter-spacing:.15em;text-transform:uppercase;font-size:13px;font-weight:650}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.04em;line-height:1.1;margin:.4em 0}p{max-width:83ch;color:#c8d5e5}button,select,.pick{color:inherit;background:#233952;font:inherit;border:1px solid #44627d;padding:8px 12px;border-radius:6px;cursor:pointer}
+button:focus-visible,select:focus-visible,.pick:focus-within{outline:3px solid #ffe8a7}button:hover,.pick:hover{filter:brightness(1.18)}
+.controls,.key{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0}
+.pick{position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.key{font-size:14px;gap:18px;color:#c8d5e5}.key span:before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--h);margin-right:6px}
+section{border-radius:12px;background:#18283b;border:1px solid #304760;padding:clamp(13px,3vw,24px);margin:17px 0}
+.track{display:flex;overflow-x:auto;padding:6px 1px 10px;gap:3px}.track button{flex:var(--n) 0 0;min-width:46px;height:63px;font-weight:750;font-size:1rem;border:0;color:#12202a;padding:0;background:var(--h);border-radius:5px}
+.track button[aria-pressed=true]{box-shadow:inset 0 0 0 3px white,0 0 0 1px white}.track button.linked{outline:2px dashed white;outline-offset:-5px}
+b{color:#94eddf}small{font-size:14px;color:#bdcee3}#detail h2{font-size:21px;margin:0 0 8px}#detail p{margin:5px 0 12px}
+code{font:13px/1.7 ui-monospace,monospace;color:#b1d7f6;overflow-wrap:anywhere;white-space:pre-wrap}
+#status{color:#ffda90}summary{cursor:pointer;color:#96dfd4}#summary{font-size:16px;color:#b7d9f2}
+</style>
+<main>
+<header>FrameAlign &nbsp; / &nbsp; Bridge.8 &nbsp; / &nbsp; Research</header>
+<h1>Scene overview</h1>
+<p>Inspect hard cuts, returning shots and sections that appear on only one side. Select a shot to see the evidence. Outlines connect possible counterparts, and the block width follows frame count within each input.</p>
+<div class="controls"><select id="example" aria-label="Generated examples"><option>Repeated two-shot block</option><option>Extra shot</option><option>Even and odd frames</option></select>
+<label class="pick">Open a local JSON report<input id="upload" type="file" accept=".json,application/json"></label></div>
+<div id="status" role="status"></div>
+<div id="summary"></div>
+<section><div id="tracks"></div>
+<div class="key"><span style="--h:#68d8c8">Unique scene link</span><span style="--h:#ffc46e">Recurring shot</span><span style="--h:#9ab1cd">No unique link</span></div>
+<small>Each lane spans its own duration. All frame and shot numbers start at zero.</small></section>
+<section id="detail" aria-live="polite"></section>
+<p id="lesson"></p>
+<details><summary>Use your own video</summary>
+<p>With the FrameAlign bridge.8 CLI and FFmpeg on your PATH, generate a report and open it above. Everything stays in this browser tab.</p>
+<code>framealign --scenes --phash mean64 -o shots.json input.mp4
+framealign --scenes --phash mean64 -o pair.json first.mp4 second.mp4</code>
+<p>The viewer reads JSON locally. It needs no video files. Fingerprints can reveal similar content, so treat the report as private when the footage is private.</p></details>
+</main>
+<script>
+const examples=[{"scenes":{"hash":"mean64","compared":true,"left":{"frames":184,"shots":[{"start":0,"end":36,"start_us":0,"cut_bits":null,"cut_sadd":[0,0,0],"repeat_of":null,"recurring":false,"peer":0,"phash":["3ce671015336118d","3c66b9017316538d","9e76b8c17316db8d","9e7619d11b16d347","863611f13b125b47"]},{"start":36,"end":54,"start_us":1200000,"cut_bits":33,"cut_sadd":[1816,3046,1785],"repeat_of":null,"recurring":true,"peer":null,"phash":["e10aac90abbddb7e","310ae4d121bde97e","b5caf47111dd69ae","9ce2747b915d698a","dce07438d14d2982"]},{"start":54,"end":76,"start_us":1800000,"cut_bits":35,"cut_sadd":[1836,3710,3158],"repeat_of":null,"recurring":true,"peer":null,"phash":["2a7c9a5ad38517ad","2a6c98da5aab1613","0a643888dacbea16","4b65782dfe53ea17","6bc5f821ec56c9cb"]},{"start":76,"end":106,"start_us":2533000,"cut_bits":25,"cut_sadd":[1732,5496,1879],"repeat_of":null,"recurring":false,"peer":3,"phash":["7eb3e0e50a5e68cf","7c22e0ed9ecc4957","5142c8cfbec81f77","d14a8cfdb4897767","81da087534dde568"]},{"start":106,"end":124,"start_us":3533000,"cut_bits":26,"cut_sadd":[1591,1912,5025],"repeat_of":1,"recurring":true,"peer":null,"phash":["e10aac90abbddb7e","310ae4d121bde97e","b5caf47111dd69ae","9ce2747b915d698a","dce07438d14d2982"]},{"start":124,"end":146,"start_us":4133000,"cut_bits":35,"cut_sadd":[1843,3706,3151],"repeat_of":2,"recurring":true,"peer":null,"phash":["2a7c9a5ad38517ad","2a6c98da5aab1613","0a643888dacbea16","4b65782dfe53ea17","6bc5f821ec56c9cb"]},{"start":146,"end":184,"start_us":4867000,"cut_bits":35,"cut_sadd":[1987,1811,2906],"repeat_of":null,"recurring":false,"peer":4,"phash":["b8ac927ab565d53b","bd8c907ab2a1e5d3","bf8d985aba9b68d5","bd2d944a5a9b2ae4","bced8d474af61a2e"]}],"repeated_blocks":[[1,4,2]],"extra_ranges":[[106,146]]},"right":{"frames":144,"shots":[{"start":0,"end":36,"start_us":0,"cut_bits":null,"cut_sadd":[0,0,0],"repeat_of":null,"recurring":false,"peer":0,"phash":["3ce671015336118d","3c66b9017316538d","1e76b8c17316db8d","9e7619d11b16d347","863611f13b125947"]},{"start":36,"end":54,"start_us":1200000,"cut_bits":34,"cut_sadd":[1811,3083,1752],"repeat_of":null,"recurring":false,"peer":null,"phash":["e10aac90abbddb7e","310ae4d121bde97e","b5caf47111dd69be","9ce2747b915d698a","dce07438d14d2982"]},{"start":54,"end":76,"start_us":1800000,"cut_bits":35,"cut_sadd":[1845,3696,3177],"repeat_of":null,"recurring":false,"peer":null,"phash":["2a7c9a4ad38517ad","0a7c98da5aab1613","0a643888dacbea16","4b65782dfe13ea17","4bc5f821ec56c9cb"]},{"start":76,"end":106,"start_us":2533000,"cut_bits":24,"cut_sadd":[1746,5582,1996],"repeat_of":null,"recurring":false,"peer":3,"phash":["7eb3e0e40a5e68cf","7c22e0ed9ecc4957","5142c8dfbec81f77","d14a8cfdb4897766","81da0c7534dde568"]},{"start":106,"end":144,"start_us":3533000,"cut_bits":31,"cut_sadd":[1747,3671,1176],"repeat_of":null,"recurring":false,"peer":6,"phash":["b8ac927ab565d53b","bd8c907ab6a1e5d3","bf0d985aba9a6cd5","bd2d944a5a9b2ae4","bced8d474afe1a2e"]}],"repeated_blocks":[],"extra_ranges":[]}},"matched_count":144},{"scenes":{"hash":"mean64","compared":true,"left":{"frames":104,"shots":[{"start":0,"end":36,"start_us":0,"cut_bits":null,"cut_sadd":[0,0,0],"repeat_of":null,"recurring":false,"peer":0,"phash":["3ce671015336118d","3c66b9017316538d","9e76b8c17316db8d","9e7619d11b12d347","863611f13b125b47"]},{"start":36,"end":66,"start_us":1200000,"cut_bits":28,"cut_sadd":[1829,4811,3433],"repeat_of":null,"recurring":false,"peer":2,"phash":["7eb3e0e50a5e68cf","7c22e0ed9ecc4957","5142c8cfbec81f77","d14a8cfdb4897767","81da087534dde568"]},{"start":66,"end":104,"start_us":2200000,"cut_bits":29,"cut_sadd":[1748,3785,1172],"repeat_of":null,"recurring":false,"peer":3,"phash":["b8ac927ab565d53b","bd8c907ab2a1e5d3","bf8d985aba9b68d5","bd2d944a5a9b2ae4","bced9d474afe1a2e"]}],"repeated_blocks":[],"extra_ranges":[]},"right":{"frames":122,"shots":[{"start":0,"end":36,"start_us":0,"cut_bits":null,"cut_sadd":[0,0,0],"repeat_of":null,"recurring":false,"peer":0,"phash":["3ce671015336118d","3c66b9017316538d","1e76b8c17316db8d","9e7619d11b16d347","863611f13b125b47"]},{"start":36,"end":54,"start_us":1200000,"cut_bits":33,"cut_sadd":[1801,3062,1742],"repeat_of":null,"recurring":false,"peer":null,"phash":["e10aac90abbddb7e","310ae4d121bde97e","b5caf47111dd69be","9ce2747b915d698a","dce07438d14d2982"]},{"start":54,"end":84,"start_us":1800000,"cut_bits":31,"cut_sadd":[1722,1877,4919],"repeat_of":null,"recurring":false,"peer":1,"phash":["7eb3e0e50a5e68cf","7c22e0ed9ecc4957","d142c8cfbec83f77","d14a8cfdb4897766","81da087534dde568"]},{"start":84,"end":122,"start_us":2800000,"cut_bits":29,"cut_sadd":[1741,3805,1162],"repeat_of":null,"recurring":false,"peer":2,"phash":["b8ac927ab565d53b","bd8c907ab221e5d3","bf0d985aba9a68d5","bd6d944a5a9a2ae4","bced95474afe1a2e"]}],"repeated_blocks":[],"extra_ranges":[[36,54]]}},"matched_count":104},{"scenes":{"hash":"mean64","compared":true,"left":{"frames":18,"shots":[{"start":0,"end":18,"start_us":0,"cut_bits":null,"cut_sadd":[0,0,0],"repeat_of":null,"recurring":false,"peer":0,"phash":["3cc671015336118d","3c66b9017316538d","9e76b8c17316db8d","9e7619d11316d347","863611f13b125b47"]}],"repeated_blocks":[],"extra_ranges":[]},"right":{"frames":18,"shots":[{"start":0,"end":18,"start_us":0,"cut_bits":null,"cut_sadd":[0,0,0],"repeat_of":null,"recurring":false,"peer":0,"phash":["3ce671015336118d","3c76b9017316538d","9e76b8c17312db8d","9e7619d11312d347","863611f13b125b47"]}],"repeated_blocks":[],"extra_ranges":[]}},"matched_count":0}];
+const el=id=>document.getElementById(id);
+const lessons=[
+'The amber shots X and Y occur twice on the first input. The second occurrence covers frames 106–145. The sequence could be a bumper, replay or ad break. Its purpose remains unknown.',
+'One additional shot spans frames 36–53 of the second input. The neighboring shots have unique counterparts on the first input. The images alone cannot tell which edit came first.',
+'Both inputs show the same scene. One contains even frames and the other odd frames. They share zero source pictures. The green link helps find the scene, while the exact matcher withholds every frame pair.'
+];
+const add=(root,tag,txt)=>{const n=document.createElement(tag);n.textContent=txt;root.append(n);return n};
+function show(data,title,lesson){
+ const v=data.scenes, root=el('tracks'), detail=el('detail'), keys=v.right?['left','right']:['left'], controls=[];
+ if(!keys.every(k=>Array.isArray(v[k]?.shots)&&v[k].shots.length>0&&v[k].shots.length<=100000&&v[k].shots.every(s=>Number.isInteger(s.start)&&Number.isInteger(s.end)&&s.end>s.start&&Array.isArray(s.cut_sadd)&&Array.isArray(s.phash))&&Array.isArray(v[k].repeated_blocks)&&Array.isArray(v[k].extra_ranges)))throw Error();
+ root.replaceChildren();el('status').textContent='';el('lesson').textContent=lesson;
+ el('summary').textContent=title+'  ·  '+v.hash+(data.matched_count==null?'':'  ·  '+data.matched_count+' reported frame pairs');
+ function select(k,i){
+   const s=v[k].shots[i];detail.replaceChildren();
+   controls.forEach(([side,n,btn])=>{
+    btn.setAttribute('aria-pressed',String(side===k&&i===n));
+    btn.classList.toggle('linked',side!==k?s.peer===n:s.repeat_of===n||v[k].shots[n].repeat_of===i)
+   });
+   add(detail,'h2',k.toUpperCase()+' / Shot '+i+'  ·  Frames '+s.start+'–'+(s.end-1));
+   add(detail,'p',(s.start_us==null?'Time unavailable':(s.start_us/1e6).toFixed(3)+' s')+'  ·  '+(s.end-s.start)+' frames'+(s.recurring?'  ·  Recurring':'')+(s.repeat_of!=null?'  ·  Earlier shot '+s.repeat_of:'')+(s.peer!=null?'  ·  Other input, shot '+s.peer:''));
+   add(detail,'p',s.start===0?'Start of input':'Cut evidence  ·  '+(s.cut_bits==null?'Hash unavailable':s.cut_bits+' changed hash bits')+'  ·  SADD (Y, Cb, Cr)  '+s.cut_sadd.join(' / '));
+   add(detail,'small','Five ordered perceptual hashes');add(detail,'br','');
+   add(detail,'code',s.phash.map(x=>x??'unavailable').join('   '));
+ }
+ for(const k of keys){
+  const lane=v[k];
+  add(root,'b',k.toUpperCase()+'  ·  '+lane.frames+' frames  ·  '+lane.shots.length+' shots');
+  const track=add(root,'div','');track.className='track';
+  lane.shots.forEach((s,i)=>{
+   const btn=add(track,'button',String(i));btn.title='Frames '+s.start+'–'+(s.end-1);btn.setAttribute('aria-label',k+' shot '+i+', '+btn.title);
+   btn.style.setProperty('--n',s.end-s.start);btn.style.setProperty('--h',s.recurring?'#ffc46e':s.peer!=null?'#68d8c8':'#9ab1cd');
+   btn.onclick=()=>select(k,i);controls.push([k,i,btn])
+  });
+  for(const [orig,i,n] of lane.repeated_blocks)add(root,'div','Shots '+i+'–'+(i+n-1)+' repeat shots '+orig+'–'+(orig+n-1));
+  for(const [a,b] of lane.extra_ranges)add(root,'div','Possible extra segment  ·  Frames '+a+'–'+(b-1));
+  add(root,'br','')
+ }
+ select('left',Math.max(0,v.left.shots.findIndex(s=>s.repeat_of!=null)))
+}
+function demo(){const n=el('example').selectedIndex;show(examples[n],'Generated test  ·  '+el('example').value,lessons[n])}
+el('example').onchange=demo;
+el('upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{show(JSON.parse(await f.text()),f.name,'Scene links are hypotheses. Check the frame map before comparing individual pictures.');el('example').selectedIndex=-1}catch{el('status').textContent='Please choose a FrameAlign JSON report created with --scenes.'}e.target.value=''};
+demo();
+</script></html>

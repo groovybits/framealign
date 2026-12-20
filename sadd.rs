@@ -18,7 +18,7 @@ pub fn reduce(plane: &[u8; SIDE * SIDE]) -> [u8; 64] {
     })
 }
 
-fn delta(a: &Color, b: &Color) -> [i32; 6] {
+pub(crate) fn delta(a: &Color, b: &Color) -> [i32; 6] {
     let mut row = [0; 6];
     for k in 0..3 {
         for (&x, &y) in a[k].iter().zip(&b[k]) {

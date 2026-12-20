@@ -24,6 +24,12 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 
 Both rules are experiments. Strong compression can still mimic a blend. Near-identical pictures can leave no initial match, and two consistent endpoints cannot exclude an intervening edit. A disjoint brightness ramp exposed a false recovery during development and is now a negative control. The FFmpeg adapter still waits for both inputs to finish. See the [paired experiments and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CONTEXT.md).
 
+## Shot overview
+
+[Mark cuts and recurring shots](SCENES.md) · [Offline scene viewer](SceneOverview.html)
+
+Enable `--scenes` or `scenes=1` with bridge.8. The optional analysis preserves the frame map. Rebuild the adapter and Rust library together.
+
 ## Sequence recovery
 
 Version `0.3.0-alpha.9-bridge.7` shares two changes between the CLI and the in-process filter. The command above enables both. They use the existing options and C interface.

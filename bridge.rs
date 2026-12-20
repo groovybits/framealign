@@ -16,6 +16,7 @@ mod overlay;
 mod recovery;
 mod refine;
 mod sadd;
+mod scenes;
 mod sequence;
 mod sparse;
 mod temporal;
@@ -36,12 +37,38 @@ pub struct Pair {
     pub run: u32,
 }
 
+// Per-source-frame annotations. A negative index denotes no unique link.
+#[repr(C)]
+#[derive(Debug, Default, Copy, Clone)]
+pub struct SceneMark {
+    pub id: u32,
+    pub start: u32,
+    pub end: u32,
+    pub repeat_of: i32,
+    pub peer: i32,
+    pub recurring: u32,
+}
+
+fn mark(shots: &[scenes::Shot], out: &mut [SceneMark]) {
+    for (id, shot) in shots.iter().enumerate() {
+        out[shot.start..shot.end].fill(SceneMark {
+            id: id as u32,
+            start: shot.start as u32,
+            end: shot.end as u32,
+            repeat_of: shot.repeat.map_or(-1, |n| n as i32),
+            recurring: u32::from(shot.recurring),
+            peer: shot.peer.map_or(-1, |n| n as i32),
+        });
+    }
+}
+
 fn compare(
     a: &[u8],
     b: &[u8],
     clocks: [&[i64]; 2],
     flags: u32,
     out: &mut [Pair],
+    annotations: Option<[&mut [SceneMark]; 2]>,
 ) -> Result<usize, String> {
     let texture = flags & 2 != 0;
     let relock = flags & 1 != 0;
@@ -68,6 +95,20 @@ fn compare(
     let n = result.map.pairs.len();
     if n > out.len() {
         return Err("pair buffer too small".to_owned());
+    }
+    if let Some([l, r]) = annotations {
+        let a = scenes::Input {
+            hashes: &left.hashes,
+            colors: &lc,
+        };
+        let b = scenes::Input {
+            hashes: &right.hashes,
+            colors: &rc,
+        };
+        let (mut x, mut y) = (a.shots(), b.shots());
+        scenes::link(a, &mut x, b, &mut y);
+        mark(&x, l);
+        mark(&y, r);
     }
     let steps = cadence::observe(&result.map.pairs, clocks[0], clocks[1]);
     for ((item, (i, j, distance)), step) in out.iter_mut().zip(result.map.pairs).zip(steps) {
@@ -105,7 +146,46 @@ pub unsafe extern "C" fn framealign_batch_v1(
     out: *mut Pair,
     capacity: usize,
 ) -> i32 {
-    if a.is_null()
+    // SAFETY: same preconditions. Neither annotation output is requested.
+    unsafe {
+        framealign_batch_v2(
+            a,
+            na,
+            b,
+            nb,
+            apos,
+            bpos,
+            flags,
+            out,
+            capacity,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    }
+}
+
+/// Optional shot metadata for every input picture, including unmatched ones.
+///
+/// # Safety
+/// The contract of framealign_batch_v1 applies. Both mark pointers must be
+/// null or both must point to initialized, writable and aligned arrays of
+/// na and nb SceneMarks respectively. No mutable buffers may overlap.
+#[no_mangle]
+pub unsafe extern "C" fn framealign_batch_v2(
+    a: *const u8,
+    na: usize,
+    b: *const u8,
+    nb: usize,
+    apos: *const i64,
+    bpos: *const i64,
+    flags: u32,
+    out: *mut Pair,
+    capacity: usize,
+    left_marks: *mut SceneMark,
+    right_marks: *mut SceneMark,
+) -> i32 {
+    if left_marks.is_null() != right_marks.is_null()
+        || a.is_null()
         || b.is_null()
         || out.is_null()
         || apos.is_null()
@@ -127,7 +207,16 @@ pub unsafe extern "C" fn framealign_batch_v1(
         let pairs = unsafe { std::slice::from_raw_parts_mut(out, capacity) };
         let ca = unsafe { std::slice::from_raw_parts(apos, na) };
         let cb = unsafe { std::slice::from_raw_parts(bpos, nb) };
-        compare(left, right, [ca, cb], flags, pairs)
+        let marks = (!left_marks.is_null()).then(|| {
+            // SAFETY: paired buffers are validated above and provided by caller.
+            unsafe {
+                [
+                    std::slice::from_raw_parts_mut(left_marks, na),
+                    std::slice::from_raw_parts_mut(right_marks, nb),
+                ]
+            }
+        });
+        compare(left, right, [ca, cb], flags, pairs, marks)
     });
     match call {
         Ok(Ok(n)) => n as i32,

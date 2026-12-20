@@ -18,6 +18,7 @@ mod recovery;
 mod refine;
 mod report;
 mod sadd;
+mod scenes;
 mod sequence;
 mod source;
 mod sparse;
@@ -37,6 +38,7 @@ const HELP: &str =
     "FrameAlign - match pictures in two local files, streams or bounded live captures
 
 Usage: framealign [OPTIONS] REFERENCE CANDIDATE
+       framealign --scenes [OPTIONS] INPUT
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
   --phash METHOD      DCT pHash threshold: median63 (default) or mean64
@@ -48,6 +50,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --blend-guard       Review persistent fractional offsets (requires --check-mixes)
   --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
   --relock            Seek distant matching sequences and report timed steps
+  --scenes            Report hard cuts and repeat candidates without changing pairs
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
   --check-mixes       Withhold suspected temporal mixtures (experimental)
@@ -94,6 +97,8 @@ struct Options {
     context: bool,
     temporal: bool,
     sadd: bool,
+    scenes: bool,
+    single: bool,
     mean64: bool,
     check_mixes: bool,
     recover_overlays: bool,
@@ -134,6 +139,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut context = false;
     let mut temporal = false;
     let mut sadd = false;
+    let mut scenes = false;
     let mut mean64 = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
@@ -194,6 +200,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--check-mixes") => check_mixes = true,
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
+            Some("--scenes") => scenes = true,
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
                     Some("mean64") => true,
@@ -256,12 +263,28 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             _ => files.push(PathBuf::from(arg)),
         }
     }
+    let single = scenes && files.len() == 1;
+    if single {
+        // The single-input path never opens a second decoder.
+        if raw[1].is_some()
+            || ranges[1].is_some()
+            || selections[1].video != 0
+            || selections[1].program.is_some()
+        {
+            return Err("right-side input options require two inputs".into());
+        }
+        files.push(PathBuf::new());
+    }
     let files: [PathBuf; 2] = files
         .try_into()
         .map_err(|_| "expected two video inputs. Use --help for usage")?;
     let kinds = [
         source::Kind::detect(&files[0])?,
-        source::Kind::detect(&files[1])?,
+        if single {
+            source::Kind::File
+        } else {
+            source::Kind::detect(&files[1])?
+        },
     ];
     if kinds == [source::Kind::Stdin; 2] {
         return Err("only one input can read stdin".into());
@@ -326,6 +349,8 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         context,
         temporal,
         sadd,
+        scenes,
+        single,
         mean64,
         check_mixes,
         recover_overlays,
@@ -346,6 +371,26 @@ fn compute(opts: Options) -> Result<u8, String> {
         if path.symlink_metadata().is_ok() {
             return Err(format!("output already exists: {}", path.display()));
         }
+    }
+    if opts.single {
+        let (clip, clock, colors) = decode::single(&opts)?;
+        let n = clip.hashes.len();
+        let view = scenes::report(
+            scenes::Input {
+                hashes: &clip.hashes,
+                colors: &colors,
+            },
+            None,
+            [clock.monotonic_pts(n), None],
+            opts.mean64,
+        );
+        let data = format!("{{\"scenes\":{view},\"left_timing\":{}}}\n", clock.json(n));
+        write_report(
+            &opts,
+            data.as_bytes(),
+            &format!("{n} pictures | scene overview"),
+        )?;
+        return Ok(0);
     }
     let ((first, lclock, lc), (second, rclock, rc)) = decode::both(&opts)?;
     let tuning = engine::Tuning {
@@ -414,30 +459,57 @@ fn compute(opts: Options) -> Result<u8, String> {
         );
         cadence::append(&mut data, &steps);
     }
-    if let Some(path) = opts.output {
+    if opts.scenes {
+        let view = scenes::report(
+            scenes::Input {
+                hashes: &first.hashes,
+                colors: &lc,
+            },
+            Some(scenes::Input {
+                hashes: &second.hashes,
+                colors: &rc,
+            }),
+            [
+                lclock.monotonic_pts(first.hashes.len()),
+                rclock.monotonic_pts(second.hashes.len()),
+            ],
+            opts.mean64,
+        );
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"scenes\": {view}\n}}\n"));
+    }
+    write_report(
+        &opts,
+        data.as_bytes(),
+        &format!(
+            "{} | {} pairs | {} reference gaps | {} candidate gaps",
+            report::status(&a),
+            a.pairs.len(),
+            a.left.len() - a.pairs.len(),
+            a.right.len() - a.pairs.len()
+        ),
+    )?;
+    Ok(if a.pairs.is_empty() { 2 } else { 0 })
+}
+
+fn write_report(opts: &Options, data: &[u8], summary: &str) -> Result<(), String> {
+    if let Some(path) = &opts.output {
         let mut file = OpenOptions::new()
             .write(true)
             .create_new(true)
-            .open(&path)
+            .open(path)
             .map_err(|e| format!("cannot create {}: {e}", path.display()))?;
-        file.write_all(data.as_bytes())
+        file.write_all(data)
             .and_then(|_| file.sync_all())
             .map_err(|e| format!("incomplete report {}: {e}", path.display()))?;
-        eprintln!(
-            "{} | {} pairs | {} reference gaps | {} candidate gaps | {}",
-            report::status(&a),
-            a.pairs.len(),
-            first.hashes.len() - a.pairs.len(),
-            second.hashes.len() - a.pairs.len(),
-            path.display()
-        );
+        eprintln!("{summary} | {}", path.display());
     } else {
         let mut out = io::stdout().lock();
-        out.write_all(data.as_bytes())
+        out.write_all(data)
             .and_then(|_| out.flush())
             .map_err(|e| e.to_string())?;
     }
-    Ok(if a.pairs.is_empty() { 2 } else { 0 })
+    Ok(())
 }
 
 fn run() -> Result<u8, String> {

@@ -24,6 +24,13 @@ use crate::source::Kind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+pub fn single(opts: &crate::Options) -> Result<ResultClip, String> {
+    if opts.kinds[0] == Kind::File && opts.raw[0].is_none() {
+        crate::hls::check(&opts.files[0], opts.timeout.is_some())?;
+    }
+    decode(opts, 0, &AtomicBool::new(false))
+}
+
 // Capture both feeds at once. A failed decoder cancels the other capture.
 pub fn both(opts: &crate::Options) -> Result<(ResultClip, ResultClip), String> {
     for (i, label) in ["reference", "candidate"].iter().enumerate() {
@@ -57,7 +64,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let kind = opts.kinds[index];
     let path = &opts.files[index];
     let address = kind.address(path)?;
-    let refine = opts.refine;
+    let refine = opts.refine && !opts.single;
     let stream = kind != Kind::File;
     let label = if stream {
         kind.label().to_string()
@@ -76,7 +83,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     if let Some(range) = opts.ranges[index] {
         chain.push(format!("setparams=range={range}"));
     }
-    let color = opts.sadd;
+    let color = opts.sadd || opts.scenes;
     let mean64 = opts.mean64;
     let layout = if color {
         "split=2[grayin][colorin];[grayin]scale=32:32:flags=area,format=gray[yl];[colorin]scale=32:32:flags=area,format=yuv444p,extractplanes=u+v[cb][cr];[yl][cb][cr]vstack=inputs=3"
