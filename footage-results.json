@@ -1,0 +1,225 @@
+{
+  "version": "0.3.0-alpha.3",
+  "mode": "temporal",
+  "forward_trials": 133,
+  "summary": {
+    "eligible": 22792,
+    "correct": 7012,
+    "wrong": 0,
+    "reverse_wrong": 0,
+    "asymmetric": 0,
+    "missed": 15780
+  },
+  "by_clip": [
+    {
+      "eligible": 3256,
+      "correct": 906,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 2350
+    },
+    {
+      "eligible": 3256,
+      "correct": 2335,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 921
+    },
+    {
+      "eligible": 3256,
+      "correct": 284,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 2972
+    },
+    {
+      "eligible": 3256,
+      "correct": 946,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 2310
+    },
+    {
+      "eligible": 3256,
+      "correct": 2370,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 886
+    },
+    {
+      "eligible": 3256,
+      "correct": 171,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 3085
+    },
+    {
+      "eligible": 3256,
+      "correct": 0,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 3256
+    }
+  ],
+  "by_test": {
+    "libsvtav1-24": {
+      "eligible": 1267,
+      "correct": 584,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 683
+    },
+    "libsvtav1-40": {
+      "eligible": 1267,
+      "correct": 478,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 789
+    },
+    "libsvtav1-55": {
+      "eligible": 1267,
+      "correct": 347,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 920
+    },
+    "libvpx-vp9-24": {
+      "eligible": 1267,
+      "correct": 622,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 645
+    },
+    "libvpx-vp9-40": {
+      "eligible": 1267,
+      "correct": 496,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 771
+    },
+    "libvpx-vp9-55": {
+      "eligible": 1267,
+      "correct": 282,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 985
+    },
+    "libx264-16": {
+      "eligible": 1267,
+      "correct": 629,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 638
+    },
+    "libx264-24": {
+      "eligible": 1267,
+      "correct": 552,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 715
+    },
+    "libx264-32": {
+      "eligible": 1267,
+      "correct": 329,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 938
+    },
+    "libx264-38": {
+      "eligible": 1267,
+      "correct": 230,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 1037
+    },
+    "libx264-44": {
+      "eligible": 1267,
+      "correct": 48,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 1219
+    },
+    "libx264-50": {
+      "eligible": 1267,
+      "correct": 18,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 1249
+    },
+    "libx265-20": {
+      "eligible": 1267,
+      "correct": 627,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 640
+    },
+    "libx265-32": {
+      "eligible": 1267,
+      "correct": 415,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 852
+    },
+    "libx265-42": {
+      "eligible": 1267,
+      "correct": 189,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 1078
+    },
+    "libx265-50": {
+      "eligible": 1267,
+      "correct": 13,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 1254
+    },
+    "odd": {
+      "eligible": 0,
+      "correct": 0,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 0
+    },
+    "repeat": {
+      "eligible": 1337,
+      "correct": 521,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 816
+    },
+    "trim": {
+      "eligible": 1183,
+      "correct": 632,
+      "wrong": 0,
+      "reverse_wrong": 0,
+      "asymmetric": 0,
+      "missed": 551
+    }
+  }
+}

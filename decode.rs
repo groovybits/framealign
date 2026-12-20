@@ -13,7 +13,18 @@ pub fn ffmpeg_path() -> OsString {
     env::var_os("FRAMEALIGN_FFMPEG").unwrap_or_else(|| "ffmpeg".into())
 }
 
+#[cfg(test)]
 fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, String> {
+    Ok(read_planes(input, limit, refine, false)?.0)
+}
+
+fn read_planes(
+    input: impl Read,
+    limit: usize,
+    refine: bool,
+    color: bool,
+) -> Result<(Clip, Vec<crate::sadd::Color>), String> {
+    let mut colors = Vec::new();
     let hasher = Hasher::new();
     let mut hashes = Vec::new();
     let mut grids = Vec::new();
@@ -33,6 +44,18 @@ fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, Str
             .read_exact(&mut frame[1..])
             .map_err(|e| format!("truncated thumbnail: {e}"))?;
         hashes.push(hasher.hash(&frame));
+        if color {
+            let mut sample = [[0u8; 64]; 3];
+            sample[0] = crate::sadd::reduce(&frame);
+            for plane in &mut sample[1..] {
+                let mut buf = [0u8; SIDE * SIDE];
+                input
+                    .read_exact(&mut buf)
+                    .map_err(|e| format!("truncated chroma: {e}"))?;
+                *plane = crate::sadd::reduce(&buf);
+            }
+            colors.push(sample);
+        }
         if refine {
             grids.push(pool(&frame));
         }
@@ -40,10 +63,10 @@ fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, Str
     if hashes.is_empty() {
         return Err("no video frames were decoded".into());
     }
-    Ok(Clip { hashes, grids })
+    Ok((Clip { hashes, grids }, colors))
 }
 
-type ResultClip = (Clip, crate::timing::Timing);
+type ResultClip = (Clip, crate::timing::Timing, Vec<crate::sadd::Color>);
 use crate::source::Kind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -90,9 +113,13 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     if let Some(n) = opts.frames {
         chain.push(format!("trim=end_frame={n}"));
     }
-    chain.push(format!(
-        "settb=expr=1/1000000,showinfo=checksum=0,scale={SIDE}:{SIDE}:flags=area,format=gray"
-    ));
+    let color = opts.sadd;
+    let layout = if color {
+        "split=2[grayin][colorin];[grayin]scale=32:32:flags=area,format=gray[yl];[colorin]scale=32:32:flags=area,format=yuv444p,extractplanes=u+v[cb][cr];[yl][cb][cr]vstack=inputs=3"
+    } else {
+        "scale=32:32:flags=area,format=gray"
+    };
+    chain.push(format!("settb=expr=1/1000000,showinfo=checksum=0,{layout}"));
     cmd.env_remove("FFREPORT").args([
         "-nostdin",
         "-hide_banner",
@@ -147,7 +174,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let log = child.stderr.take().expect("piped stderr");
     let frames = child.stdout.take().expect("piped stdout");
     let reader = std::thread::spawn(move || crate::timing::collect(log, MAX_FRAMES));
-    let worker = std::thread::spawn(move || read_frames(frames, MAX_FRAMES, refine));
+    let worker = std::thread::spawn(move || read_planes(frames, MAX_FRAMES, refine, color));
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -186,7 +213,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         };
         return Err(format!("failed decoding {label} ({status}) {note}"));
     }
-    Ok((hashes, timing))
+    Ok((hashes.0, timing, hashes.1))
 }
 
 #[cfg(test)]

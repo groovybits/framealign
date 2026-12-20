@@ -246,6 +246,9 @@ pub fn track(
                 continue;
             }
         }
+        if lead < 3 * error && crate::temporal::phase_veto(a, b, i, j, lead * 2 < error) {
+            continue;
+        }
         *reason = if j < high {
             Reason::Conflict
         } else {

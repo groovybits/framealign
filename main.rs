@@ -4,6 +4,7 @@ mod hash;
 mod input;
 mod refine;
 mod report;
+mod sadd;
 mod source;
 mod temporal;
 mod timing;
@@ -26,6 +27,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
   --window N          Radius during normal tracking (default 4)
   --search N          Radius for initial lock or recovery (default 96)
+  --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
   --global            Compare all frame combinations with thumbnail refinement
   --hash-only         Global hash matching without thumbnails
@@ -62,6 +64,7 @@ struct Options {
     refine: bool,
     global: bool,
     temporal: bool,
+    sadd: bool,
     radius: usize,
     search: usize,
     raw: [Option<input::RawSpec>; 2],
@@ -93,6 +96,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut refine = true;
     let mut global = false;
     let mut temporal = false;
+    let mut sadd = false;
     let mut radius = None;
     let mut search = None;
     let mut raw = [None, None];
@@ -142,6 +146,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--sadd") => sadd = true,
             Some("--temporal") => temporal = true,
             Some(flag @ ("--window" | "--search")) => {
                 let value = args
@@ -211,6 +216,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         return Err("choose --global or --hash-only".into());
     }
     global |= !refine;
+    if global && sadd {
+        return Err("--sadd requires tracking mode".into());
+    }
     if global && temporal {
         return Err("--temporal requires tracking mode".into());
     }
@@ -230,6 +238,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         refine,
         global,
         temporal,
+        sadd,
         radius,
         search,
         raw,
@@ -247,7 +256,7 @@ fn compute(opts: Options) -> Result<u8, String> {
             return Err(format!("output already exists: {}", path.display()));
         }
     }
-    let ((first, lclock), (second, rclock)) = decode::both(&opts)?;
+    let ((first, lclock, lc), (second, rclock, rc)) = decode::both(&opts)?;
     if opts.global
         && first.hashes.len().saturating_mul(second.hashes.len()) > decode::MAX_COMPARISONS
     {
@@ -274,7 +283,24 @@ fn compute(opts: Options) -> Result<u8, String> {
     } else {
         Vec::new()
     };
-    let data = report::json(&a, &opts, &lclock, &rclock, &recovered);
+    let picked = if opts.sadd {
+        sadd::recover(
+            &lc,
+            &rc,
+            &mut a,
+            opts.search,
+            &first.hashes,
+            &second.hashes,
+            opts.distance,
+        )?
+    } else {
+        Vec::new()
+    };
+    let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
+    if opts.sadd {
+        sadd::append(&mut data, &lc, &rc, &a, &picked);
+    }
+
     if let Some(path) = opts.output {
         let mut file = OpenOptions::new()
             .write(true)

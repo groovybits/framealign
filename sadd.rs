@@ -1,0 +1,193 @@
+//! Per-channel absolute differences and signed shifts on 8x8 thumbnails.
+use crate::align::{Alignment, Reason};
+use crate::hash::SIDE;
+use std::fmt::Write;
+
+pub type Color = [[u8; 64]; 3];
+
+pub fn reduce(plane: &[u8; SIDE * SIDE]) -> [u8; 64] {
+    std::array::from_fn(|i| {
+        let start = (i / 8) * 4 * SIDE + (i % 8) * 4;
+        let mut sum = 0u32;
+        for y in 0..4 {
+            for x in 0..4 {
+                sum += u32::from(plane[start + y * SIDE + x]);
+            }
+        }
+        ((sum + 8) / 16) as u8
+    })
+}
+
+fn delta(a: &Color, b: &Color) -> [i32; 6] {
+    let mut row = [0; 6];
+    for k in 0..3 {
+        for (&x, &y) in a[k].iter().zip(&b[k]) {
+            let d = i32::from(y) - i32::from(x);
+            row[k] += d.abs();
+            row[k + 3] += d;
+        }
+    }
+    row
+}
+
+// Competing frames, including already matched frames, can veto a new pair.
+// Only strong color changes qualify. Constant color cannot establish an offset.
+fn choices(a: &[Color], b: &[Color], radius: usize) -> Vec<Option<usize>> {
+    a.iter()
+        .enumerate()
+        .map(|(i, x)| {
+            let (mut best, mut runner, mut index) = (i32::MAX, i32::MAX, 0);
+            for (j, other) in b
+                .iter()
+                .enumerate()
+                .take(i + radius + 1)
+                .skip(i.saturating_sub(radius))
+            {
+                let d = delta(x, other);
+                let cost = d[1] + d[2];
+                if cost < best {
+                    runner = best;
+                    best = cost;
+                    index = j;
+                } else {
+                    runner = runner.min(cost);
+                }
+            }
+            if best > 128
+                || runner == i32::MAX
+                || runner - best < 128
+                || i.abs_diff(index) >= radius
+            {
+                return None;
+            }
+            let d = delta(x, &b[index]);
+            (d[0] <= 128).then_some(index)
+        })
+        .collect()
+}
+
+pub fn recover(
+    a: &[Color],
+    b: &[Color],
+    map: &mut Alignment,
+    radius: usize,
+    left: &[Option<u64>],
+    right: &[Option<u64>],
+    cutoff: u32,
+) -> Result<Vec<usize>, String> {
+    if a.len()
+        .min(b.len())
+        .saturating_mul((2 * radius + 1).min(a.len().max(b.len())))
+        > crate::decode::MAX_COMPARISONS
+    {
+        return Err("color search budget exceeded. Reduce --frames or --search".into());
+    }
+    let x = choices(a, b, radius);
+    let y = choices(b, a, radius);
+    let mut proposals = Vec::new();
+    for (i, &choice) in x.iter().enumerate() {
+        let Some(j) = choice else { continue };
+        if y[j] != Some(i) || map.left[i] != Reason::Ambiguous || map.right[j] != Reason::Ambiguous
+        {
+            continue;
+        }
+        let (Some(h), Some(k)) = (left[i], right[j]) else {
+            continue;
+        };
+        let bits = (h ^ k).count_ones();
+        if bits > cutoff {
+            continue;
+        }
+        let run = (0..3).any(|back| {
+            i >= back
+                && j >= back
+                && (0..3).all(|t| {
+                    let u = i - back + t;
+                    let v = j - back + t;
+                    x.get(u) == Some(&Some(v)) && y.get(v) == Some(&Some(u))
+                })
+        });
+        let at = map.pairs.partition_point(|p| p.0 < i);
+        if run
+            && (at == 0 || map.pairs[at - 1].1 < j)
+            && (at == map.pairs.len() || map.pairs[at].1 > j)
+        {
+            proposals.push((i, j, bits));
+        }
+    }
+    let mut max_j = None;
+    let mut valid = vec![true; proposals.len()];
+    for (n, &(_, j, _)) in proposals.iter().enumerate() {
+        valid[n] = max_j.map_or(true, |m| j > m);
+        max_j = Some(j.max(max_j.unwrap_or(0)));
+    }
+    let mut min_j = usize::MAX;
+    let mut picked = Vec::new();
+    for (n, &(i, j, d)) in proposals.iter().enumerate().rev() {
+        if valid[n] && j < min_j {
+            map.left[i] = Reason::Matched;
+            map.right[j] = Reason::Matched;
+            map.pairs.push((i, j, d));
+            picked.push(i);
+        }
+        min_j = min_j.min(j);
+    }
+    picked.reverse();
+    map.pairs.sort_unstable_by_key(|p| p.0);
+    map.resolved_left.extend(&picked);
+    map.resolved_left.sort_unstable();
+    Ok(picked)
+}
+
+pub fn append(out: &mut String, a: &[Color], b: &[Color], map: &Alignment, picked: &[usize]) {
+    out.truncate(out.trim_end().len() - 1);
+    write!(out,",\n  \"sadd_left\": {picked:?},\n  \"sadd\": {{\"cells\":64,\"fields\":[\"abs_y\",\"abs_cb\",\"abs_cr\",\"sum_y\",\"sum_cb\",\"sum_cr\"],\"pairs\":[").unwrap();
+    for (n, &(i, j, _)) in map.pairs.iter().enumerate() {
+        if n != 0 {
+            out.push(',');
+        }
+        write!(out, "{:?}", delta(&a[i], &b[j])).unwrap();
+    }
+    for (name, frames) in [("left_steps", a), ("right_steps", b)] {
+        write!(out, "],\"{name}\":[").unwrap();
+        for (n, w) in frames.windows(2).enumerate() {
+            if n != 0 {
+                out.push(',');
+            }
+            write!(out, "{:?}", delta(&w[0], &w[1])).unwrap();
+        }
+    }
+    let means = |v: &[Color]| -> [f64; 3] {
+        std::array::from_fn(|p| {
+            v.iter().flat_map(|f| f[p]).map(u64::from).sum::<u64>() as f64 / (64 * v.len()) as f64
+        })
+    };
+    write!(
+        out,
+        "],\"left_mean\":{:?},\"right_mean\":{:?}",
+        means(a),
+        means(b)
+    )
+    .unwrap();
+    out.push_str("}\n}\n");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn change_and_shift_are_distinct() {
+        let a = [[100; 64]; 3];
+        let mut b = a;
+        b[0].fill(106);
+        b[1][0] = 110;
+        b[1][1] = 90;
+        b[2].fill(98);
+        assert_eq!(delta(&a, &b), [384, 20, 128, 384, 0, -128]);
+    }
+    #[test]
+    fn identical_color_has_no_unique_choice() {
+        let samples = [[[100; 64]; 3]; 10];
+        assert!(choices(&samples, &samples, 4).iter().all(Option::is_none));
+    }
+}

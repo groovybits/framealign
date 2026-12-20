@@ -29,8 +29,27 @@ struct Block {
 
 // Center each cell over time. This suppresses fixed spatial differences
 // between encodes while retaining the direction and magnitude of movement.
+// A single change surrounded by a nearly static hold cannot establish
+// phase. Count transitions with distributed motion or a distinct detail.
+fn moving(a: &Grid, b: &Grid) -> bool {
+    let mut total = 0u32;
+    for (x, y) in a.iter().zip(b) {
+        let step = x.abs_diff(*y);
+        total += u32::from(step);
+        if step >= 8 || total >= 96 {
+            return true;
+        }
+    }
+    false
+}
+
 fn blocks(clip: &Clip) -> Vec<Block> {
     let mask = repeats(clip);
+    let active: Vec<_> = clip
+        .grids
+        .windows(2)
+        .map(|w| moving(&w[0], &w[1]))
+        .collect();
     clip.grids
         .windows(LEN)
         .enumerate()
@@ -44,8 +63,12 @@ fn blocks(clip: &Clip) -> Vec<Block> {
                 energy += squared(grid, &[0; CELLS]);
             }
             let motion = (energy * LEN as u64 - squared(&sum, &[0; CELLS])) as f64 / BLOCK_SCALE;
-            let usable =
-                (start..start + LEN).all(|i| clip.hashes[i].is_some() && !mask[i].duplicate);
+            let usable = active[start..start + LEN - 1]
+                .iter()
+                .filter(|&&x| x)
+                .count()
+                >= LEN / 2
+                && (start..start + LEN).all(|i| clip.hashes[i].is_some() && !mask[i].duplicate);
             Block {
                 sum,
                 motion,
@@ -121,7 +144,7 @@ fn transition(a: &[Grid], b: &[Grid]) -> bool {
 // Check for fractional-frame displacement. Fit the midpoint residual to
 // the mean of the two clips' temporal derivatives. Center both signals per
 // cell so a static luma offset cannot look like a timing difference.
-fn same_phase(a: &[Grid], b: &[Grid]) -> bool {
+fn phase_terms(a: &[Grid], b: &[Grid]) -> (i64, i64) {
     let n = (LEN - 1) as i64;
     let (mut projection, mut energy) = (0i64, 0i64);
     for k in 0..CELLS {
@@ -139,8 +162,42 @@ fn same_phase(a: &[Grid], b: &[Grid]) -> bool {
         projection -= velocity_sum * residual_sum;
         energy -= velocity_sum * velocity_sum;
     }
+    (projection, energy)
+}
+
+fn same_phase(a: &[Grid], b: &[Grid]) -> bool {
+    let (projection, energy) = phase_terms(a, b);
     // Reject an indeterminate fit or a lag of at least 1/8 picture.
     projection.abs() * 8 < energy
+}
+
+// Two interleaved sets of pictures can have reciprocal nearest neighbors
+// while sharing no frames. Require consistent evidence on both sides so
+// a single cut or dropped frame cannot veto the adjacent correct run.
+pub(crate) fn displaced(a: &Clip, b: &Clip, i: usize, j: usize) -> bool {
+    phase_veto(a, b, i, j, false)
+}
+
+pub(crate) fn phase_veto(a: &Clip, b: &Clip, i: usize, j: usize, weak: bool) -> bool {
+    let before = i.min(j);
+    let after = (a.grids.len() - i).min(b.grids.len() - j);
+    if before + after < LEN {
+        return false;
+    }
+    let lag = |back: usize| {
+        let (p, e) = phase_terms(&a.grids[i - back..], &b.grids[j - back..]);
+        // Weak spatial evidence cannot overrule a large one-sided lag.
+        if weak && e > 0 && 3 * p.abs() >= e {
+            2 * p.signum()
+        } else if e > 0 && 5 * p.abs() >= e {
+            p.signum()
+        } else {
+            0
+        }
+    };
+    let first = lag(before.min(LEN - 1));
+    let last = lag(LEN.saturating_sub(after));
+    first.abs() == 2 || last.abs() == 2 || (first != 0 && last == first)
 }
 
 fn compare(a: &Clip, b: &Clip, search: usize) -> (Vec<Best>, Vec<Best>, Vec<Votes>, Vec<Votes>) {
@@ -253,7 +310,15 @@ pub fn resolve(
             continue;
         }
         let d = squared(&a.grids[i], &b.grids[j]) as f64 / SCALE;
-        if d > 0.7
+        // A noisy picture needs an independent win in both image searches
+        // and agreement from windows spanning both sides of the picture.
+        let noisy = direct
+            && vote.before
+            && vote.after
+            && left[i].clear(d * 0.20)
+            && right[j].clear(d * 0.20);
+        if d > (if noisy { 6.0 } else { 0.7 })
+            || displaced(a, b, i, j)
             || d > 1.4 * left[i].first.min(right[j].first) + 0.01
             || (i > 0 && j > 0 && !transition(&a.grids[i - 1..], &b.grids[j - 1..]))
             || (i + 1 < n && j + 1 < m && !transition(&a.grids[i..], &b.grids[j..]))
@@ -323,6 +388,31 @@ mod tests {
         let newly = resolve(a, b, &mut map, search, 8).unwrap();
         assert_eq!(map.resolved_left, newly);
         map
+    }
+
+    #[test]
+    fn small_correlated_quantization_steps_do_not_prove_motion() {
+        let mut b = [120; CELLS];
+        b[..8].fill(124);
+        assert!(!moving(&[120; CELLS], &b));
+    }
+
+    #[test]
+    fn interleaved_motion_veto_is_symmetric() {
+        let mut a = clip(0..48, 0);
+        let mut b = clip(0..48, 0);
+        for i in 0..48 {
+            for k in 0..CELLS {
+                let sample = |t: usize| (400.0 + 120.0 * ((t + k) as f64 * 0.15).sin()) as u16;
+                a.grids[i][k] = sample(2 * i);
+                b.grids[i][k] = sample(2 * i + 1);
+            }
+        }
+        for i in 0..48 {
+            assert!(displaced(&a, &b, i, i));
+            assert!(displaced(&b, &a, i, i));
+            assert!(!displaced(&a, &a, i, i));
+        }
     }
 
     #[test]

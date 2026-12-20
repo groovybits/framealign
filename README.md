@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.1
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.3
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -81,7 +81,7 @@ The CLI retains up to 100,000 pictures per side as signatures. The global and te
 
 ## Offline checks
 
-I ran 49 Rust tests, 12 edit cases, 22 error cases, 13 local stream checks and 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
+I ran 53 Rust tests, 12 edit cases, 22 error cases, 13 local stream checks and 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
 
 The format tests need FFprobe. The stream checks need AAC. The stress sweep includes libx265 when available. On ten H.264 and HEVC trials, both modes matched 1,579 of 1,580 eligible pairs with no wrong or ambiguous accepts.
 
@@ -96,6 +96,32 @@ python3 deadline.py target/release/framealign
 python3 stress.py target/release/framealign
 python3 stress.py target/release/framealign --temporal
 ```
+
+## Luma and chroma changes
+
+```sh
+python3 color.py target/release/framealign
+target/release/framealign --temporal --sadd reference.mov candidate.mp4 -o color.json
+```
+
+The experimental `--sadd` option keeps the grayscale hash path and adds an 8 by 8 thumbnail per Y, Cb and Cr plane. FFmpeg needs split, extractplanes and vstack. A color tie can be resolved when both searches agree over three consecutive pictures, luma stays close and the hash cutoff passes. Repeated colors cannot establish an exact frame identity by themselves. The test recovers 23 of 23 pairs when only chroma moves and rejects a static hold with a known Y/Cb/Cr shift of +6, +8 and -4.
+
+The viewer shows mean absolute changes and signed shifts. In the JSON, `sadd_left` identifies the new matches. `sadd.pairs` follows pair order. Each row contains three sums of absolute differences, then three signed sums (candidate minus reference). Both groups use Y, Cb, Cr order. Divide by 64 for mean sample change. `left_steps` and `right_steps` compare each frame to the next on its own timeline. Interval means include unmatched pictures and can reflect edits. Range conversion, pixel format and chroma subsampling affect the measurements. These are thumbnail diagnostics.
+
+## Local footage
+
+Seven eight-second excerpts from four videos were normalized to 640 by 360 at 24 fps. The sweep created 16 downscaled encodes per excerpt across H.264, HEVC, VP9 and AV1. It also tested a trim, a short freeze and disjoint even and odd frames. Each test ran in both directions. The 133 forward trials with `--temporal` accepted 7,012 of 22,792 eligible pairs. There were no incorrect or ambiguous accepts in the final sweep. The clips guided tuning. The nearly static seventh excerpt yielded no accepted pairs. These results show limited coverage on difficult material.
+
+The tracker checks for a persistent fractional offset when the best thumbnail has a weak lead. Sequence recovery also requires movement across the window. This can reject genuine matches in holds. The full sweep counts repeated source frames across trials and excludes repeated identities within a trial. The source videos stay local.
+
+Run with a local file at least eight seconds long. The sweep requires Python 3.10+, FFmpeg with libx264, libx265, libvpx-vp9, libsvtav1 and FFV1. The packaging test expects a short H.264 file with multiple keyframes.
+
+```sh
+python3 footage.py target/release/framealign input.mov --temporal
+python3 packaged.py target/release/framealign clip.mp4
+```
+
+The packaging checks compare frame maps before and after remuxing as TS HLS, fragmented MP4 HLS, both variants of a master playlist, and piped TS and fMP4. Three real clips retained identical maps. HTTP tests require a loopback listener and remain unverified here.
 
 ## Development
 
