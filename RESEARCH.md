@@ -10,6 +10,18 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Four-codec sequence recovery
+
+[Shared Rust matcher](https://github.com/groovybits/framealign/blob/4d86476f08d5eec51bcb75e60a303fe0d1d35a11/FFMPEG.md#sequence-recovery) · [Reproduction and limits](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/SEQUENCE.md) · [Generated results](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/sequence-summary.json)
+
+Can a run of similar hashes still identify where the search should resume? In bridge.7, four reciprocal winners can move the search window. Once there are confirmed matches, two or more adjacent ambiguous pictures can join the map if each passes motion, uniqueness and mixture checks. The CLI and the FFmpeg filter use the same Rust implementation.
+
+The first extension admitted two ambiguous copies in a short replay in HEVC and VP9. The revised extension checks for a second plausible copy even if it lost by a clear margin. Both encodes now withhold the two proposals.
+
+Across 192 generated comparisons in H.264, HEVC, VP9 and AV1, correct pairs rose from 8,644 to 8,905 of 12,272. No correct pair was lost. The same 503 wrong pairs and 174 ambiguous copies were accepted in both builds. A long lead-in followed by a second interruption accounted for 119 of the 261 gains. Blends accounted for 499 of the 503 wrong pairs. These patterns were used to refine the copy check. Their scores do not predict accuracy on other footage.
+
+Keep this on the research branches. Use `--check` in the paired test to detect individual regressions. Test timing estimates separately from picture identity, especially where no usable anchors survive. A live version still needs a deadline for uncertain pairs and a bound on retained pictures.
+
 ## December 20, 2026 · Short holds and skips
 
 [Shared Rust check](https://github.com/groovybits/framealign/blob/ad7ccc64f85477c69cb983ea6348d89f459e7707/FFMPEG.md#short-holds-and-skips) · [FFmpeg study and commands](https://github.com/groovybits/ffmpeg-phalign/blob/dff21f96d9a4e401f22357db84f49030d4476e78/EXCURSION.md)
