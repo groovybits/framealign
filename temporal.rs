@@ -1,0 +1,398 @@
+//! Optional second pass for subtle motion. An offset has to win reciprocal
+//! comparisons of whole motion sequences as well as pass local picture checks.
+use crate::align::{Alignment, Reason};
+use crate::hash::SIDE;
+use crate::refine::{Clip, Grid};
+use crate::window::repeats;
+
+const LEN: usize = 13;
+const CELLS: usize = SIDE * SIDE / 4;
+// Each grid cell is the sum of four grayscale values.
+const SCALE: f64 = (16 * CELLS) as f64;
+const BLOCK_SCALE: f64 = SCALE * (LEN * LEN) as f64;
+
+fn squared(x: &Grid, y: &Grid) -> u64 {
+    x.iter()
+        .zip(y)
+        .map(|(&a, &b)| {
+            let d = u32::from(a.abs_diff(b));
+            u64::from(d * d)
+        })
+        .sum()
+}
+
+struct Block {
+    sum: Grid,
+    motion: f64,
+    usable: bool,
+}
+
+// Center each cell over time. This suppresses fixed spatial differences
+// between encodes while retaining the direction and magnitude of movement.
+fn blocks(clip: &Clip) -> Vec<Block> {
+    let mask = repeats(clip);
+    clip.grids
+        .windows(LEN)
+        .enumerate()
+        .map(|(start, frames)| {
+            let mut sum = [0; CELLS];
+            let mut energy = 0;
+            for grid in frames {
+                for (s, v) in sum.iter_mut().zip(grid) {
+                    *s += *v;
+                }
+                energy += squared(grid, &[0; CELLS]);
+            }
+            let motion = (energy * LEN as u64 - squared(&sum, &[0; CELLS])) as f64 / BLOCK_SCALE;
+            let usable =
+                (start..start + LEN).all(|i| clip.hashes[i].is_some() && !mask[i].duplicate);
+            Block {
+                sum,
+                motion,
+                usable,
+            }
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy)]
+struct Best {
+    index: usize,
+    first: f64,
+    second: f64,
+}
+impl Best {
+    const EMPTY: Self = Self {
+        index: 0,
+        first: f64::INFINITY,
+        second: f64::INFINITY,
+    };
+    fn add(&mut self, index: usize, cost: f64) {
+        if cost < self.first {
+            self.second = self.first;
+            self.first = cost;
+            self.index = index;
+        } else {
+            self.second = self.second.min(cost);
+        }
+    }
+    fn clear(self, margin: f64) -> bool {
+        self.second.is_finite() && self.second - self.first >= margin
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Votes {
+    index: Option<usize>,
+    conflict: bool,
+    aligned: bool,
+    before: bool,
+    after: bool,
+}
+
+impl Votes {
+    fn add(&mut self, index: usize, k: usize, aligned: bool) {
+        self.conflict |= self.index.is_some_and(|v| v != index);
+        self.index = Some(index);
+        // A fractional offset can contradict another block near an edit.
+        // Keep its veto even though it cannot establish a match.
+        self.aligned |= aligned;
+        self.before |= aligned && k >= LEN - 3;
+        self.after |= aligned && k <= 2;
+    }
+}
+
+// A single swapped, frozen or missing picture can hide in a good block.
+// Check the direction and energy of the transitions touching each picture.
+fn transition(a: &[Grid], b: &[Grid]) -> bool {
+    let (mut aa, mut ab, mut bb) = (0i64, 0i64, 0i64);
+    for k in 0..CELLS {
+        let x = i64::from(a[1][k]) - i64::from(a[0][k]);
+        let y = i64::from(b[1][k]) - i64::from(b[0][k]);
+        aa += x * x;
+        bb += y * y;
+        ab += x * y;
+    }
+    aa.min(bb) as f64 >= 0.01 * SCALE
+        && aa.min(bb) * 3 >= aa.max(bb)
+        && ab as f64 > 0.1 * ((aa * bb) as f64).sqrt()
+}
+
+// Check for fractional-frame displacement. Fit the midpoint residual to
+// the mean of the two clips' temporal derivatives. Center both signals per
+// cell so a static luma offset cannot look like a timing difference.
+fn same_phase(a: &[Grid], b: &[Grid]) -> bool {
+    let n = (LEN - 1) as i64;
+    let (mut projection, mut energy) = (0i64, 0i64);
+    for k in 0..CELLS {
+        let (mut velocity_sum, mut residual_sum) = (0i64, 0i64);
+        for t in 1..LEN {
+            let (x0, x1) = (i64::from(a[t - 1][k]), i64::from(a[t][k]));
+            let (y0, y1) = (i64::from(b[t - 1][k]), i64::from(b[t][k]));
+            let velocity = (x1 - x0) + (y1 - y0);
+            let residual = (x1 - y1) + (x0 - y0);
+            velocity_sum += velocity;
+            residual_sum += residual;
+            projection += n * velocity * residual;
+            energy += n * velocity * velocity;
+        }
+        projection -= velocity_sum * residual_sum;
+        energy -= velocity_sum * velocity_sum;
+    }
+    // Reject an indeterminate fit or a lag of at least 1/8 picture.
+    projection.abs() * 8 < energy
+}
+
+fn compare(a: &Clip, b: &Clip, search: usize) -> (Vec<Best>, Vec<Best>, Vec<Votes>, Vec<Votes>) {
+    let (n, m) = (a.grids.len(), b.grids.len());
+    let (x, y) = (blocks(a), blocks(b));
+    let (mut ax, mut by) = (vec![Best::EMPTY; x.len()], vec![Best::EMPTY; y.len()]);
+    let (mut left, mut right) = (vec![Best::EMPTY; n], vec![Best::EMPTY; m]);
+    // Walk each diagonal once. Residual variance equals mean squared error
+    // minus the squared mean residual. Keep both sums exact until division.
+    for offset in -(search as isize)..=search as isize {
+        let i0 = (-offset).max(0) as usize;
+        let j0 = offset.max(0) as usize;
+        let mut recent = [0; LEN];
+        let mut total = 0;
+        for k in 0..n.saturating_sub(i0).min(m.saturating_sub(j0)) {
+            let (i, j) = (i0 + k, j0 + k);
+            let d = squared(&a.grids[i], &b.grids[j]);
+            let error = d as f64 / SCALE;
+            left[i].add(j, error);
+            right[j].add(i, error);
+            total = total - recent[k % LEN] + d;
+            recent[k % LEN] = d;
+            if k + 1 < LEN {
+                continue;
+            }
+            let (u, v) = (i + 1 - LEN, j + 1 - LEN);
+            let cost = (total * LEN as u64 - squared(&x[u].sum, &y[v].sum)) as f64 / BLOCK_SCALE;
+            ax[u].add(v, cost);
+            by[v].add(u, cost);
+        }
+    }
+    let (mut forward, mut reverse) = (vec![Votes::default(); n], vec![Votes::default(); m]);
+    for (u, p) in ax.iter().enumerate() {
+        let v = p.index;
+        let margin = 0.001_f64.max(0.01 * p.first);
+        // Invalid blocks still compete. They can veto a match but never vote.
+        if !x[u].usable
+            || !y[v].usable
+            || by[v].index != u
+            || !p.clear(margin)
+            || !by[v].clear(margin)
+            || p.first >= 0.3 * (x[u].motion + y[v].motion)
+        {
+            continue;
+        }
+        let aligned = same_phase(&a.grids[u..], &b.grids[v..]);
+        for k in 0..LEN {
+            forward[u + k].add(v + k, k, aligned);
+            reverse[v + k].add(u + k, k, aligned);
+        }
+    }
+    (left, right, forward, reverse)
+}
+
+pub fn resolve(
+    a: &Clip,
+    b: &Clip,
+    map: &mut Alignment,
+    search: usize,
+    cutoff: u32,
+) -> Result<Vec<usize>, String> {
+    let (n, m) = (a.grids.len(), b.grids.len());
+    if n <= LEN
+        || m <= LEN
+        || !map.left.contains(&Reason::Ambiguous)
+        || !map.right.contains(&Reason::Ambiguous)
+    {
+        return Ok(Vec::new());
+    }
+    if n.min(m).saturating_mul((search * 2 + 1).min(n.max(m))) > crate::decode::MAX_COMPARISONS {
+        return Err("temporal comparison budget exceeded. Reduce --frames or --search".into());
+    }
+    let (left, right, forward, reverse) = compare(a, b, search);
+    let mut extra = Vec::new();
+    for (i, vote) in forward.iter().enumerate() {
+        let Some(j) = vote.index else { continue };
+        if !vote.aligned
+            || vote.conflict
+            || reverse[j].conflict
+            // Keep the outermost offsets as competitors only. When a crop
+            // exceeds the radius, the last offset may win by default.
+            || i.abs_diff(j) >= search
+            || map.left[i] != Reason::Ambiguous
+            || map.right[j] != Reason::Ambiguous
+        {
+            continue;
+        }
+        let (Some(h), Some(k)) = (a.hashes[i], b.hashes[j]) else {
+            continue;
+        };
+        let bits = (h ^ k).count_ones();
+        if bits > cutoff {
+            continue;
+        }
+        let direct = left[i].index == j
+            && right[j].index == i
+            && left[i].clear(0.05)
+            && right[j].clear(0.05);
+        // A weak individual match needs windows mostly before and after.
+        // These two votes guarantee at least ten pictures on either side.
+        // Also step back three pictures from any disagreement near an edit.
+        if !direct
+            && (!vote.before
+                || !vote.after
+                || (0..7).any(|k| {
+                    let (u, v) = (i - 3 + k, j - 3 + k);
+                    forward[u].conflict || reverse[v].conflict || forward[u].index != Some(v)
+                }))
+        {
+            continue;
+        }
+        let d = squared(&a.grids[i], &b.grids[j]) as f64 / SCALE;
+        if d > 0.7
+            || d > 1.4 * left[i].first.min(right[j].first) + 0.01
+            || (i > 0 && j > 0 && !transition(&a.grids[i - 1..], &b.grids[j - 1..]))
+            || (i + 1 < n && j + 1 < m && !transition(&a.grids[i..], &b.grids[j..]))
+        {
+            continue;
+        }
+        // Protect every established match. No recovered pair can displace it.
+        let at = map.pairs.partition_point(|p| p.0 < i);
+        if (at > 0 && map.pairs[at - 1].1 >= j) || (at < map.pairs.len() && map.pairs[at].1 <= j) {
+            continue;
+        }
+        extra.push((i, j, bits));
+    }
+    // Reject both ends of all crossings, including nested ones.
+    let mut high = 0;
+    for &(i, j, _) in &extra {
+        if j < high {
+            map.left[i] = Reason::Conflict;
+        }
+        high = high.max(j);
+    }
+    let mut low = usize::MAX;
+    let mut recovered = Vec::new();
+    for &(i, j, d) in extra.iter().rev() {
+        if j > low || map.left[i] == Reason::Conflict {
+            map.left[i] = Reason::Conflict;
+            map.right[j] = Reason::Conflict;
+        } else {
+            map.left[i] = Reason::Matched;
+            map.right[j] = Reason::Matched;
+            map.pairs.push((i, j, d));
+            recovered.push(i);
+        }
+        low = low.min(j);
+    }
+    recovered.reverse();
+    map.pairs.sort_unstable_by_key(|p| p.0);
+    map.resolved_left.extend_from_slice(&recovered);
+    map.resolved_left.sort_unstable();
+    Ok(recovered)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // One moving detail contributes little to mean luma. A fixed brightness
+    // offset changes every grid, and the hash cannot distinguish positions.
+    fn clip(ids: impl IntoIterator<Item = usize>, bias: u16) -> Clip {
+        let grids: Vec<Grid> = ids
+            .into_iter()
+            .map(|i| {
+                let mut grid = std::array::from_fn(|k| 100 + (k % 16) as u16 * 10 + bias);
+                grid[i] += 8;
+                grid
+            })
+            .collect();
+        Clip {
+            hashes: vec![Some(0); grids.len()],
+            grids,
+        }
+    }
+
+    fn check(a: &Clip, b: &Clip, search: usize) -> Alignment {
+        let mut map = crate::window::track(a, b, 1, search, 8, 4);
+        assert!(map.pairs.is_empty());
+        let newly = resolve(a, b, &mut map, search, 8).unwrap();
+        assert_eq!(map.resolved_left, newly);
+        map
+    }
+
+    #[test]
+    fn reject_half_frame_displacements_in_either_direction() {
+        let a = clip(0..LEN + 1, 0);
+        let mut b = clip(0..LEN, 1);
+        assert!(same_phase(&a.grids, &b.grids));
+        for (i, grid) in b.grids.iter_mut().enumerate() {
+            for (k, value) in grid.iter_mut().enumerate() {
+                *value = 1 + (a.grids[i][k] + a.grids[i + 1][k]) / 2;
+            }
+        }
+        assert!(!same_phase(&a.grids, &b.grids));
+        assert!(!same_phase(&b.grids, &a.grids));
+    }
+
+    #[test]
+    fn slow_motion_needs_a_clear_offset_inside_the_radius() {
+        let a = clip(0..64, 0);
+        let b = clip(7..64, 1);
+        let result = check(&a, &b, 12);
+        assert!(!result.pairs.is_empty());
+        assert!(result.pairs.iter().all(|&(i, j, d)| i == j + 7 && d == 0));
+        assert!(check(&a, &b, 6).pairs.is_empty());
+        assert!(check(&a, &b, 7).pairs.is_empty());
+        let reverse = check(&b, &a, 12);
+        assert_eq!(result.left, reverse.right);
+        assert_eq!(result.right, reverse.left);
+    }
+
+    #[test]
+    fn edits_break_consensus_and_shuffled_frames_are_not_filled() {
+        let a = clip(0..96, 0);
+        let b = clip((0..48).chain(49..96), 1);
+        let result = check(&a, &b, 12);
+        assert!(result.pairs.iter().any(|&(i, j, _)| i == j));
+        assert!(result.pairs.iter().any(|&(i, j, _)| i == j + 1));
+        assert!(result
+            .pairs
+            .iter()
+            .all(|&(i, j, _)| i == j + usize::from(j >= 48)));
+        let shuffled = clip((0..96).rev(), 1);
+        assert!(check(&a, &shuffled, 12).pairs.is_empty());
+    }
+
+    #[test]
+    fn repeated_flat_and_distant_frames_remain_gaps() {
+        let a = clip(0..96, 0);
+        let mut b = clip(0..96, 1);
+        b.grids[84] = b.grids[24];
+        b.hashes[45] = None;
+        b.hashes[64] = Some(511);
+        let result = check(&a, &b, 12);
+        assert!(!result.pairs.is_empty());
+        for j in [24, 45, 64, 84] {
+            assert_ne!(result.right[j], Reason::Matched);
+        }
+        assert_eq!(result.right[45], Reason::Flat);
+        assert!(result.pairs.iter().all(|&(i, j, d)| i == j && d == 0));
+    }
+
+    #[test]
+    fn constant_rate_brightness_change_has_no_unique_motion_signature() {
+        let mut a = clip(0..48, 0);
+        let mut b = clip(0..48, 0);
+        for i in 0..48 {
+            a.grids[i].fill(100 + i as u16);
+            b.grids[i].fill(104 + i as u16);
+            b.grids[i][0] += 1;
+        }
+        assert!(check(&a, &b, 12).pairs.is_empty());
+    }
+}

@@ -2,7 +2,6 @@
 
 import json
 import random
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+FFMPEG = "ffmpeg"
 SIZE = 128
 REASONS = {"flat", "distant", "ambiguous", "conflict"}
 
@@ -92,7 +91,7 @@ def main(binary):
         ("uniform clips", [None] * 4, [None] * 4),
         ("independent clips", base, list(range(100, 112))),
     ]
-    with tempfile.TemporaryDirectory(prefix="framequality-edits-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="framealign-edits-") as tmp:
         for name, *args in cases:
             try:
                 check(binary, Path(tmp), *args)

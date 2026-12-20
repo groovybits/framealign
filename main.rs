@@ -4,6 +4,8 @@ mod hash;
 mod input;
 mod refine;
 mod report;
+mod source;
+mod temporal;
 mod timing;
 mod window;
 
@@ -14,7 +16,8 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const HELP: &str = "FrameAlign - match decoded pictures in two local videos
+const HELP: &str =
+    "FrameAlign - match pictures in two local files, streams or bounded live captures
 
 Usage: framealign [OPTIONS] REFERENCE CANDIDATE
 
@@ -23,11 +26,24 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
   --window N          Radius during normal tracking (default 4)
   --search N          Radius for initial lock or recovery (default 96)
+  --temporal          Try motion windows for ambiguous frames (experimental)
   --global            Compare all frame combinations with thumbnail refinement
   --hash-only         Global hash matching without thumbnails
   --left-raw SPEC     Uncompressed reference, e.g. 640x360:yuv420p:24
   --right-raw SPEC    Uncompressed candidate, e.g. 1920x1080:yuv420p10le:30000/1001
-  --                  Treat remaining arguments as file names
+  --duration SECONDS  Bound both captures by media time (default 10 on URL/stdin)
+  --frames N          Stop after at most N pictures per side
+  --timeout SECONDS   Wall-clock deadline per capture (default duration + 30 on streams)
+  --left-video N      Select reference video by zero-based video ordinal
+  --right-video N     Select candidate video by zero-based video ordinal
+  --left-program ID   Select a program number in the reference transport stream
+  --right-program ID  Select a program number in the candidate transport stream
+  --                  Treat remaining arguments as input names
+
+Use a single - for standard input. Trusted URLs may use HTTP(S), RTSP(S),
+RTMP(S), UDP, RTP, SRT or TCP when supported by the installed FFmpeg.
+Both inputs open concurrently. Alignment runs after the bounded capture.
+A partial or complete result describes the sampled interval only.
   -h, --help          Show this help
   -V, --version       Show the version
 
@@ -45,9 +61,15 @@ struct Options {
     margin: u32,
     refine: bool,
     global: bool,
+    temporal: bool,
     radius: usize,
     search: usize,
     raw: [Option<input::RawSpec>; 2],
+    kinds: [source::Kind; 2],
+    selections: [source::Select; 2],
+    duration: Option<f64>,
+    frames: Option<usize>,
+    timeout: Option<u64>,
 }
 
 enum Action {
@@ -63,21 +85,64 @@ fn number(arg: Option<OsString>, flag: &str, min: u32) -> Result<u32, String> {
 }
 
 fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
+    let mut selections = [source::Select::default(), source::Select::default()];
+    let (mut duration, mut frames, mut timeout) = (None, None, None);
     let mut args = args.into_iter();
     let mut files = Vec::new();
     let mut output = None;
     let mut refine = true;
     let mut global = false;
+    let mut temporal = false;
     let mut radius = None;
     let mut search = None;
     let mut raw = [None, None];
     let (mut distance, mut margin) = (8, 4);
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            Some("-") => files.push(PathBuf::from("-")),
+            Some("--duration") => {
+                duration = Some(
+                    args.next()
+                        .and_then(|s| s.to_str()?.parse::<f64>().ok())
+                        .filter(|d| (0.001..=86400.0).contains(d))
+                        .ok_or("--duration needs 0.001 to 86400 seconds")?,
+                );
+            }
+            Some("--frames") => {
+                frames = Some(
+                    args.next()
+                        .and_then(|s| s.to_str()?.parse::<usize>().ok())
+                        .filter(|n| (1..=decode::MAX_FRAMES).contains(n))
+                        .ok_or("--frames needs 1 to 100000 pictures")?,
+                );
+            }
+            Some("--timeout") => {
+                timeout = Some(
+                    args.next()
+                        .and_then(|s| s.to_str()?.parse::<u64>().ok())
+                        .filter(|n| (1..=172800).contains(n))
+                        .ok_or("--timeout needs 1 to 172800 seconds")?,
+                );
+            }
+            Some(
+                flag @ ("--left-video" | "--right-video" | "--left-program" | "--right-program"),
+            ) => {
+                let idx = usize::from(flag.starts_with("--right"));
+                let value = args
+                    .next()
+                    .and_then(|s| s.to_str()?.parse::<u16>().ok())
+                    .ok_or_else(|| format!("{flag} needs a nonnegative integer up to 65535"))?;
+                if flag.ends_with("program") {
+                    selections[idx].program = Some(value)
+                } else {
+                    selections[idx].video = usize::from(value)
+                }
+            }
             Some("--help" | "-h") => return Ok(Action::Help),
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--temporal") => temporal = true,
             Some(flag @ ("--window" | "--search")) => {
                 let value = args
                     .next()
@@ -121,13 +186,34 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             _ => files.push(PathBuf::from(arg)),
         }
     }
-    let files = files
+    let files: [PathBuf; 2] = files
         .try_into()
-        .map_err(|_| "expected two local video files. Use --help for usage")?;
+        .map_err(|_| "expected two video inputs. Use --help for usage")?;
+    let kinds = [
+        source::Kind::detect(&files[0])?,
+        source::Kind::detect(&files[1])?,
+    ];
+    if kinds == [source::Kind::Stdin; 2] {
+        return Err("only one input can read stdin".into());
+    }
+    for i in 0..2 {
+        if kinds[i] != source::Kind::File && raw[i].is_some() {
+            return Err("raw layout requires a regular file. Pipe self-describing media such as MPEG-TS or Y4M".into());
+        }
+    }
+    if kinds.iter().any(|k| *k != source::Kind::File) {
+        if duration.is_none() && frames.is_none() {
+            duration = Some(10.0);
+        }
+        timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
+    }
     if global && !refine {
         return Err("choose --global or --hash-only".into());
     }
     global |= !refine;
+    if global && temporal {
+        return Err("--temporal requires tracking mode".into());
+    }
     if global && (radius.is_some() || search.is_some()) {
         return Err("window sizes require tracking mode".into());
     }
@@ -143,9 +229,15 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         margin,
         refine,
         global,
+        temporal,
         radius,
         search,
         raw,
+        kinds,
+        selections,
+        duration,
+        frames,
+        timeout,
     })))
 }
 
@@ -155,20 +247,13 @@ fn compute(opts: Options) -> Result<u8, String> {
             return Err(format!("output already exists: {}", path.display()));
         }
     }
-    let (first, lclock) = decode::decode(
-        &opts.files[0],
-        decode::MAX_FRAMES,
-        opts.refine,
-        opts.raw[0].as_ref(),
-    )?;
-    let limit = if opts.global {
-        decode::MAX_FRAMES.min(decode::MAX_COMPARISONS / first.hashes.len())
-    } else {
-        decode::MAX_FRAMES
-    };
-    let (second, rclock) =
-        decode::decode(&opts.files[1], limit, opts.refine, opts.raw[1].as_ref())?;
-    let a = if opts.global {
+    let ((first, lclock), (second, rclock)) = decode::both(&opts)?;
+    if opts.global
+        && first.hashes.len().saturating_mul(second.hashes.len()) > decode::MAX_COMPARISONS
+    {
+        return Err("global comparison budget exceeded. Use tracking or cap --frames".into());
+    }
+    let mut a = if opts.global {
         let mut map = align::align(&first.hashes, &second.hashes, opts.distance, opts.margin);
         if opts.refine {
             refine::resolve(&first, &second, &mut map, opts.distance);
@@ -184,7 +269,12 @@ fn compute(opts: Options) -> Result<u8, String> {
             opts.margin,
         )
     };
-    let data = report::json(&a, &opts, &lclock, &rclock);
+    let recovered = if opts.temporal {
+        temporal::resolve(&first, &second, &mut a, opts.search, opts.distance)?
+    } else {
+        Vec::new()
+    };
+    let data = report::json(&a, &opts, &lclock, &rclock, &recovered);
     if let Some(path) = opts.output {
         let mut file = OpenOptions::new()
             .write(true)
@@ -259,6 +349,8 @@ mod tests {
             "foo",
             "a b c",
             "--unknown a b",
+            "--temporal --global a b",
+            "--temporal --hash-only a b",
             "--margin 0 a b",
             "--margin 64 a b",
             "--max-distance 64 a b",

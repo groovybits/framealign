@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>FrameAlign · Alignment inspector</title>
+<title>FrameAlign · Alignment inspector · Christi Kennedy</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#152e33;--dim:#51676c;--line:#d8e2e0;--sea:#006d64;--rust:#99450a;--blue:#3856a0}
@@ -53,7 +53,7 @@ nav{justify-content:flex-start;font-size:14px}input{padding:6px;width:8em}
 <body>
 <main>
 <header>
-<div><div class="brand">FrameAlign</div><h1>Alignment inspector</h1></div>
+<div><div class="brand">FrameAlign · Christi Kennedy</div><h1>Alignment inspector</h1></div>
 <nav aria-label="Report"><input hidden id="file" type="file" accept=".json,application/json"><button id="open">Open JSON</button><button id="reset">Reset to demo</button></nav>
 </header>
 <p id="error" role="alert"></p>
@@ -142,6 +142,11 @@ function load(data,name,isDemo=false){
   if(d.left_count+d.right_count>200000)throw Error('Report exceeds 200,000 frames.');
   check(d.format==='framealign/1' && d.left_count && d.right_count && Array.isArray(d.resolved_left));
   const special=new Set(d.resolved_left);
+  const hasTemporal=Object.hasOwn(d,'temporal_left');
+  check(!hasTemporal||Array.isArray(d.temporal_left));
+  check(d.settings?.mode!=='temporal'||hasTemporal);
+  const temporal=new Set(hasTemporal?d.temporal_left:[]);
+  check(!hasTemporal||(temporal.size===d.temporal_left.length&&d.temporal_left.every(x=>uint(x)&&special.has(x))));
   const a=Array(d.left_count),b=Array(d.right_count),out=[];
   for(const [list,t] of [[d.left_gaps,a],[d.right_gaps,b]]){
     check(Array.isArray(list));
@@ -156,7 +161,7 @@ function load(data,name,isDemo=false){
     if(shift)changes++;
     if(x!=null)a[x]=out.length;
     if(y!=null)b[y]=out.length;
-    out.push({x,y,bits,reason,off,shift,prior,resolved:bits!=null&&special.has(x)});
+    out.push({x,y,bits,reason,off,shift,prior,resolved:bits!=null&&special.has(x),temporal:bits!=null&&temporal.has(x)});
     if(off!=null)prior=off;
   }
   function gaps(x,y){
@@ -176,7 +181,7 @@ function load(data,name,isDemo=false){
   check(special.size===d.resolved_left.length&&out.filter(o=>o.resolved).length===special.size);
   tracks=[a,b];rows=out;showingDemo=isDemo;
   for(const id of ['shots','shortcuts','demoNote'])$(id).hidden=!isDemo;
-  $('summary').textContent=n(d.pairs.length-special.size)+' pairs by hash alone. '+n(special.size)+' more resolved by comparing thumbnails.';
+  $('summary').textContent='Hash matches '+n(d.pairs.length-special.size)+' · Thumbnail matches '+n(special.size-temporal.size)+(hasTemporal?' · Sequence matches '+n(temporal.size):'');
   $('mode').textContent=d.settings?.refine?'Compare hash only':'Use thumbnail check';
   for(const [id,v] of Object.entries({source:name,status:d.status,pairs:n(d.pairs.length),lg:n(d.left_gaps.length),rg:n(d.right_gaps.length),changes:n(changes)}))$(id).textContent=v;
   $('report').hidden=false;$('error').textContent='';
@@ -217,14 +222,14 @@ function select(index,focus=false){
   $('jump').value=o?selected+1:'';$('prev').disabled=!start;$('next').disabled=end>=rows.length;
   $('headline').textContent=!o?'No frames':o.reason?(o.x==null?'Right '+o.y:'Left '+o.x)+' · '+(reasons[o.reason]||'Unlisted frame'):'Left '+o.x+' ↔ Right '+o.y+' · '+o.bits+' differing '+(o.bits===1?'bit':'bits');
   $('explain').textContent=!o?'':o.reason?(o.reason==='unlisted'?'This index has no pair or gap entry.':'The report leaves this frame unmatched.'):(o.shift?'Offset changed from '+signed(o.prior)+' to '+signed(o.off)+'.':'Offset '+signed(o.off)+'.');
-  if(o&&!o.reason)$('explain').textContent+=o.resolved?' The thumbnail comparison resolved a hash ambiguity.':' Both hash searches agreed.';
+  if(o&&!o.reason)$('explain').textContent+=o.temporal?' A sequence of neighboring pictures supported this match.':o.resolved?' The thumbnail comparison helped resolve this match.':' Both hash searches agreed.';
   if(showingDemo&&o){showFrame('a',o.x);showFrame('b',o.y)}
   map.setAttribute('aria-valuenow',selected+1);map.setAttribute('aria-valuetext',$('headline').textContent);
   $('rows').replaceChildren();
   for(let i=start;i<end;i++){
     const q=rows[i],el=document.createElement('button');
     el.className='cols '+(q.reason?'gap':q.shift?'shift':'match');el.setAttribute('aria-pressed',i===selected);
-    const values=[q.x,q.y,q.off==null?null:signed(q.off),q.bits,q.reason||(q.shift?'shift':q.resolved?'refined':'pair')];
+    const values=[q.x,q.y,q.off==null?null:signed(q.off),q.bits,q.reason||(q.shift?'shift':q.temporal?'sequence':q.resolved?'refined':'pair')];
     values.forEach(v=>{const part=document.createElement('span');part.textContent=v??'–';el.append(part)});
     el.setAttribute('aria-label','Row '+(i+1)+', left '+(q.x??'none')+', right '+(q.y??'none')+', '+(q.reason||q.bits+' differing bits, offset '+signed(q.off)));
     el.onclick=()=>select(i,true);$('rows').append(el);

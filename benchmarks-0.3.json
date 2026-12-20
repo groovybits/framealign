@@ -1,0 +1,3212 @@
+{
+  "version": "0.3.0-alpha.1",
+  "environment": {
+    "rust": "1.100.1",
+    "ffmpeg": "9.0.1",
+    "platform": "macOS on Apple silicon"
+  },
+  "scope": [
+    "The synthetic scenes guided development. Reused pictures count once per eligible trial.",
+    "Scores count the forward direction. The reverse run checks symmetry.",
+    "An eligible source identity appears once on each side. Duplicates are ambiguous.",
+    "A new encode can change the final measurements. SHA-256 identifies the precise input bytes."
+  ],
+  "slow_motion": {
+    "original": {
+      "sha256": {
+        "alpine/180p-00.ts": "1566e5409df24a2bd9b5d8e33019d6f02b8d5e69138239f95b0875e057270815",
+        "alpine/180p-01.ts": "2e49d8e7ebb2c1ac719e5eeee6ccffcd175ebdac13dafa4d6130bfb468de9e24",
+        "alpine/180p-02.ts": "557c15d14ca63a4145afe993cc7da124f8517b55454a4a61e61c769cb48b9b6d",
+        "alpine/180p-03.ts": "756ff18e405a74858b637820b010f28e0b4e2352ca6dcb110f4465844b59d0ad",
+        "alpine/180p.m3u8": "5f0b7d5aa2385df87f6a84548abe37cb07388bb65c97289b4227bd5a5ffae3dc",
+        "alpine/360p-00.ts": "338d51c44c89319a26abc7971511bdaf49baa0d75c70cd55812f0644343a6b5c",
+        "alpine/360p-01.ts": "2ff5edd9488b41859e0fd50018e4154c6a4557727e185400822193158dc8342e",
+        "alpine/360p-02.ts": "7be0a343d5c81332e6b6c034035adb85b9095957a1b50571934ec09fd4590cfb",
+        "alpine/360p-03.ts": "19b5dc04aeb0d2df1b56b329f5cfcaf81fece10e9a26953333450884887c23ce",
+        "alpine/360p.m3u8": "b8609a728ccd2b61443c224176718896127f4d3d53e76c9c5dcacf96c33c762f",
+        "alpine/fallback.mp4": "c32c9d84d0374209db8d740a7d4ad75e2f64e2bde7dffeea792608a42eca1a25",
+        "current/180p-00.ts": "7ce7bc65f16f39c6c5fb9df4260e831db3de06a7144894fb9d7c2b5b30443e27",
+        "current/180p-01.ts": "bfc839f5779a09350da9f8cd9cba21a8f4b4d4bc84321f5efd9b7e16ffe98381",
+        "current/180p-02.ts": "f94fbaad2c6c17eed1510437787b528bf5840045fa66de4311ef73651b5783aa",
+        "current/180p-03.ts": "579cfb285334ee425dd66dbc4ea58786f3a532e13681ce5a3b296f24b39906d9",
+        "current/180p.m3u8": "5f0b7d5aa2385df87f6a84548abe37cb07388bb65c97289b4227bd5a5ffae3dc",
+        "current/360p-00.ts": "76f205b3b84fecaf150ff42432fac3c2087cb711d430d03361333294dac46513",
+        "current/360p-01.ts": "e75e2db102fd362c2c002b71bed1881f1ff0e3cfff7a042186c8d97b7e2b2b6e",
+        "current/360p-02.ts": "bda17de761f28d4665a4c2aea5fb31d6f591f5976e69aace460509bb90d09afb",
+        "current/360p-03.ts": "7b5dc4f7da21612aee7f313c2db1d33ee39c23b64fb45cf49faa10955f7f8183",
+        "current/360p.m3u8": "b8609a728ccd2b61443c224176718896127f4d3d53e76c9c5dcacf96c33c762f",
+        "current/fallback.mp4": "2cb8017ba5307691df62f5ab5dd308e44c25fb3dcb422a833f87f63d60471357",
+        "orbit/180p-00.ts": "278324232f3026f1730b093dd48ab4b4e1c9ac967a325cc1884a356cf17c7112",
+        "orbit/180p-01.ts": "5875ff313c5f424a2b1cad5798e0702b0e7ae9b5fa9b76550f0634c3f033e959",
+        "orbit/180p-02.ts": "b79fa7fccedd74e6c0d0009277a40a85b232b7b214c8e71019060032cc27b49f",
+        "orbit/180p-03.ts": "47ecb9669c825b895e917eef49ccd5cc9d0e04e6d67252c8a1654f1d3f232a7e",
+        "orbit/180p.m3u8": "5f0b7d5aa2385df87f6a84548abe37cb07388bb65c97289b4227bd5a5ffae3dc",
+        "orbit/360p-00.ts": "09b61574d94613d9200801fcb568467612ff9d663380e207ae33704eb6c7aa40",
+        "orbit/360p-01.ts": "ee385502aff1aef93fe8a6d758df2af93ab26ef66b1399be1d091e81ebebc4ba",
+        "orbit/360p-02.ts": "0eb024a7a94bef01b655c2a2d9faf5750b06b0fd5186dc01a51167fed4c89b46",
+        "orbit/360p-03.ts": "27f82168690b6f65b04df5761049f6e82c6d9b7f1d7285bd714826a61bc5ace1",
+        "orbit/360p.m3u8": "b8609a728ccd2b61443c224176718896127f4d3d53e76c9c5dcacf96c33c762f",
+        "orbit/fallback.mp4": "888a9fc316b67038f1d1afbaa7068d44068285193531acedf8f59e1304e0d66e"
+      },
+      "default": {
+        "fixture": {
+          "kind": "fixture",
+          "scenes": [
+            "alpine",
+            "current",
+            "orbit"
+          ],
+          "frames": 192,
+          "fps": 24,
+          "flags": [],
+          "ffmpeg": "9.0.1"
+        },
+        "summary": {
+          "kind": "summary",
+          "control": {
+            "unique_shared": 576,
+            "accepted": 576,
+            "correct": 576,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "trials": 3,
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          "cross_size": {
+            "unique_shared": 3270,
+            "accepted": 1100,
+            "correct": 1100,
+            "missed": 2170,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "trials": 18,
+            "recall": 0.336391,
+            "precision": 1.0
+          },
+          "negative": {
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "trials": 6,
+            "recall": null,
+            "precision": null
+          },
+          "errors": 0
+        },
+        "trials": [
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "control",
+            "test": "360p_hls",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "identity",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 192,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "trim_1",
+            "decoded": [
+              192,
+              191
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 191,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "trim_17",
+            "decoded": [
+              192,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 175,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 175,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "shifted",
+            "decoded": [
+              175,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 158,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 158,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "drop_insert",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 191,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "drop_freeze",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 183,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 183,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "negative",
+            "test": "even_odd",
+            "decoded": [
+              96,
+              96
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "negative",
+            "test": "unrelated",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "control",
+            "test": "360p_hls",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "identity",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "trim_1",
+            "decoded": [
+              192,
+              191
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 191,
+            "correct": 191,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "trim_17",
+            "decoded": [
+              192,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 175,
+            "accepted": 175,
+            "correct": 175,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "shifted",
+            "decoded": [
+              175,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 158,
+            "accepted": 158,
+            "correct": 158,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "drop_insert",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 191,
+            "correct": 191,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "drop_freeze",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 183,
+            "accepted": 183,
+            "correct": 183,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "negative",
+            "test": "even_odd",
+            "decoded": [
+              96,
+              96
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "negative",
+            "test": "unrelated",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "control",
+            "test": "360p_hls",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "identity",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 2,
+            "correct": 2,
+            "missed": 190,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.010417,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "trim_1",
+            "decoded": [
+              192,
+              191
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 2,
+            "correct": 2,
+            "missed": 189,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.010471,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "trim_17",
+            "decoded": [
+              192,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 175,
+            "accepted": 2,
+            "correct": 2,
+            "missed": 173,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.011429,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "shifted",
+            "decoded": [
+              175,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 158,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 158,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.0,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "drop_insert",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 2,
+            "correct": 2,
+            "missed": 189,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.010471,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "drop_freeze",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 183,
+            "accepted": 2,
+            "correct": 2,
+            "missed": 181,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.010929,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "negative",
+            "test": "even_odd",
+            "decoded": [
+              96,
+              96
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "negative",
+            "test": "unrelated",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          }
+        ]
+      },
+      "temporal": {
+        "fixture": {
+          "kind": "fixture",
+          "scenes": [
+            "alpine",
+            "current",
+            "orbit"
+          ],
+          "frames": 192,
+          "fps": 24,
+          "flags": [
+            "--temporal"
+          ],
+          "ffmpeg": "9.0.1"
+        },
+        "summary": {
+          "kind": "summary",
+          "control": {
+            "unique_shared": 576,
+            "accepted": 576,
+            "correct": 576,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "trials": 3,
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          "cross_size": {
+            "unique_shared": 3270,
+            "accepted": 2913,
+            "correct": 2913,
+            "missed": 357,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "trials": 18,
+            "recall": 0.890826,
+            "precision": 1.0
+          },
+          "negative": {
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "trials": 6,
+            "recall": null,
+            "precision": null
+          },
+          "errors": 0
+        },
+        "trials": [
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "control",
+            "test": "360p_hls",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "identity",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 143,
+            "correct": 143,
+            "missed": 49,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.744792,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "trim_1",
+            "decoded": [
+              192,
+              191
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 142,
+            "correct": 142,
+            "missed": 49,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.743455,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "trim_17",
+            "decoded": [
+              192,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 175,
+            "accepted": 126,
+            "correct": 126,
+            "missed": 49,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.72,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "shifted",
+            "decoded": [
+              175,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 158,
+            "accepted": 111,
+            "correct": 111,
+            "missed": 47,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.702532,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "drop_insert",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 115,
+            "correct": 115,
+            "missed": 76,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.602094,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "cross_size",
+            "test": "drop_freeze",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 183,
+            "accepted": 112,
+            "correct": 112,
+            "missed": 71,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.612022,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "negative",
+            "test": "even_odd",
+            "decoded": [
+              96,
+              96
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "alpine",
+            "group": "negative",
+            "test": "unrelated",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "control",
+            "test": "360p_hls",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "identity",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "trim_1",
+            "decoded": [
+              192,
+              191
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 191,
+            "correct": 191,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "trim_17",
+            "decoded": [
+              192,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 175,
+            "accepted": 175,
+            "correct": 175,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "shifted",
+            "decoded": [
+              175,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 158,
+            "accepted": 158,
+            "correct": 158,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "drop_insert",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 191,
+            "correct": 191,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "cross_size",
+            "test": "drop_freeze",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 183,
+            "accepted": 183,
+            "correct": 183,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "negative",
+            "test": "even_odd",
+            "decoded": [
+              96,
+              96
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "current",
+            "group": "negative",
+            "test": "unrelated",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "control",
+            "test": "360p_hls",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "identity",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 192,
+            "accepted": 192,
+            "correct": 192,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "trim_1",
+            "decoded": [
+              192,
+              191
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 191,
+            "correct": 191,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "trim_17",
+            "decoded": [
+              192,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 175,
+            "accepted": 175,
+            "correct": 175,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "shifted",
+            "decoded": [
+              175,
+              175
+            ],
+            "symmetric": true,
+            "unique_shared": 158,
+            "accepted": 158,
+            "correct": 158,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 1.0,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "drop_insert",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 191,
+            "accepted": 177,
+            "correct": 177,
+            "missed": 14,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.926702,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "cross_size",
+            "test": "drop_freeze",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 183,
+            "accepted": 181,
+            "correct": 181,
+            "missed": 2,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": 0.989071,
+            "precision": 1.0
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "negative",
+            "test": "even_odd",
+            "decoded": [
+              96,
+              96
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          },
+          {
+            "kind": "trial",
+            "scene": "orbit",
+            "group": "negative",
+            "test": "unrelated",
+            "decoded": [
+              192,
+              192
+            ],
+            "symmetric": true,
+            "unique_shared": 0,
+            "accepted": 0,
+            "correct": 0,
+            "missed": 0,
+            "wrong": 0,
+            "adjacent_errors": 0,
+            "ambiguous": 0,
+            "wrong_indices": [],
+            "ambiguous_indices": [],
+            "recall": null,
+            "precision": null
+          }
+        ]
+      }
+    },
+    "regenerated": {
+      "numpy": "2.5.2",
+      "changed_sha256": {
+        "alpine/360p-03.ts": "fd9cfa2e10d1a88e5e99fa5a8dbdab429d6659196745534f94c56e2a62b0f119",
+        "alpine/fallback.mp4": "8dbc1b3959738c5f61a79237cdf3f9172eb7927b4e1ed570cdca9a3935689b8b"
+      },
+      "default_summary": {
+        "kind": "summary",
+        "control": {
+          "unique_shared": 576,
+          "accepted": 576,
+          "correct": 576,
+          "missed": 0,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "trials": 3,
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "cross_size": {
+          "unique_shared": 3270,
+          "accepted": 1100,
+          "correct": 1100,
+          "missed": 2170,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "trials": 18,
+          "recall": 0.336391,
+          "precision": 1.0
+        },
+        "negative": {
+          "unique_shared": 0,
+          "accepted": 0,
+          "correct": 0,
+          "missed": 0,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "trials": 6,
+          "recall": null,
+          "precision": null
+        },
+        "errors": 0
+      },
+      "temporal_summary": {
+        "kind": "summary",
+        "control": {
+          "unique_shared": 576,
+          "accepted": 576,
+          "correct": 576,
+          "missed": 0,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "trials": 3,
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "cross_size": {
+          "unique_shared": 3270,
+          "accepted": 2923,
+          "correct": 2923,
+          "missed": 347,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "trials": 18,
+          "recall": 0.893884,
+          "precision": 1.0
+        },
+        "negative": {
+          "unique_shared": 0,
+          "accepted": 0,
+          "correct": 0,
+          "missed": 0,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "trials": 6,
+          "recall": null,
+          "precision": null
+        },
+        "errors": 0
+      },
+      "temporal_trial_changes": [
+        {
+          "kind": "trial",
+          "scene": "alpine",
+          "group": "cross_size",
+          "test": "identity",
+          "decoded": [
+            192,
+            192
+          ],
+          "symmetric": true,
+          "unique_shared": 192,
+          "accepted": 145,
+          "correct": 145,
+          "missed": 47,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "wrong_indices": [],
+          "ambiguous_indices": [],
+          "recall": 0.755208,
+          "precision": 1.0
+        },
+        {
+          "kind": "trial",
+          "scene": "alpine",
+          "group": "cross_size",
+          "test": "trim_1",
+          "decoded": [
+            192,
+            191
+          ],
+          "symmetric": true,
+          "unique_shared": 191,
+          "accepted": 144,
+          "correct": 144,
+          "missed": 47,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "wrong_indices": [],
+          "ambiguous_indices": [],
+          "recall": 0.753927,
+          "precision": 1.0
+        },
+        {
+          "kind": "trial",
+          "scene": "alpine",
+          "group": "cross_size",
+          "test": "trim_17",
+          "decoded": [
+            192,
+            175
+          ],
+          "symmetric": true,
+          "unique_shared": 175,
+          "accepted": 128,
+          "correct": 128,
+          "missed": 47,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "wrong_indices": [],
+          "ambiguous_indices": [],
+          "recall": 0.731429,
+          "precision": 1.0
+        },
+        {
+          "kind": "trial",
+          "scene": "alpine",
+          "group": "cross_size",
+          "test": "drop_insert",
+          "decoded": [
+            192,
+            192
+          ],
+          "symmetric": true,
+          "unique_shared": 191,
+          "accepted": 117,
+          "correct": 117,
+          "missed": 74,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "wrong_indices": [],
+          "ambiguous_indices": [],
+          "recall": 0.612565,
+          "precision": 1.0
+        },
+        {
+          "kind": "trial",
+          "scene": "alpine",
+          "group": "cross_size",
+          "test": "drop_freeze",
+          "decoded": [
+            192,
+            192
+          ],
+          "symmetric": true,
+          "unique_shared": 183,
+          "accepted": 114,
+          "correct": 114,
+          "missed": 69,
+          "wrong": 0,
+          "adjacent_errors": 0,
+          "ambiguous": 0,
+          "wrong_indices": [],
+          "ambiguous_indices": [],
+          "recall": 0.622951,
+          "precision": 1.0
+        }
+      ]
+    }
+  },
+  "stress": {
+    "default": {
+      "fixture": {
+        "size": "320x180",
+        "fps": 24,
+        "left": 192,
+        "right": 191,
+        "preset": "fast",
+        "flags": [],
+        "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "summary": {
+        "unique_shared": 1580,
+        "correct": 1579,
+        "wrong": 0,
+        "ambiguous_accepted": 0
+      },
+      "trials": [
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 12,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 23,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 34,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 43,
+          "correct": 157,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 0.99367,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 48,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 12,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 23,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 34,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 43,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 48,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        }
+      ]
+    },
+    "temporal": {
+      "fixture": {
+        "size": "320x180",
+        "fps": 24,
+        "left": 192,
+        "right": 191,
+        "preset": "fast",
+        "flags": [
+          "--temporal"
+        ],
+        "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+      },
+      "summary": {
+        "unique_shared": 1580,
+        "correct": 1579,
+        "wrong": 0,
+        "ambiguous_accepted": 0
+      },
+      "trials": [
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 12,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 23,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 34,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 43,
+          "correct": 157,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 0.99367,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx264",
+          "reference_crf": 12,
+          "crf": 48,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 12,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 23,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 34,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 43,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        },
+        {
+          "codec": "libx265",
+          "reference_crf": 12,
+          "crf": 48,
+          "correct": 158,
+          "wrong": 0,
+          "ambiguous_accepted": 0,
+          "unique_shared": 158,
+          "recall": 1.0,
+          "precision": 1.0,
+          "false_matches": [],
+          "recovery_frames": {
+            "lead": 0,
+            "drop": 0,
+            "cut": 0,
+            "insert": 0,
+            "freeze": 0,
+            "black": 0
+          }
+        }
+      ]
+    }
+  },
+  "rust_tests": {
+    "passed": 49,
+    "failed": 0,
+    "cases": [
+      "align::tests::distinct_hashes_can_tie",
+      "align::tests::duplicate_between_anchors_stays_ambiguous_even_at_zero_margin",
+      "align::tests::empty_or_flat_inputs_leave_no_candidates",
+      "align::tests::gaps_preserve_original_indices",
+      "align::tests::lone_candidate_and_full_bit_distance",
+      "align::tests::nonreciprocal_frames_are_never_reassigned",
+      "align::tests::reject_every_participant_in_overlapping_crossings",
+      "align::tests::runner_up_counts_beyond_cutoff_in_either_search_order",
+      "decode::tests::exact_limit_keeps_flat_positions",
+      "decode::tests::refuse_over_limit_and_short_reads",
+      "hash::tests::brightness_and_small_pixel_errors_preserve_structure",
+      "hash::tests::falling_ramps_set_only_the_odd_frequencies_on_their_axis",
+      "hash::tests::moving_one_edge_changes_two_bits",
+      "hash::tests::rejects_detail_entirely_outside_the_retained_band",
+      "hash::tests::rejects_flat_and_nearly_flat_frames",
+      "input::tests::odd_dimensions_use_whole_chroma_samples",
+      "input::tests::options_are_local_to_the_input",
+      "input::tests::rejects_invalid_specs",
+      "input::tests::ten_bit_frame_length_and_rational_rate",
+      "refine::tests::ambiguous_hashes_need_both_image_margins",
+      "refine::tests::disambiguation_respects_order_and_hash_cutoff",
+      "refine::tests::pooling_keeps_spatial_layout",
+      "report::tests::reports_indices_and_reasons_without_guessing_edits",
+      "report::tests::temporal_mode_identifies_recoveries",
+      "source::tests::maps_are_typed",
+      "source::tests::reject_unknown_and_credential_urls",
+      "source::tests::remote_access_stays_separate",
+      "temporal::tests::constant_rate_brightness_change_has_no_unique_motion_signature",
+      "temporal::tests::edits_break_consensus_and_shuffled_frames_are_not_filled",
+      "temporal::tests::reject_half_frame_displacements_in_either_direction",
+      "temporal::tests::repeated_flat_and_distant_frames_remain_gaps",
+      "temporal::tests::slow_motion_needs_a_clear_offset_inside_the_radius",
+      "tests::refuse_invalid_arguments",
+      "tests::validates_flags_and_separator",
+      "timing::tests::classifies_observed_intervals",
+      "timing::tests::drain_and_exclude_stderr",
+      "timing::tests::inconsistent_descriptors_do_not_hide_valid_timestamps",
+      "timing::tests::missing_or_mismatched_records_never_shift_pts",
+      "timing::tests::reads_raw_pts_and_scan_flags",
+      "window::tests::boundary_predictions_need_confirmation_after_recovery",
+      "window::tests::crossing_exact_runs_reject_both_sides",
+      "window::tests::exact_runs_obey_search_bounds_and_global_grid_uniqueness",
+      "window::tests::no_hits_and_flat_frames_do_not_lock_the_window",
+      "window::tests::refuse_distant_duplicates_near_copies_and_crossings",
+      "window::tests::require_support_for_noisy_pairs_and_enforce_cutoff",
+      "window::tests::search_does_not_extend_beyond_its_bound",
+      "window::tests::shifts_follow_the_last_offset_and_expand_on_edits",
+      "window::tests::short_runs_do_not_bridge_an_edit_or_a_changed_picture",
+      "window::tests::slow_motion_with_tied_hashes_matches_every_unique_exact_picture"
+    ]
+  },
+  "motion": {
+    "passed": 1,
+    "cases": [
+      "moving test pattern, 59 hash pairs, 60 resolved by thumbnails, 119/119 shared pictures, 0 incorrect, symmetric"
+    ]
+  },
+  "edits": {
+    "passed": 12,
+    "cases": [
+      "lossless identity",
+      "H.264 shift",
+      "equal counts with insertion and deletion",
+      "trimmed ends",
+      "padded ends",
+      "duplicate candidate",
+      "duplicate reference",
+      "2x slow motion with repeated frames",
+      "duplicates on both sides",
+      "flat frame among matches",
+      "uniform clips",
+      "independent clips"
+    ]
+  },
+  "errors": {
+    "passed": 22,
+    "cases": [
+      "missing operand",
+      "unknown flag",
+      "missing output",
+      "duplicate output",
+      "--max-distance -1",
+      "--max-distance 64",
+      "--margin 0",
+      "--margin 64",
+      "--margin 1.5",
+      "missing input",
+      "directory input",
+      "corrupt second input",
+      "audio only",
+      "missing decoder",
+      "no video frames",
+      "truncated thumbnail",
+      "failed decoding",
+      "existing file",
+      "symlink to saved.json",
+      "symlink to new.json",
+      "output created during decode",
+      "missing parent directory"
+    ]
+  },
+  "formats": [
+    {
+      "kind": "fixture",
+      "size": "320x192",
+      "rate": "30000/1001",
+      "ffmpeg": "9.0.1"
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "ffv1",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "rgb",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "bgr0",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "avc",
+      "container": "mp4",
+      "encoder": "libx264",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "hevc10",
+      "container": "mp4",
+      "encoder": "libx265",
+      "pixel_format": "yuv420p10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "prores422",
+      "container": "mov",
+      "encoder": "prores_ks",
+      "pixel_format": "yuv422p10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "avc_ts",
+      "container": "ts",
+      "encoder": "libx264",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "mpeg2_tff",
+      "container": "ts",
+      "encoder": "mpeg2video",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "mpeg2_bff",
+      "container": "ts",
+      "encoder": "mpeg2video",
+      "pixel_format": "yuv422p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "mpeg2_mxf",
+      "container": "mxf",
+      "encoder": "mpeg2video",
+      "pixel_format": "yuv422p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "vp9",
+      "container": "webm",
+      "encoder": "libvpx-vp9",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "av1",
+      "container": "mkv",
+      "encoder": "libsvtav1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "anamorphic",
+      "container": "mp4",
+      "encoder": "libx264",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "vfr",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "two_video_two_audio",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "trim_31",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        49
+      ],
+      "unique_shared": 49,
+      "correct": 49,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_yuv420p",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_yuv422p",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv422p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_yuv444p",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv444p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_nv12",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "nv12",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_gray",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "gray",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_gray10le",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "gray10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_yuv420p10le",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv420p10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_yuv422p10le",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv422p10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "reference",
+      "right": "raw_yuv444p10le",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv444p10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "ordinary",
+      "left": "ref_raw",
+      "right": "raw_yuv444p10le",
+      "container": "yuv",
+      "encoder": "rawvideo",
+      "pixel_format": "yuv444p10le",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        72
+      ],
+      "unique_shared": 69,
+      "correct": 69,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "challenge",
+      "left": "reference",
+      "right": "sample_half",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "15000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        40
+      ],
+      "unique_shared": 40,
+      "correct": 40,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "challenge",
+      "left": "reference",
+      "right": "sample_four_of_five",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "24000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        80,
+        64
+      ],
+      "unique_shared": 64,
+      "correct": 64,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "trial",
+      "group": "challenge",
+      "left": "even",
+      "right": "odd",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "15000/1001",
+        "15000/1001"
+      ],
+      "flags": [],
+      "status": "exact",
+      "decoded": [
+        40,
+        40
+      ],
+      "unique_shared": 0,
+      "correct": 0,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": null
+    },
+    {
+      "kind": "trial",
+      "group": "challenge",
+      "left": "reference",
+      "right": "leader_101",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [],
+      "status": "inexact",
+      "decoded": [
+        80,
+        181
+      ],
+      "unique_shared": 80,
+      "correct": 0,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 80,
+      "recall": 0.0
+    },
+    {
+      "kind": "trial",
+      "group": "challenge",
+      "left": "reference",
+      "right": "leader_101",
+      "container": "mkv",
+      "encoder": "ffv1",
+      "pixel_format": "yuv420p",
+      "nominal_rates": [
+        "30000/1001",
+        "30000/1001"
+      ],
+      "flags": [
+        "--search",
+        "101"
+      ],
+      "status": "exact",
+      "decoded": [
+        80,
+        181
+      ],
+      "unique_shared": 80,
+      "correct": 80,
+      "wrong": 0,
+      "false_matches": [],
+      "missed": 0,
+      "recall": 1.0
+    },
+    {
+      "kind": "summary",
+      "ordinary": {
+        "scored": 25,
+        "exact": 25,
+        "unique_shared": 1705,
+        "correct": 1705,
+        "missed": 0,
+        "wrong": 0
+      },
+      "challenge": {
+        "scored": 5,
+        "exact": 4,
+        "unique_shared": 264,
+        "correct": 184,
+        "missed": 80,
+        "wrong": 0
+      },
+      "failures": 0
+    }
+  ],
+  "local_streams": [
+    {
+      "kind": "trial",
+      "name": "seconds",
+      "flags": [
+        "--duration",
+        "1.5"
+      ],
+      "expected": 36,
+      "exit": 0,
+      "decoded": [
+        36,
+        36
+      ],
+      "matched": 36,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "frames",
+      "flags": [
+        "--frames",
+        "24"
+      ],
+      "expected": 24,
+      "exit": 0,
+      "decoded": [
+        24,
+        24
+      ],
+      "matched": 24,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "right_video",
+      "flags": [
+        "--left-video",
+        "0",
+        "--right-video",
+        "1"
+      ],
+      "expected": 72,
+      "exit": 0,
+      "decoded": [
+        72,
+        72
+      ],
+      "matched": 72,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "left_video",
+      "flags": [
+        "--left-video",
+        "1",
+        "--right-video",
+        "0"
+      ],
+      "expected": 72,
+      "exit": 0,
+      "decoded": [
+        72,
+        72
+      ],
+      "matched": 72,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "right_program",
+      "flags": [
+        "--left-program",
+        "100",
+        "--right-program",
+        "200"
+      ],
+      "expected": 72,
+      "exit": 0,
+      "decoded": [
+        72,
+        72
+      ],
+      "matched": 72,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "left_program",
+      "flags": [
+        "--left-program",
+        "200",
+        "--right-program",
+        "100"
+      ],
+      "expected": 72,
+      "exit": 0,
+      "decoded": [
+        72,
+        72
+      ],
+      "matched": 72,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "local_mpegts.m3u8",
+      "flags": [],
+      "expected": 72,
+      "exit": 0,
+      "decoded": [
+        72,
+        72
+      ],
+      "matched": 72,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "local_fmp4.m3u8",
+      "flags": [],
+      "expected": 72,
+      "exit": 0,
+      "decoded": [
+        72,
+        72
+      ],
+      "matched": 72,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "stdin_fmp4",
+      "flags": [
+        "--frames",
+        "24"
+      ],
+      "expected": 24,
+      "exit": 0,
+      "decoded": [
+        24,
+        24
+      ],
+      "matched": 24,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "stdin_mpegts",
+      "flags": [
+        "--duration",
+        "1.5"
+      ],
+      "expected": 36,
+      "exit": 0,
+      "decoded": [
+        36,
+        36
+      ],
+      "matched": 36,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "missing_video",
+      "flags": [
+        "--right-video",
+        "2"
+      ],
+      "expected": null,
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "missing_program",
+      "flags": [
+        "--left-program",
+        "300"
+      ],
+      "expected": null,
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "double_stdin",
+      "flags": [
+        "--frames",
+        "24"
+      ],
+      "expected": null,
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "summary",
+      "http": false,
+      "passed": 13,
+      "errors": 0
+    }
+  ],
+  "simulated_decoder": [
+    {
+      "kind": "trial",
+      "name": "web_ports_ipv6",
+      "exit": 0,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "rtsp_multicast",
+      "exit": 0,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "secure_streams",
+      "exit": 0,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "tcp_srt",
+      "exit": 0,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "rtmp_rtp",
+      "exit": 0,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "blocked_stdin",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "both_stalled",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "failed_reference",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "failed_candidate",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "credentials",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "whitespace",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "scheme",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "no_host",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "port_without_host",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "empty_multicast",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "empty_port",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "zero_port",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "non_numeric_port",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "oversized_port",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "trial",
+      "name": "missing_ipv6_bracket",
+      "exit": 1,
+      "status": "pass"
+    },
+    {
+      "kind": "summary",
+      "passed": 20,
+      "errors": 0
+    }
+  ]
+}

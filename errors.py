@@ -25,7 +25,7 @@ def check(binary, folder):
     clip.write_bytes(b"P5\n32 32\n255\n" + bytes(range(256)) * 4)
     pair = [clip, clip]
     output = ["-o", "new.json"]
-    reject("missing operand", "two local video files", clip)
+    reject("missing operand", "two video inputs", clip)
     reject("unknown flag", "unknown option", "--bad", *pair)
     reject("missing output", "--output", *pair, "-o")
     reject("duplicate output", "only one", *output, "--output", "new.json", *pair)

@@ -1,4 +1,4 @@
-"""Verify the supplied moving-pattern edit, or generate a new fixture directory."""
+"""Verify a generated moving-pattern edit, or create one with --generate demo."""
 import argparse
 import json
 import subprocess

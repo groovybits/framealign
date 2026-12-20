@@ -3,7 +3,6 @@ use crate::refine::{pool, Clip};
 use std::env;
 use std::ffi::OsString;
 use std::io::{self, BufReader, Read};
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 // The work budget protects long inputs before the Cartesian product is scanned.
@@ -44,26 +43,56 @@ fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, Str
     Ok(Clip { hashes, grids })
 }
 
-pub fn decode(
-    path: &Path,
-    limit: usize,
-    refine: bool,
-    raw: Option<&crate::input::RawSpec>,
-) -> Result<(Clip, crate::timing::Timing), String> {
-    if !path.is_file() {
-        return Err(format!(
-            "expected a regular local file, got {}",
-            path.display()
-        ));
-    }
-    let local = path
-        .canonicalize()
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+type ResultClip = (Clip, crate::timing::Timing);
+use crate::source::Kind;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+// Capture both feeds at once. A failed decoder cancels the other capture.
+pub fn both(opts: &crate::Options) -> Result<(ResultClip, ResultClip), String> {
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let run = |index| {
+            let result = decode(opts, index, &stop);
+            if result.is_err() {
+                stop.store(true, Ordering::Release);
+            }
+            result
+        };
+        let left = scope.spawn(move || run(0));
+        let right = run(1);
+        let left = left.join().map_err(|_| "reference reader stopped")?;
+        match (left, right) {
+            (Ok(a), Ok(b)) => Ok((a, b)),
+            (Err(e), _) if e != "cancelled" => Err(format!("reference: {e}")),
+            (_, Err(e)) => Err(format!("candidate: {e}")),
+            (Err(e), _) => Err(e),
+        }
+    })
+}
+
+fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<ResultClip, String> {
+    let kind = opts.kinds[index];
+    let path = &opts.files[index];
+    let address = kind.address(path)?;
+    let refine = opts.refine;
+    let stream = kind != Kind::File;
+    let label = if stream {
+        kind.label().to_string()
+    } else {
+        path.display().to_string()
+    };
     let mut cmd = Command::new(ffmpeg_path());
-    // Display order, one thumbnail per decoded picture. Do not convert cadence.
-    let filter = format!(
+    let mut chain = Vec::new();
+    if let Some(seconds) = opts.duration {
+        chain.push(format!("trim=duration={seconds:.6}"));
+    }
+    if let Some(n) = opts.frames {
+        chain.push(format!("trim=end_frame={n}"));
+    }
+    chain.push(format!(
         "settb=expr=1/1000000,showinfo=checksum=0,scale={SIDE}:{SIDE}:flags=area,format=gray"
-    );
+    ));
     cmd.env_remove("FFREPORT").args([
         "-nostdin",
         "-hide_banner",
@@ -72,56 +101,90 @@ pub fn decode(
         "-nostats",
         "-xerror",
         "-protocol_whitelist",
-        "file",
+        kind.protocols(),
     ]);
-    if let Some(spec) = raw {
-        spec.apply(&mut cmd, &local)?;
+    if !matches!(kind, Kind::File | Kind::Stdin) {
+        let micros = (opts.timeout.unwrap_or(40).min(15) * 1_000_000).to_string();
+        if matches!(kind, Kind::Rtsp | Kind::RtspTls) {
+            cmd.args(["-rtsp_transport", "tcp", "-timeout", &micros]);
+        } else {
+            cmd.args(["-rw_timeout", &micros]);
+        }
+        if matches!(kind, Kind::SecureWeb | Kind::RtmpTls | Kind::RtspTls) {
+            cmd.args(["-tls_verify", "1"]);
+        }
     }
-    cmd.arg("-i")
-        .arg(local)
-        .args([
-            "-map",
-            "0:V:0",
-            "-an",
-            "-sn",
-            "-dn",
-            "-vf",
-            &filter,
-            "-fps_mode",
-            "passthrough",
-            "-threads:v",
-            "1",
-            "-f",
-            "rawvideo",
-            "pipe:1",
-        ])
-        .stdin(Stdio::null())
+    if let Some(spec) = opts.raw[index].as_ref() {
+        spec.apply(&mut cmd, &address)?;
+    }
+    cmd.arg("-i").arg(address).args([
+        "-map",
+        &opts.selections[index].map(),
+        "-an",
+        "-sn",
+        "-dn",
+        "-vf",
+        &chain.join(","),
+        "-fps_mode",
+        "passthrough",
+        "-threads:v",
+        "1",
+    ]);
+    if let Some(n) = opts.frames {
+        cmd.args(["-frames:v", &n.to_string()]);
+    }
+    cmd.args(["-f", "rawvideo", "pipe:1"])
+        .stdin(if kind == Kind::Stdin {
+            Stdio::inherit()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("cannot start FFmpeg: {e}. Set FRAMEALIGN_FFMPEG to its path"))?;
     let log = child.stderr.take().expect("piped stderr");
-    let reader = std::thread::spawn(move || crate::timing::collect(log, limit));
-    let stream = child.stdout.take().expect("FFmpeg stdout is piped");
-    let hashes = read_frames(stream, limit, refine);
-    if hashes.is_err() {
+    let frames = child.stdout.take().expect("piped stdout");
+    let reader = std::thread::spawn(move || crate::timing::collect(log, MAX_FRAMES));
+    let worker = std::thread::spawn(move || read_frames(frames, MAX_FRAMES, refine));
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break Ok(s),
+            Ok(None) => (),
+            Err(_) => break Err("could not monitor FFmpeg"),
+        }
+        if stop.load(Ordering::Acquire) {
+            break Err("cancelled");
+        }
+        if opts
+            .timeout
+            .is_some_and(|t| start.elapsed() >= Duration::from_secs(t))
+        {
+            break Err("capture deadline exceeded");
+        }
+        std::thread::sleep(Duration::from_millis(8));
+    };
+    if status.is_err() {
         let _ = child.kill();
+        let _ = child.wait();
     }
-    let status = child
-        .wait()
-        .map_err(|e| format!("cannot wait for FFmpeg: {e}"))?;
+    let hashes = worker.join().map_err(|_| "thumbnail reader failed")?;
     let timing = reader
         .join()
         .map_err(|_| "FFmpeg log reader failed")?
         .map_err(|e| e.to_string())?;
-    let hashes = hashes.map_err(|e| format!("{}: {e}", path.display()))?;
+    let status = status?;
+    let hashes = hashes.map_err(|e| format!("{label}: {e}"))?;
     if !status.success() {
-        return Err(format!(
-            "failed decoding {} ({status}) {}",
-            path.display(),
-            timing.last_error
-        ));
+        // A log from a URL can contain access tokens, redirected URLs or credentials.
+        let note = if stream {
+            ""
+        } else {
+            timing.last_error.as_str()
+        };
+        return Err(format!("failed decoding {label} ({status}) {note}"));
     }
     Ok((hashes, timing))
 }

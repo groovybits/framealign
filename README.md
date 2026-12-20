@@ -1,94 +1,100 @@
 # FrameAlign
 
-Created by **Christi Kennedy** · [Try the interactive frame map](https://ensomnia.net/lab/#framealign)
+**Christi Kennedy** · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.1
 
-A Rust command-line experiment for finding corresponding pictures across two encodes. A dropped frame and a later insert can leave two files with identical frame counts. Comparing those files by frame number would put every comparison between the edits out of sync.
+FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
-**Preview 0.1.0** measures correspondence and leaves uncertain pictures unpaired. It does not grade quality, change either file, or control an encoder.
+I check the pairs before comparing two encodes. In the demo, both videos have 120 frames. One dropped frame and a later black insert throw the middle of the sequence out of sync even though the counts agree.
 
-## Run
+## Run the five-second demo
 
-Use Rust 1.75 or newer and FFmpeg with the scale, settb and showinfo filters. The Rust build has no external crates. Tests used Rust 1.100.1 and FFmpeg 9.0.1 on Apple silicon. Set `FRAMEALIGN_FFMPEG` to an executable path to override the decoder.
+The build needs Rust 1.75 or newer and no external crates. I tested with Rust 1.100.1 and FFmpeg 9.0.1 on Apple silicon. The demo needs Python 3.10+ and FFmpeg on `PATH` with FFV1, libx264 and the `testsrc2` source. Run the commands from the repository root. `motion.py` creates a new `demo` directory with both videos and two JSON reports. It requires no existing media.
 
 ```sh
 cargo build --locked --offline --release
+python3 motion.py target/release/framealign --generate demo
+```
+
+Open [FrameAlign.html](FrameAlign.html) locally and choose **Open JSON**. Load `demo/edits.json` to see all 119 matches, or `demo/hash-only.json` for the hash-only result.
+
+In the recorded run I got 119 correct pairs. Reference 28 paired with candidate 27. After the black insert, reference 78 paired with candidate 78 again. The two gaps were reference 27 and candidate 77. The edit list identifies the dropped frame and black insert. A gap alone cannot establish the cause.
+
+For a different pair of files, replace the input names below. The output path must be new. Omitting `-o` sends JSON to standard output.
+
+```sh
 target/release/framealign reference.mov candidate.mp4 -o report.json
 ```
 
-Open the downloaded `FrameAlign.html` locally. The built-in demo has previews. Use **Open JSON** for a local report. Imported reports contain frame indices and timing only, with no embedded media or paths. The viewer also shows the distance and reason for each decision. It works offline.
+## Match slow motion across resolutions
 
-### Five-second demo
+In a slow pan, neighboring frames sometimes look more alike than two encodes of the same picture. I use `--temporal` to examine the motion over 13 pictures when the default tracker leaves an ambiguous gap. It checks the proposed offset in both directions and rejects conflicting evidence, repeated grids and apparent fractional-frame shifts. It preserves existing matches. This pass is experimental and off by default.
 
-Python 3.10+ and FFmpeg with FFV1 and libx264 are needed to generate the fixtures. Choose a fresh directory name if `demo` already exists.
+The test uses three eight-second scenes at 24 fps. For each scene, six trials compare a 360p MP4 against a 180p rendition. They cover the original sequence, two trims, shifted starts, a drop with an insert and a drop with a freeze. A source picture counts only when it appears once on each side. The test checks both directions and counts the forward result once.
+
+| Scene | Eligible pairs | Default correct | With `--temporal` | Still missed |
+| --- | ---: | ---: | ---: | ---: |
+| Alpine | 1,090 | 0 | 749 | 341 |
+| Current | 1,090 | 1,090 | 1,090 | 0 |
+| Orbit | 1,090 | 10 | 1,074 | 16 |
+| **Total** | **3,270** | **1,100** | **2,913** | **357** |
+
+In these 18 trials, neither mode accepted a wrong or ambiguous pair. Both modes matched all 576 pairs in three same-size controls and accepted zero pairs in six negative controls. The negatives compared even frames against odd frames and one scene against another.
+
+Alpine accounts for 341 of the 357 misses. The trials reuse the same pictures across edits. Results on independent footage remain unverified. [Recorded measurements](benchmarks-0.3.json) include the individual trials and controls.
+
+## Recreate the motion tests
+
+`render.py` uses NumPy and FFmpeg with libx264 to generate the three scenes locally. Give it a new directory. `slow_motion.py` accepts that directory through `--media`. Each scene needs its `fallback.mp4`, `180p.m3u8` and `360p.m3u8` with their local transport-stream segments.
 
 ```sh
-python3 motion.py target/release/framealign --generate demo
-target/release/framealign demo/reference.mkv demo/edited.mp4 --window 4 --search 96
-target/release/framealign demo/reference.mkv demo/edited.mp4 --hash-only
+python3 render.py media
+python3 slow_motion.py target/release/framealign --media media
+python3 slow_motion.py target/release/framealign --media media --temporal
+target/release/framealign --temporal media/alpine/fallback.mp4 media/alpine/180p.m3u8 -o alpine.json
 ```
 
-Both clips contain 120 pictures. Reference index 27 is absent from the edited clip. An inserted black frame occupies candidate index 77. On the recorded run, 119 shared pictures matched and no wrong pair was accepted. The stricter hash-only mode found 59 shared pictures. The gap reason describes the evidence. The edit list supplies the ground truth.
+Each sweep prints JSON Lines. Check `correct`, `wrong`, `ambiguous` and `missed` in the final summary. An exit of zero from the sweep means the fixtures, reports and direction checks passed. The scores can still include errors or misses.
 
-### Raw input
+Fresh encodes can change the result. In one repeat, the final 360p segment of Alpine differed. With `--temporal`, that run matched 2,923 of 3,270 eligible pairs and accepted zero wrong or ambiguous pairs.
 
-Specify layout and rate independently for either headerless input. Input must be tightly packed with an integer number of frames. Width and height are in pixels.
+## Read a report
 
-```sh
-target/release/framealign --left-raw 1920x1080:yuv420p10le:30000/1001 input.yuv delivery.mp4
-```
+The default tracker compares a 63-bit DCT fingerprint and a 16 by 16 luma grid from each 32 by 32 grayscale thumbnail. It requires agreement in both directions and rejects crossings. Tracking searches four frames on either side of its prediction and widens the search to 96 on startup or recovery. `--window` and `--search` set those radii. `--global` and `--hash-only` are separate all-pairs modes. Both exclude `--temporal`.
 
-Supported explicit layouts are gray, gray10le, nv12 and planar yuv420p, yuv422p, yuv444p with their 10le variants. The tool cannot infer a missing range, scan order or timeline from raw bytes. Use independently verified format declarations. The complete media files remain at the original bit depth. Matching uses an 8-bit grayscale reduction.
-
-## How it works
-
-1. Decode the first non-cover-art video stream in display order, retaining one grayscale thumbnail per picture. Capture presentation timestamps in microseconds and report dimensions, bit depth, field counts and observed cadence where available. Timestamps follow FFmpeg's input timeline and can be rebased. This format has no absolute transport clock.
-2. Compute a 63-bit fingerprint from low-frequency DCT coefficients excluding DC, with a contrast floor. Keep a 16 by 16 grid of pooled luma samples for evidence about similar hashes.
-3. Track a moving center in each direction. Search four positions either side of the prediction. On startup, weak evidence or a changed offset, search up to 96 positions either side. Require two consistent observations before moving the predicted offset. The first proposal can still be checked in reverse.
-4. Require a unique thumbnail winner, a bounded hash distance, a sufficient lead over alternatives and independent reverse agreement. Noisy or close decisions need support on the same diagonal within six frames. Reject crossings. Repeated grids and nearly identical consecutive images can leave holes by design.
-
-### Controls and output
-
-| Option | Effect |
+| Field | Meaning |
 | --- | --- |
-| `--window 4` | Local radius in frames. Larger radii compare more possible neighbors. |
-| `--search 96` | Startup and recovery radius. Must cover the local radius. A large edit can exceed it. |
-| `--max-distance 8` | Hard limit on differing fingerprint bits. Raising it increases exposure to unrelated frames. |
-| `--margin 4` | Lead needed for distinct hash evidence. Tracking also checks image agreement. |
-| `--global` | Compare every frame against the other sequence, with conservative thumbnail refinement. |
-| `--hash-only` | Compare every fingerprint without thumbnail refinement. |
-| `--output PATH` | Create a new report exclusively. Without it, write JSON to standard output. |
+| `pairs` | Zero-based triples of reference index, candidate index and differing fingerprint bits. |
+| `left_gaps` and `right_gaps` | Unmatched indices with a reason of `flat`, `distant`, `ambiguous` or `conflict`. |
+| `resolved_left` | Reference indices accepted with evidence beyond a clear reciprocal hash match. |
+| `temporal_left` | Subset recovered by the optional temporal pass. Present only with `--temporal`. |
+| `left_timing` and `right_timing` | Dimensions, bit depth, field counts, cadence and presentation timestamps in microseconds when available. FFmpeg can rebase timestamps. |
 
-Use one matching mode per run. With the default tracker, `resolved_left` identifies accepted reference indices that lacked a clear reciprocal hash winner in the search windows. Every tracked match uses image checks. `pairs` holds zero-based triples of reference index, candidate index and differing bits. `left_gaps` and `right_gaps` hold index and reason. Reasons are `flat`, `distant`, `ambiguous` and `conflict`. A missing match does not establish a deletion. `left_timing` and `right_timing` include per-frame `pts_us`, or null if unavailable.
+The CLI exits with 0 for at least one pair, 2 for none and 1 on error. Even a complete map describes coverage only. I check the pair offsets and the gaps before using a map for quality measurements.
 
-Exit 0 signals at least one match, including partial maps. Exit 2 means no accepted pair. Exit 1 signals an error. Never gate delivery or bitrate on exit code alone.
+## Inputs and limits
 
-## Evidence and limits
+FFmpeg runs as a separate process. The CLI uses the `scale`, `settb`, `showinfo` and `trim` filters. Set `FRAMEALIGN_FFMPEG` to select a decoder. Use `--help` for raw layouts, video ordinals and transport-stream program selection.
 
-The test generator inserts a leader, a single drop, a 22-frame deletion, a 12-frame insertion, a repeated freeze, unequal black runs and changed tails. It uses identities assigned before encoding. Only 158 pictures have a unique counterpart. The following counts pool ten trials of this one synthetic pattern across H.264 and HEVC, each at CRF 12, 23, 34, 43 and 48.
+Both captures start concurrently. Alignment begins after capture finishes. A trusted URL or a single `-` for standard input defaults to a ten-second sample unless `--duration` or `--frames` is supplied. `--timeout` sets a wall-clock deadline per decoder. Avoid credentials in command arguments. I tested local playlists, pipes and simulated decoder behavior. Remote transport, continuous monitoring and clock synchronization remain outside these results.
 
-| Test | Correct / possible | Wrong | Ambiguous accepted |
-| --- | ---: | ---: | ---: |
-| Tracking, reference CRF 12 | 1,579 / 1,580 | 0 | 0 |
-| Tracking, equal CRFs on both sides | 1,574 / 1,580 | 0 | 0 |
-| Narrow recovery, window 2 and search 6 | 1,050 / 1,580 | 0 | 0 |
-| Global with thumbnail refinement | 1,021 / 1,580 | 0 | 0 |
+The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. The program performs no automatic deinterlacing or rate conversion.
 
-A broader window cannot solve lost detail. The single miss in the first row was H.264 at CRF 43. These figures measure development fixtures. They do not estimate performance on independent productions. Encoder builds can change the numbers.
+## Offline checks
+
+I ran 49 Rust tests, 12 edit cases, 22 error cases, 13 local stream checks and 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
+
+The format tests need FFprobe. The stream checks need AAC. The stress sweep includes libx265 when available. On ten H.264 and HEVC trials, both modes matched 1,579 of 1,580 eligible pairs with no wrong or ambiguous accepts.
 
 ```sh
 cargo test --locked --offline
+cargo clippy --locked --offline --all-targets -- -D warnings
 python3 edits.py target/release/framealign
 python3 errors.py target/release/framealign
+python3 formats.py target/release/framealign
+python3 streams.py target/release/framealign
+python3 deadline.py target/release/framealign
 python3 stress.py target/release/framealign
-python3 stress.py --matched target/release/framealign
-python3 stress.py target/release/framealign --window 2 --search 6
-python3 stress.py target/release/framealign --global
+python3 stress.py target/release/framealign --temporal
 ```
 
-The sweep uses FFmpeg with libx264 and includes libx265 when present. A cached run reuses the same generated media for alternate settings. Use `--cache PATH` before the binary to set the cache directory.
-
-The tracker keeps signatures in memory up to 100,000 pictures per side. Global modes cap the product of counts at 100 million. This is a local file prototype for trusted inputs. Mixed-rate conversion, field-level matching, true streaming, HDR handling, substantial reframing and long repeated sequences remain unvalidated. Cadence and field reporting are diagnostic. There is no automatic deinterlacing, frame-rate conversion or quality scoring.
-
-## Project status
-
-This preview was built from synthetic edits and separately authored experiments. The independent matching modules were developed with AI assistance. No prior application schema or private media is required. FFmpeg is a separate executable. Public research context includes [the 2019 FFmpeg PHQM discussion](https://ffmpeg.org/pipermail/ffmpeg-devel/2019-October/252151.html) and [perceptual matching across sources](https://aws.amazon.com/blogs/media/automatically-compare-two-videos-to-find-common-content/). No project license has been selected for this preview.
+No project license has been selected for this alpha.
