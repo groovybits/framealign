@@ -10,6 +10,22 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Recovering fine detail without scoring blends
+
+[Shared implementation](https://github.com/groovybits/framealign/blob/ffb8a46edb94822c28f3c635c6d1a491dbb7300f/FFMPEG.md) · [Tests and results](https://github.com/groovybits/ffmpeg-phalign/blob/1d7f7d55aa4cf7e05db6cf7b8c788375d5a13bda/ACCURACY.md)
+
+The difficult question is whether the candidate contains one original exposure after compression or some of the next exposure too. Time alignment cannot settle this. A second problem arises when fine motion carries useful evidence that the low-frequency hash loses.
+
+We added two optional checks to both research branches. The texture check can rescue a reciprocal run of four clearly distinguishable pictures, including cases with a small stationary graphic. The blend guard compares spatially corrected motion evidence across regions. It stops at known changes in offset.
+
+| Comparison | Missed among eligible, before → after | Wrong among accepted, before → after |
+| --- | ---: | ---: |
+| 54 reference tests | 20.42% → 3.30% | 3.57% → 0.09% |
+| 40 development tests | 32.67% → 20.09% | 3.76% → 0.86% |
+| 48 fresh stress tests | 48.50% → 46.49% | 5.21% → 2.23% |
+
+The CLI and in-process filter agreed on pairs, distances and timing observations. A 15% blend in a compressed zoom still caused 22 of the 34 wrong accepts on the fresh set. On the 16 earlier blend-boundary tests, the Rust CLI eliminated 24 false accepts and lost seven genuine pairs. Both checks stay off by default. The next experiment should compare compressed clean and blended versions of the same motion to measure how much evidence compression alone can create.
+
 ## December 20, 2026 · One Rust engine in two programs
 
 [FrameAlign source prerelease](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.8) · [Native PHAlign source prerelease](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.2)
