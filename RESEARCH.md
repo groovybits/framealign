@@ -10,6 +10,14 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Record the question, a reproducible comparison, regressions and the decision. Use a branch or pull request when it helps review the experiment. Keep useful negative results here. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · When blending starts again
+
+[Blend and compression study](https://github.com/groovybits/ffmpeg-phalign/blob/3e0dc3ecade02aa4b789c07ea9a50d34ef14d40e/BLEND-GRID.md) · [Restart and alternating-frame tests](https://github.com/groovybits/ffmpeg-phalign/blob/3e0dc3ecade02aa4b789c07ea9a50d34ef14d40e/RESTART.md) · [Per-pair evidence](https://github.com/groovybits/ffmpeg-phalign/blob/3e0dc3ecade02aa4b789c07ea9a50d34ef14d40e/blend-restart.json)
+
+The Rust CLI and FFmpeg adapter agreed in both orders. The 48-encode H.264 comparison varied blend strength independently from compression. With no blending, the matcher recovered 556/640 pictures at CRF 31 and 236/640 at CRF 39, with zero wrong pairs in both groups. The set includes 32 encodes from the earlier study.
+
+We traced three lost matches to motion votes from earlier blended pictures. Discounting those votes recovered the three pairs. When blending restarted after a pause, the experiment increased wrong acceptances from 22 to 33 of 60 restart positions. We rejected the change. In separate timing controls, bridge.7 accepted zero pairs in 30 opposite-phase comparisons and recovered 400/400 on ten positive controls. These are generated examples. No matcher or default changed.
+
 ## December 20, 2026 · What carries over after a blend?
 
 [Study and commands](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/TAIL-CONTEXT.md) · [Per-frame evidence](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/tail-context.json) · [Metric checks](https://github.com/groovybits/ffmpeg-phalign/blob/441fe65f98d59943f50099389142d168e8704bca/paired-tail-metrics.json) · [Engineering note](https://ensomnia.net/lab/news/after-the-blend/)
