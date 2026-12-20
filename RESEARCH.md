@@ -10,6 +10,21 @@ The denominator is the number of eligible one-to-one correspondences defined bef
 
 The main branch is a working research baseline. Each experiment gets a short branch and a pull request with the question, a reproducible comparison, regressions and the decision. Keep useful negative results here when closing or merging the request. A new experiment should be tested on fresh scenes as well as the existing regression cases.
 
+## December 20, 2026 · Short blends and compression
+
+[Draft pull request #1](https://github.com/groovybits/framealign/pull/1) · [Generated test](https://github.com/groovybits/framealign/blob/research/phase-check/phase_edges.py) · [Per-case counts](https://github.com/groovybits/framealign/blob/research/phase-check/phase-edges.json)
+
+The first comparison below left two mistakes, both at the edge of a blend. To test whether this explains the remaining failures, we generated 16 more cases. We used a panning chart with and without a separately moving object. Each mixture incorporated 25% of the previous or next frame. Both directions agreed.
+
+| Length | Correct before → after | False accepts before → after | Remaining at edges | Remaining inside |
+| --- | ---: | ---: | ---: | ---: |
+| 5 frames | 612 → 605 of 728 | 13 → 12 | 5 | 7 |
+| 21 frames | 514 → 508 of 600 | 31 → 6 | 0 | 6 |
+
+All 18 remaining errors occurred at H.264 CRF 41. No false pairs appeared at CRF 28. Six of the 13 newly missed genuine pairs were more than five frames from a blend. This changes the next step. Test whether the motion estimate agrees across separate regions and whether it can distinguish a short blend from compression noise.
+
+To reproduce the two experiments on the draft branch, build it as shown below and run `python3 phase_review.py target/release/framealign` followed by `python3 phase_edges.py target/release/framealign`. These scripts generate the inputs locally and report counts for each mode. The matcher on main remains alpha.8.
+
 ## December 20, 2026 · Motion phase in compressed blends
 
 **Question.** Can weak evidence spread over several frames identify mixtures that survive the single-picture checks?
