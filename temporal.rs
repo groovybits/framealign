@@ -421,6 +421,95 @@ pub fn resolve(
     Ok(recovered)
 }
 
+// Recover only inside a short span where previously accepted endpoints
+// agree on displacement. Time consistency alone cannot establish identity.
+// Require movement touching both sides of each candidate and independent
+// confirmation from image detail or a sharp motion peak.
+pub(crate) fn anchored(
+    a: &Clip,
+    b: &Clip,
+    colors: [&[crate::sadd::Color]; 2],
+    map: &mut Alignment,
+    search: usize,
+    cutoff: u32,
+) -> Vec<usize> {
+    if map.pairs.len() < 2 {
+        return Vec::new();
+    }
+    let [x, y] = colors.map(|input| {
+        let mut quiet = vec![false; input.len()];
+        for [s, e] in crate::sadd::quiet_spans(input) {
+            quiet[s..e].fill(true);
+        }
+        quiet
+    });
+    let (dup_a, dup_b) = (repeats(a), repeats(b));
+    let mut accepted = Vec::new();
+    for ends in map.pairs.windows(2) {
+        let [(lo, idx, _), (hi, last, _)] = [ends[0], ends[1]];
+        if hi - lo != last - idx || !(2..=24).contains(&(hi - lo)) || lo.abs_diff(idx) >= search {
+            continue;
+        }
+        for i in lo + 1..hi {
+            let j = idx + (i - lo);
+            if x[i]
+                || y[j]
+                || dup_a[i].duplicate
+                || dup_b[j].duplicate
+                || map.left[i] != Reason::Ambiguous
+                || map.right[j] != Reason::Ambiguous
+            {
+                continue;
+            }
+            let (Some(h), Some(k)) = (a.hashes[i], b.hashes[j]) else {
+                continue;
+            };
+            let bits = (h ^ k).count_ones();
+            if bits > cutoff
+                || !transition(&a.grids[i - 1..], &b.grids[j - 1..])
+                || !transition(&a.grids[i..], &b.grids[j..])
+                || displaced(a, b, i, j)
+            {
+                continue;
+            }
+            let d = squared(&a.grids[i], &b.grids[j]);
+            if d as f64 > 16.0 * SCALE {
+                continue;
+            }
+            let alt = [i - 1, i + 1]
+                .into_iter()
+                .map(|u| squared(&a.grids[u], &b.grids[j]))
+                .chain(
+                    [j - 1, j + 1]
+                        .into_iter()
+                        .map(|v| squared(&a.grids[i], &b.grids[v])),
+                )
+                .min()
+                .unwrap();
+            let peak = i.min(j) >= 3
+                && i + 3 < a.grids.len()
+                && j + 3 < b.grids.len()
+                && motion_peak(&a.grids[i - 3..], &b.grids[j - 3..]);
+            let direct = alt > d + (d / 20).max(40);
+            if !direct && (!peak || d > alt * 3 / 2 + 40) {
+                continue;
+            }
+            accepted.push((i, j, bits));
+        }
+    }
+    let mut recovered = Vec::with_capacity(accepted.len());
+    for (i, j, bits) in accepted {
+        map.pairs.push((i, j, bits));
+        map.left[i] = Reason::Matched;
+        map.right[j] = Reason::Matched;
+        recovered.push(i);
+    }
+    map.pairs.sort_unstable_by_key(|p| p.0);
+    map.resolved_left.extend(&recovered);
+    map.resolved_left.sort_unstable();
+    recovered
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,6 +528,47 @@ mod tests {
         Clip {
             hashes: vec![Some(0); grids.len()],
             grids,
+        }
+    }
+
+    fn gap(last: usize) -> Alignment {
+        let mut map = Alignment {
+            pairs: vec![(0, 0, 0), (7, last, 0)],
+            left: vec![Reason::Ambiguous; 8],
+            right: vec![Reason::Ambiguous; 8],
+            resolved_left: vec![],
+        };
+        for &(i, j, _) in &map.pairs {
+            map.left[i] = Reason::Matched;
+            map.right[j] = Reason::Matched;
+        }
+        map
+    }
+
+    #[test]
+    fn recovered_matches_need_consistent_endpoints_and_motion() {
+        let f = clip(0..8, 0);
+        let moving: Vec<_> = (0..8).map(|i| [[i * 10; 64]; 3]).collect();
+        let held = [[[40; 64]; 3]; 8];
+        let mut map = gap(7);
+        assert_eq!(
+            anchored(&f, &f, [&moving, &moving], &mut map, 96, 8),
+            [1, 2, 3, 4, 5, 6]
+        );
+        assert_eq!(map.pairs, (0..8).map(|i| (i, i, 0)).collect::<Vec<_>>());
+        assert_eq!(map.resolved_left, [1, 2, 3, 4, 5, 6]);
+        assert!(anchored(&f, &f, [&moving, &held], &mut gap(7), 96, 8).is_empty());
+        assert!(anchored(&f, &f, [&moving, &moving], &mut gap(6), 96, 8).is_empty());
+    }
+
+    #[test]
+    fn recovery_cannot_claim_duplicates_or_swapped_frames() {
+        let f = clip(0..8, 0);
+        let moving: Vec<_> = (0..8).map(|i| [[i * 10; 64]; 3]).collect();
+        for ids in [[0, 1, 2, 4, 3, 5, 6, 7], [0, 1, 2, 3, 3, 5, 6, 7]] {
+            let b = clip(ids, 0);
+            let recovered = anchored(&f, &b, [&moving, &moving], &mut gap(7), 96, 8);
+            assert!(!recovered.iter().any(|&i| i == 3 || i == 4));
         }
     }
 

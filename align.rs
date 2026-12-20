@@ -5,6 +5,7 @@ pub enum Reason {
     Distant,
     Ambiguous,
     Conflict,
+    PossibleMix,
 }
 
 impl Reason {
@@ -14,6 +15,7 @@ impl Reason {
             Self::Flat => "flat",
             Self::Distant => "distant",
             Self::Ambiguous => "ambiguous",
+            Self::PossibleMix => "possible_mix",
             Self::Conflict => "conflict",
         }
     }

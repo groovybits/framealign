@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.4
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.8
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -25,11 +25,28 @@ For a different pair of files, replace the input names below. The output path mu
 target/release/framealign reference.mov candidate.mp4 -o report.json
 ```
 
+## Review blends and fixed overlays
+
+A blended frame can match the expected time and still contain part of a different picture. These checks are optional. Run them on the demo above or substitute two local files.
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays demo/reference.mkv demo/edited.mp4 -o review.json
+python3 review.py target/release/framealign
+```
+
+- `--check-mixes` tests how closely the difference between pictures follows nearby movement. It also checks midpoints and alternating cadence. Suspected blends appear in `possible_mixtures` as [left, right, distance, reason]. Both inputs record a `possible_mix` gap. These pictures stay out of the pair list and per-pair color measurements.
+- `--recover-overlays` looks for a fixed region of change. It requires a unique match on the rest of the 16 by 16 grid and supporting movement in adjacent pictures. The report lists `overlay.recovered_left`. A change hidden behind a logo can escape detection. Score the full original pictures.
+- On raw inputs with known sample range, use `--left-range full` or `--right-range limited` as appropriate. Either flag accepts `full` or `limited`. The input files remain unchanged. Verify the range handling with `python3 levels.py target/release/framealign`.
+
+The review script uses NumPy, FFV1 and libx264. On 24 generated comparisons, the two experimental checks together left 1,419 of 1,575 eligible pairs matched. False accepts fell from 120 on alpha.7 to 48 on alpha.8. All 48 were blends. The corner badge accounted for 153 of 156 misses. Both input orders agreed even when wrong. The tests reuse one scene family across treatments and compression levels. Inspect suspect sections before grading a video.
+
+See [Ensomnia Labs](https://ensomnia.net/lab/) for the interactive examples. [PHAlign](https://github.com/groovybits/ffmpeg-phalign) applies a frame map to quality measurements. [RogueDetect](https://github.com/groovybits/ffmpeg-roguedetect) flags brief interruptions. The [HLS Video Gallery](https://github.com/groovybits/hls-video-gallery) lets you inspect renditions and their quality reports.
+
 ## Match slow motion across resolutions
 
 In a slow pan, neighboring frames sometimes look more alike than two encodes of the same picture. I use `--temporal` to examine the motion over 13 pictures when the default tracker leaves an ambiguous gap. It checks the proposed offset in both directions and rejects conflicting evidence, repeated grids and apparent fractional-frame shifts. It can reject an isolated inexact match without sufficient support. This pass is experimental and off by default.
 
-The test uses three eight-second scenes at 24 fps. For each scene, six trials compare a 360p MP4 against a 180p rendition. They cover the original sequence, two trims, shifted starts, a drop with an insert and a drop with a freeze. A source picture counts only when it appears once on each side. The test checks both directions and counts the forward result once.
+The alpha.4 test used three eight-second scenes at 24 fps. For each scene, six trials compare a 360p MP4 against a 180p rendition. They cover the original sequence, two trims, shifted starts, a drop with an insert and a drop with a freeze. A source picture counts only when it appears once on each side. The test checks both directions and counts the forward result once.
 
 | Scene | Eligible pairs | Default correct | With `--temporal` | Still missed |
 | --- | ---: | ---: | ---: | ---: |
@@ -81,7 +98,7 @@ The CLI retains up to 100,000 pictures per side as signatures. The global and te
 
 ## Offline checks
 
-I ran 63 Rust tests, 12 edit cases, 22 error cases, 13 local stream checks and 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
+Alpha.8 passed 74 Rust tests, 12 edit cases, 22 error cases and 17 stream checks including four over loopback HTTP. The earlier alpha.4 tests also included 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
 
 The format tests need FFprobe. The stream checks need AAC. The stress sweep includes libx265 when available. On ten H.264 and HEVC trials, both modes matched 1,579 of 1,580 eligible pairs with no wrong or ambiguous accepts.
 
@@ -141,7 +158,7 @@ python3 footage.py target/release/framealign input.mov --temporal --sadd --phash
 python3 packaged.py target/release/framealign clip.mp4
 ```
 
-The packaging checks compare frame maps before and after remuxing as TS HLS, fragmented MP4 HLS, both variants of a master playlist, and piped TS and fMP4. Three real clips retained identical maps. HTTP tests require a loopback listener and remain unverified here.
+The packaging checks compare frame maps before and after remuxing as TS HLS, fragmented MP4 HLS, both variants of a master playlist, and piped TS and fMP4. Three real clips retained identical maps. To test local HTTP playlists, paired URLs and a stalled request, run `python3 streams.py target/release/framealign --http`. The server listens only on the loopback interface.
 
 ## Development
 

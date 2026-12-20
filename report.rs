@@ -46,9 +46,18 @@ pub fn json(
     } else {
         format!(r#","window":{},"search":{}"#, opts.radius, opts.search)
     };
+    if opts.check_mixes {
+        bounds.push_str(r#","check_mixes":true"#);
+    }
+    if opts.recover_overlays {
+        bounds.push_str(r#","recover_overlays":true"#);
+    }
     let method = if opts.mean64 { "mean64" } else { "median63" };
     write!(bounds, r#","phash":"{method}""#).unwrap();
     for (index, side) in ["left", "right"].iter().enumerate() {
+        if let Some(range) = opts.ranges[index] {
+            write!(bounds, r#","{side}_range":"{range}""#).unwrap();
+        }
         write!(
             bounds,
             r#","{side}_source":"{}","{side}_video":{}"#,

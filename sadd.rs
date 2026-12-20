@@ -143,6 +143,32 @@ pub fn recover(
     Ok(picked)
 }
 
+// A lone luma match can occur between different-colored pictures.
+// A uniform color correction has no effect on adjacent differences.
+// Only veto when a large error accompanies opposite chroma changes.
+pub(crate) fn opposed_singleton(a: &[Color], b: &[Color], map: &mut Alignment) {
+    if let &[(i, j, _)] = map.pairs.as_slice() {
+        let err = delta(&a[i], &b[j]);
+        let contradicted = |u: usize, v: usize| {
+            let x = delta(&a[i], &a[u]);
+            let y = delta(&b[j], &b[v]);
+            (1..3).any(|k| {
+                err[k] > 16 * 64
+                    && x[k + 3].abs().min(y[k + 3].abs()) >= 8 * 64
+                    && x[k + 3].signum() != y[k + 3].signum()
+            })
+        };
+        if (i > 0 && j > 0 && contradicted(i - 1, j - 1))
+            || (i + 1 < a.len() && j + 1 < b.len() && contradicted(i + 1, j + 1))
+        {
+            map.left[i] = Reason::Conflict;
+            map.right[j] = Reason::Conflict;
+            map.pairs.clear();
+            map.resolved_left.clear();
+        }
+    }
+}
+
 // Report low-change intervals independently on each input. Compare to
 // the first sample as well as the last so a slow fade cannot drift far.
 pub(crate) fn quiet_spans(colors: &[Color]) -> Vec<[usize; 2]> {

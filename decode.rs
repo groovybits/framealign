@@ -124,6 +124,10 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     if let Some(n) = opts.frames {
         chain.push(format!("trim=end_frame={n}"));
     }
+    // Declare the input range before scaling both matching thumbnails.
+    if let Some(range) = opts.ranges[index] {
+        chain.push(format!("setparams=range={range}"));
+    }
     let color = opts.sadd;
     let mean64 = opts.mean64;
     let layout = if color {

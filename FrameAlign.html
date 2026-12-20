@@ -123,7 +123,7 @@ nav{justify-content:flex-start;font-size:14px}input{padding:6px;width:8em}
 <script>
 'use strict';
 const $=id=>document.getElementById(id), map=$('map'), n=v=>v.toLocaleString('en-US'), signed=v=>v>0?'+'+v:String(v);
-const reasons={flat:'Flat frame',distant:'Distant match',ambiguous:'Ambiguous match',conflict:'Conflicting match'};
+const reasons={flat:'Flat frame',distant:'Distant match',ambiguous:'Ambiguous match',conflict:'Conflicting match',possible_mix:'Possible blend'};
 const page=10;
 let rows=[],tracks=[],selected=0,ticket=0;
 function check(ok){if(!ok)throw Error('Invalid or inconsistent FrameAlign report. Check counts, indices, pairs and gap reasons.')}
@@ -150,6 +150,10 @@ function load(data,name,isDemo=false){
     for(const k of ['left_mean','right_mean'])check(Array.isArray(d.sadd[k])&&d.sadd[k].length===3&&d.sadd[k].every(Number.isFinite));
     d.sadd.pairs.forEach((v,i)=>{check(Array.isArray(v)&&v.length===6&&v.every(Number.isFinite));byRef.set(d.pairs[i][0],v)});
   } else check(!colors.size);
+  const overlayIds=d.overlay?.recovered_left??[];
+  check(Array.isArray(overlayIds));
+  const overlay=new Set(overlayIds);
+  check(overlay.size===overlayIds.length&&overlayIds.every(x=>uint(x)&&!special.has(x)));
   const hasTemporal=Object.hasOwn(d,'temporal_left');
   check(!hasTemporal||Array.isArray(d.temporal_left));
   check(d.settings?.mode!=='temporal'||hasTemporal);
@@ -169,7 +173,7 @@ function load(data,name,isDemo=false){
     if(shift)changes++;
     if(x!=null)a[x]=out.length;
     if(y!=null)b[y]=out.length;
-    out.push({x,y,bits,reason,off,shift,prior,resolved:bits!=null&&special.has(x),temporal:bits!=null&&temporal.has(x),color:bits!=null&&colors.has(x),diff:bits!=null?byRef.get(x):null});
+    out.push({x,y,bits,reason,off,shift,prior,overlay:bits!=null&&overlay.has(x),resolved:bits!=null&&special.has(x),temporal:bits!=null&&temporal.has(x),color:bits!=null&&colors.has(x),diff:bits!=null?byRef.get(x):null});
     if(off!=null)prior=off;
   }
   function gaps(x,y){
@@ -187,9 +191,14 @@ function load(data,name,isDemo=false){
   check(d.pairs.length===d.matched_count && !out.some(o=>o.reason==='unlisted'));
   check(d.status===(!d.pairs.length?'unresolved':(d.left_gaps.length||d.right_gaps.length?'partial':'complete')));
   check(special.size===d.resolved_left.length&&out.filter(o=>o.resolved).length===special.size);
+  check(out.filter(o=>o.overlay).length===overlay.size);
+  const mixCount=d.left_gaps.filter(g=>g[1]==='possible_mix').length;
+  check(d.right_gaps.filter(g=>g[1]==='possible_mix').length===mixCount);
   tracks=[a,b];rows=out;showingDemo=isDemo;
   for(const id of ['shots','shortcuts','demoNote'])$(id).hidden=!isDemo;
-  $('summary').textContent='Hash matches '+n(d.pairs.length-special.size)+' · Thumbnail matches '+n(special.size-temporal.size-colors.size)+(hasTemporal?' · Sequence matches '+n(temporal.size):'');
+  $('summary').textContent='Hash matches '+n(d.pairs.length-special.size-overlay.size)+' · Thumbnail matches '+n(special.size-temporal.size-colors.size)+(hasTemporal?' · Sequence matches '+n(temporal.size):'');
+  if(d.overlay)$('summary').textContent+=' · Overlay matches '+n(overlay.size);
+  if(mixCount)$('summary').textContent+=' · Possible blends withheld '+n(mixCount);
   if(hasColor)$('summary').textContent+=' · Color matches '+n(colors.size)+' · Interval mean shift Y / Cb / Cr '+d.sadd.right_mean.map((v,i)=>(v-d.sadd.left_mean[i]).toFixed(2)).join(' / ');
   $('mode').textContent=d.settings?.refine?'Compare hash only':'Use thumbnail check';
   for(const [id,v] of Object.entries({source:name,status:d.status,pairs:n(d.pairs.length),lg:n(d.left_gaps.length),rg:n(d.right_gaps.length),changes:n(changes)}))$(id).textContent=v;
@@ -231,7 +240,8 @@ function select(index,focus=false){
   $('jump').value=o?selected+1:'';$('prev').disabled=!start;$('next').disabled=end>=rows.length;
   $('headline').textContent=!o?'No frames':o.reason?(o.x==null?'Right '+o.y:'Left '+o.x)+' · '+(reasons[o.reason]||'Unlisted frame'):'Left '+o.x+' ↔ Right '+o.y+' · '+o.bits+' differing '+(o.bits===1?'bit':'bits');
   $('explain').textContent=!o?'':o.reason?(o.reason==='unlisted'?'This index has no pair or gap entry.':'The report leaves this frame unmatched.'):(o.shift?'Offset changed from '+signed(o.prior)+' to '+signed(o.off)+'.':'Offset '+signed(o.off)+'.');
-  if(o&&!o.reason)$('explain').textContent+=o.color?' A sequence of distinct color patterns resolved this match.':o.temporal?' A sequence of neighboring pictures supported this match.':o.resolved?' The thumbnail comparison helped resolve this match.':' Both hash searches agreed.';
+  if(o?.reason==='possible_mix')$('explain').textContent='This picture may combine several exposures. It has no accepted partner.';
+  if(o&&!o.reason)$('explain').textContent+=o.overlay?' The background matches outside a fixed overlay. Review the entire picture before scoring.':o.color?' A sequence of distinct color patterns resolved this match.':o.temporal?' A sequence of neighboring pictures supported this match.':o.resolved?' The thumbnail comparison helped resolve this match.':' Both hash searches agreed.';
   if(o?.diff){
     const means=o.diff.map(v=>(v/64).toFixed(2));
     $('explain').textContent+=' Y / Cb / Cr mean absolute change '+means.slice(0,3).join(' / ')+'. Signed shift '+means.slice(3).join(' / ')+'.';
@@ -242,7 +252,7 @@ function select(index,focus=false){
   for(let i=start;i<end;i++){
     const q=rows[i],el=document.createElement('button');
     el.className='cols '+(q.reason?'gap':q.shift?'shift':'match');el.setAttribute('aria-pressed',i===selected);
-    const values=[q.x,q.y,q.off==null?null:signed(q.off),q.bits,q.reason||(q.shift?'shift':q.color?'color':q.temporal?'sequence':q.resolved?'refined':'pair')];
+    const values=[q.x,q.y,q.off==null?null:signed(q.off),q.bits,q.reason||(q.shift?'shift':q.overlay?'overlay':q.color?'color':q.temporal?'sequence':q.resolved?'refined':'pair')];
     values.forEach(v=>{const part=document.createElement('span');part.textContent=v??'–';el.append(part)});
     el.setAttribute('aria-label','Row '+(i+1)+', left '+(q.x??'none')+', right '+(q.y??'none')+', '+(q.reason||q.bits+' differing bits, offset '+signed(q.off)));
     el.onclick=()=>select(i,true);$('rows').append(el);

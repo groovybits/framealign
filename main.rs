@@ -5,6 +5,8 @@ mod hls;
 mod holds;
 mod input;
 pub mod mean64;
+mod mixture;
+mod overlay;
 mod refine;
 mod report;
 mod sadd;
@@ -33,8 +35,12 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --search N          Radius for initial lock or recovery (default 96)
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
+  --check-mixes       Withhold suspected temporal mixtures (experimental)
+  --recover-overlays  Match unchanged regions around fixed overlays (experimental)
   --global            Compare all frame combinations with thumbnail refinement
   --hash-only         Global hash matching without thumbnails
+  --left-range RANGE  Interpret reference samples as full or limited range
+  --right-range RANGE Interpret candidate samples as full or limited range
   --left-raw SPEC     Uncompressed reference, e.g. 640x360:yuv420p:24
   --right-raw SPEC    Uncompressed candidate, e.g. 1920x1080:yuv420p10le:30000/1001
   --duration SECONDS  Bound both captures by media time (default 10 on URL/stdin)
@@ -70,8 +76,11 @@ struct Options {
     temporal: bool,
     sadd: bool,
     mean64: bool,
+    check_mixes: bool,
+    recover_overlays: bool,
     radius: usize,
     search: usize,
+    ranges: [Option<&'static str>; 2],
     raw: [Option<input::RawSpec>; 2],
     kinds: [source::Kind; 2],
     selections: [source::Select; 2],
@@ -103,8 +112,11 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut temporal = false;
     let mut sadd = false;
     let mut mean64 = false;
+    let mut check_mixes = false;
+    let mut recover_overlays = false;
     let mut radius = None;
     let mut search = None;
+    let mut ranges = [None, None];
     let mut raw = [None, None];
     let (mut distance, mut margin) = (8, 4);
     while let Some(arg) = args.next() {
@@ -152,6 +164,8 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--check-mixes") => check_mixes = true,
+            Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
@@ -172,6 +186,17 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                 } else {
                     search = Some(value)
                 }
+            }
+            Some(flag @ ("--left-range" | "--right-range")) => {
+                let side = usize::from(flag == "--right-range");
+                if ranges[side].is_some() {
+                    return Err(format!("duplicate {flag}"));
+                }
+                ranges[side] = Some(match args.next().as_deref().and_then(|v| v.to_str()) {
+                    Some("limited") => "limited",
+                    Some("full") => "full",
+                    _ => return Err(format!("{flag} requires full or limited")),
+                });
             }
             Some(flag @ ("--left-raw" | "--right-raw")) => {
                 let idx = usize::from(flag == "--right-raw");
@@ -228,7 +253,13 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     if global && !refine {
         return Err("choose --global or --hash-only".into());
     }
+    if !refine && check_mixes {
+        return Err("--check-mixes needs thumbnails".into());
+    }
     global |= !refine;
+    if global && recover_overlays {
+        return Err("--recover-overlays requires tracking mode".into());
+    }
     if global && sadd {
         return Err("--sadd requires tracking mode".into());
     }
@@ -253,9 +284,12 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         temporal,
         sadd,
         mean64,
+        check_mixes,
+        recover_overlays,
         radius,
         search,
         raw,
+        ranges,
         kinds,
         selections,
         duration,
@@ -292,12 +326,12 @@ fn compute(opts: Options) -> Result<u8, String> {
             opts.margin,
         )
     };
-    let recovered = if opts.temporal {
+    let mut recovered = if opts.temporal {
         temporal::resolve(&first, &second, &mut a, opts.search, opts.distance)?
     } else {
         Vec::new()
     };
-    let picked = if opts.sadd {
+    let mut picked = if opts.sadd {
         sadd::recover(
             &lc,
             &rc,
@@ -310,12 +344,52 @@ fn compute(opts: Options) -> Result<u8, String> {
     } else {
         Vec::new()
     };
+    if opts.temporal && opts.sadd {
+        recovered.extend(temporal::anchored(
+            &first,
+            &second,
+            [&lc, &rc],
+            &mut a,
+            opts.search,
+            opts.distance,
+        ));
+        recovered.sort_unstable();
+    }
+    if opts.sadd {
+        sadd::opposed_singleton(&lc, &rc, &mut a);
+        if a.pairs.is_empty() {
+            picked.clear();
+            recovered.clear();
+        }
+    }
+    let overlay = opts
+        .recover_overlays
+        .then(|| overlay::recover(&first, &second, &mut a, opts.search, opts.distance));
+    let review = opts.check_mixes.then(|| {
+        let r = mixture::filter(&first.grids, &second.grids, &mut a);
+        recovered.retain(|&i| a.left[i] == align::Reason::Matched);
+        picked.retain(|&i| a.left[i] == align::Reason::Matched);
+        r
+    });
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
     if opts.sadd {
         sadd::append(&mut data, &lc, &rc, &a, &picked);
-        holds::append(&mut data, [&lc, &rc], [&lclock, &rclock], &a, opts.search);
+        holds::append(
+            &mut data,
+            [&lc, &rc],
+            [&lclock, &rclock],
+            [&first.hashes, &second.hashes],
+            &a,
+            &opts,
+        );
     }
 
+    if let Some(v) = overlay {
+        v.append(&mut data, &a);
+    }
+    if let Some(r) = review {
+        r.append(&mut data);
+    }
     if let Some(path) = opts.output {
         let mut file = OpenOptions::new()
             .write(true)
@@ -406,6 +480,8 @@ mod tests {
             "--phash random a b",
             "--temporal --global a b",
             "--temporal --hash-only a b",
+            "--check-mixes --hash-only a b",
+            "--recover-overlays --global a b",
             "--margin 0 a b",
             "--margin 64 a b",
             "--max-distance 64 a b",
@@ -414,6 +490,42 @@ mod tests {
             "-o x -o y a b",
         ] {
             assert!(opts(args).is_err(), "{args}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod range_tests {
+    use super::*;
+    fn parsed(s: &str) -> Result<Box<Options>, String> {
+        if let Action::Run(v) = parse(s.split_whitespace().map(OsString::from))? {
+            Ok(v)
+        } else {
+            Err("expected analysis".into())
+        }
+    }
+    #[test]
+    fn range_is_per_input_and_optional() {
+        assert_eq!(parsed("a b").unwrap().ranges, [None, None]);
+        assert_eq!(
+            parsed("--right-range full a b").unwrap().ranges,
+            [None, Some("full")]
+        );
+        assert_eq!(
+            parsed("--right-range limited --left-range full a b")
+                .unwrap()
+                .ranges,
+            [Some("full"), Some("limited")]
+        );
+    }
+    #[test]
+    fn ranges_are_fixed_labels() {
+        for arg in [
+            "--left-range",
+            "--right-range full,negate a b",
+            "--left-range full --left-range limited a b",
+        ] {
+            assert!(parsed(arg).is_err());
         }
     }
 }

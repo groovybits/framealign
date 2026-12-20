@@ -188,7 +188,7 @@ mod tests {
     fn reject_unknown_and_credential_urls() {
         for s in [
             "ftp://host/",
-            "file://localhost/fixture.mkv",
+            "file:///etc/test",
             "https://name:password@host/path",
             "https:///file",
             "https://:8443/media",
