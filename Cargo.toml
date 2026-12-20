@@ -1,0 +1,14 @@
+[package]
+name = "framealign"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Find defensible frame correspondences between two short videos"
+publish = false
+
+[profile.release]
+lto = "thin"
+
+[[bin]]
+name = "framealign"
+path = "main.rs"

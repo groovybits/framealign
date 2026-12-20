@@ -1,0 +1,853 @@
+{
+  "global": [
+    {
+      "size": "320x180",
+      "fps": 24,
+      "left": 192,
+      "right": 191,
+      "preset": "fast",
+      "flags": [
+        "--global"
+      ],
+      "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 23,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 34,
+      "correct": 155,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.98101,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 1,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 43,
+      "correct": 22,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.13924,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 16,
+        "drop": 18,
+        "cut": 6,
+        "insert": 4,
+        "freeze": 4,
+        "black": 6
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 48,
+      "correct": 10,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.06329,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 25,
+        "drop": 19,
+        "cut": 6,
+        "insert": 6,
+        "freeze": 0,
+        "black": 18
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 23,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 34,
+      "correct": 155,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.98101,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 43,
+      "correct": 30,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.18987,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 16,
+        "drop": 8,
+        "cut": 3,
+        "insert": 0,
+        "freeze": 5,
+        "black": 10
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 48,
+      "correct": 17,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.10759,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 25,
+        "drop": 7,
+        "cut": 3,
+        "insert": 19,
+        "freeze": 5,
+        "black": 15
+      }
+    }
+  ],
+  "matched": [
+    {
+      "size": "320x180",
+      "fps": 24,
+      "left": 192,
+      "right": 191,
+      "preset": "fast",
+      "flags": [],
+      "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 23,
+      "crf": 23,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 34,
+      "crf": 34,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 43,
+      "crf": 43,
+      "correct": 157,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.99367,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 1,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 48,
+      "crf": 48,
+      "correct": 153,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.96835,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 3,
+        "drop": 0,
+        "cut": 0,
+        "insert": 1,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 23,
+      "crf": 23,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 34,
+      "crf": 34,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 43,
+      "crf": 43,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 48,
+      "crf": 48,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    }
+  ],
+  "narrow": [
+    {
+      "size": "320x180",
+      "fps": 24,
+      "left": 192,
+      "right": 191,
+      "preset": "fast",
+      "flags": [
+        "--window",
+        "2",
+        "--search",
+        "6"
+      ],
+      "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 23,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 34,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 43,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 48,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 23,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 34,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 43,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 48,
+      "correct": 105,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.66456,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": null,
+        "insert": null,
+        "freeze": 0,
+        "black": 0
+      }
+    }
+  ],
+  "tracking": [
+    {
+      "size": "320x180",
+      "fps": 24,
+      "left": 192,
+      "right": 191,
+      "preset": "fast",
+      "flags": [],
+      "ffmpeg": "ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 23,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 34,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 43,
+      "correct": 157,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 0.99367,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx264",
+      "reference_crf": 12,
+      "crf": 48,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 12,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 23,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 34,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 43,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    },
+    {
+      "codec": "libx265",
+      "reference_crf": 12,
+      "crf": 48,
+      "correct": 158,
+      "wrong": 0,
+      "ambiguous_accepted": 0,
+      "unique_shared": 158,
+      "recall": 1.0,
+      "precision": 1.0,
+      "false_matches": [],
+      "recovery_frames": {
+        "lead": 0,
+        "drop": 0,
+        "cut": 0,
+        "insert": 0,
+        "freeze": 0,
+        "black": 0
+      }
+    }
+  ]
+}
