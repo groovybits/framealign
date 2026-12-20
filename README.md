@@ -2,6 +2,8 @@
 
 By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.8
 
+[Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/)
+
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
 I check the pairs before comparing two encodes. In the demo, both videos have 120 frames. One dropped frame and a later black insert throw the middle of the sequence out of sync even though the counts agree.

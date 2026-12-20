@@ -1,0 +1,168 @@
+# FrameAlign changelog
+
+By [Christi Kennedy](https://github.com/groovybits)
+
+[Run the tests](#reproduce-the-results) · [Latest commits](https://github.com/groovybits/framealign/commits/main/) · [Releases](https://github.com/groovybits/framealign/releases) · [Latest research commits](https://github.com/groovybits/framealign/commits/research/ffmpeg-bridge) · [Phase experiment](https://github.com/groovybits/framealign/commits/research/phase-check)
+
+[Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
+
+## December 20, 2026
+
+### Which version to use
+
+- **Standalone baseline** — [v0.3.0-alpha.8](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.8) at [f6822e2](https://github.com/groovybits/framealign/commit/f6822e2a07919aba4c91e1c2e9a83f7c19294de3). Through [81a3f73](https://github.com/groovybits/framealign/commit/81a3f732f99a17faf115a33eaed98af72646006e), `main` has the same matcher. The [intervening changes](https://github.com/groovybits/framealign/compare/f6822e2a07919aba4c91e1c2e9a83f7c19294de3...81a3f732f99a17faf115a33eaed98af72646006e) update the research log.
+- **Shared Rust experiment** — `0.3.0-alpha.9-bridge.7` at [4d86476](https://github.com/groovybits/framealign/commit/4d86476f08d5eec51bcb75e60a303fe0d1d35a11) on [research/ffmpeg-bridge](https://github.com/groovybits/framealign/tree/research/ffmpeg-bridge). The CLI and FFmpeg’s experimental `framealign` filter call one matcher. Build both from the paired revisions below. This is a research commit.
+- **Native FFmpeg baseline** — [PHAlign v0.1.0-alpha.2](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.2) at [6fd4051](https://github.com/groovybits/ffmpeg-phalign/commit/6fd40518c0208403f50d04fd8a8efe4ce74f7ff0) provides the separate `phalign` filter. It has its own matching logic and bounded look-ahead.
+
+### Bridge.7 recovers more pictures after interruptions
+
+Four consecutive frames that choose each other in both searches can move the search window after a gap. With two confirmed matches nearby, the matcher can also extend a run by at least two adjacent frames. Each proposed pair must pass checks for motion, competing copies and blends. The first version mistook two replayed pictures for unique matches after HEVC and VP9 compression. A check for a second plausible occurrence now withholds both proposals in those tests.
+
+[Matcher design](https://github.com/groovybits/framealign/blob/4d86476f08d5eec51bcb75e60a303fe0d1d35a11/FFMPEG.md#sequence-recovery) · [Four-codec study](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/SEQUENCE.md) · [Recorded counts and build hashes](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/sequence-summary.json) · [Late replay test](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/test_late_replay.py)
+
+| Candidate codec | Eligible | Bridge.6 correct | Bridge.7 correct | Gained | Missed | Wrong | Ambiguous copies |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| H.264 | 3,068 | 1,712 | 1,759 | 47 | 1,309 | 122 | 36 |
+| HEVC | 3,068 | 2,043 | 2,067 | 24 | 1,001 | 128 | 42 |
+| VP9 | 3,068 | 2,428 | 2,549 | 121 | 519 | 127 | 48 |
+| AV1 | 3,068 | 2,461 | 2,530 | 69 | 538 | 126 | 48 |
+| **Total** | **12,272** | **8,644** | **8,905** | **261** | **3,367** | **503** | **174** |
+
+The 192 comparisons cover two generated scenes, 12 arrangements, two compression settings and four codecs. Source labels are assigned before encoding. An eligible picture occurs exactly once on each side. The test runs both input orders and counts the forward map once. The last three columns describe bridge.7.
+
+- The 600-frame lead followed by a 30-frame interruption accounted for **119 of the 261 gains**. No previously correct pair was lost.
+- Both versions accepted the same 503 wrong pairs and 174 ambiguous copies. Blends accounted for **499 of the 503 errors**. The 9,582 accepted pairs in bridge.7 include all three categories. Misses use the 12,272 eligible pairs as their denominator.
+- These patterns helped refine the replay check. They cannot predict accuracy on unrelated footage. Equal CRF settings across codecs do not imply equal quality.
+- In the separate [late replay experiment](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md#a-late-replay-changes-all-80-earlier-decisions), the first 80 pictures matched with either 80 or 144 pictures available per input. Once all 240 were available, a replay made all 80 matches ambiguous. Both programs returned zero pairs. Even 64 frames of look-ahead could not establish uniqueness across this file.
+
+### Earlier shared matcher changes
+
+Each row pairs the Rust code with the FFmpeg study that used it. The studies include commands and recorded results. The suites differ, so compare versions within a row. All bridge versions here share the prefix `0.3.0-alpha.9-`.
+
+| Version and Rust revision | FFmpeg revision and test | Change and observed tradeoff |
+| --- | --- | --- |
+| Bridge.6 · [ad7ccc6](https://github.com/groovybits/framealign/commit/ad7ccc64f85477c69cb983ea6348d89f459e7707) | [dff21f9 · Holds and skips](https://github.com/groovybits/ffmpeg-phalign/blob/dff21f96d9a4e401f22357db84f49030d4476e78/EXCURSION.md) | Checked for a brief change of offset hidden by a compensating edit. Across 648 comparisons, wrong identities fell from 8 to 3 and ambiguous copies from 22 to 4. Both builds missed 18,611 of 50,592 eligible pairs. |
+| [Bridge.5](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.5) · [c46df51](https://github.com/groovybits/framealign/commit/c46df51146070f40aafa4dcf42965feb8c00ad83) | [f34b1c6 · Small moving regions](https://github.com/groovybits/ffmpeg-phalign/blob/f34b1c6a36cdf40c12db9820516f5b7e918d6871/SPARSE.md) | Screened motion confined to small areas. Withheld 166 additional blends in 144 mixed comparisons without losing a correct pair. The adapter also fixed 11 of 48 hash distances that differed on a BT.709 control. |
+| [Bridge.4](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.4) · [e60505e](https://github.com/groovybits/framealign/commit/e60505e6440f8f7fab278726466e25d9b87f99ba) | [05ab6fb · Neighboring exposures](https://github.com/groovybits/ffmpeg-phalign/blob/05ab6fb820fe2d04331a8bdc9d56bc983020feab/EXPOSURE.md) | Tested each neighboring exposure separately. Withheld 179 additional blends without losing a correct pair. A keyframe control showed how compression differences can persist after a blend ends. |
+| Bridge.3 · [e794deb](https://github.com/groovybits/framealign/commit/e794deb38888f806d0c6c35a91402205421cfd00) | [e057d33 · Motion context](https://github.com/groovybits/ffmpeg-phalign/blob/e057d33ab79eae671b8430f1515e647dd8f93f53/CONTEXT.md) | Compared motion on both sides and tested gaps between verified pairs. On 54 reference comparisons, wrong pairs fell from 3 to 1 at 3,248 correct. A separate 40-case set lost one correct match. |
+| Bridge.2 · [ffb8a46](https://github.com/groovybits/framealign/commit/ffb8a46edb94822c28f3c635c6d1a491dbb7300f) | [1d7f7d5 · Texture and blends](https://github.com/groovybits/ffmpeg-phalign/blob/1d7f7d55aa4cf7e05db6cf7b8c788375d5a13bda/ACCURACY.md) | Added optional texture recovery and a regional motion check. On the 54 reference comparisons, correct pairs rose from 2,673 to 3,248 of 3,359 and wrong pairs fell from 99 to 3. The fresh challenge set still had 34 wrong pairs. |
+| Bridge.1 · [7956890](https://github.com/groovybits/framealign/commit/795689021024ebe696d8d1747644d6ffc140ae19) | [9c47a7c · Shared engine](https://github.com/groovybits/ffmpeg-phalign/blob/9c47a7cf8af4c06c9484a9a818614590d0d3aa20/BRIDGE.md) | Added the Rust interface, distant search and timing evidence. On 11 generated gap and cadence cases, distant search raised matches from 510 to 870 of 870 with no incorrect pair. The broader 54-case test exposed errors. |
+
+**Experiments kept separate.** The [motion-window study](https://github.com/groovybits/ffmpeg-phalign/blob/2c1d72ff2ae79ff6d74476012f4f80bf801b3338/MOTION-WINDOWS.md) used bridge.3. A proposed three-picture rule added 106 genuine pairs and 31 wrong pairs, all weak blends. It stayed out of the matcher. Earlier [phase review](https://github.com/groovybits/framealign/pull/1) reduced wrong accepts from 99 to 2 across 48 comparisons. On 16 further boundary tests it lost 13 genuine pairs and still accepted 18 wrong ones. This draft remains independent of both alpha.8 and the shared Rust branch.
+
+### Standalone history
+
+| Version | Change |
+| --- | --- |
+| 0.3.0-alpha.8 · [d897b78](https://github.com/groovybits/framealign/commit/d897b78caff62c8a983e416477563ae9ef64c48c) | Added optional blend checks, fixed-overlay recovery, sample range controls and interval tests. The five-second edit demo finds 119 shared frames and leaves two gaps. On the separate 24-comparison review, 1,419 of 1,575 eligible pairs matched and all 48 false accepts were blends. |
+| 0.3.0-alpha.4 · [a2aecce](https://github.com/groovybits/framealign/commit/a2aeccea455e1f641a3a4b76b51d45bfaba9fb0f) | Separated timing evidence in quiet intervals from unique picture matches. Added mean-threshold hashing, a [hash audit](https://github.com/groovybits/framealign/blob/a2aeccea455e1f641a3a4b76b51d45bfaba9fb0f/HASH-AUDIT.md) and [streaming tests](https://github.com/groovybits/framealign/blob/a2aeccea455e1f641a3a4b76b51d45bfaba9fb0f/STREAMS.md). |
+| 0.3.0-alpha.3 · [99c30c6](https://github.com/groovybits/framealign/commit/99c30c6afa7ebb3eb9e169b1db909049ae1e7a2f) | Used nearby motion to distinguish potential matches and added luma and chroma measurements. |
+| 0.3.0-alpha.1 · [dd9ce09](https://github.com/groovybits/framealign/commit/dd9ce09cbc67f27e1fa453d8cc8e2d18207023da) | Added optional sequence matching, input controls and reproducible comparisons for edits and format changes. |
+| 0.1.0 preview · [e9e1c14](https://github.com/groovybits/framealign/commit/e9e1c14a430ff4669ad7d26d6a47808ef41049b3) | Introduced moving-window matching, the frame and gap report, tests and a standalone HTML viewer. |
+
+[Full main history](https://github.com/groovybits/framealign/commits/81a3f732f99a17faf115a33eaed98af72646006e/) · [Shared Rust history](https://github.com/groovybits/framealign/commits/4d86476f08d5eec51bcb75e60a303fe0d1d35a11/) · [FFmpeg adapter history](https://github.com/groovybits/ffmpeg-phalign/commits/a9029d655d65533cffab89d6cea2bc9bf91afb12/)
+
+### Research notes on main
+
+- The [original demo credit](https://github.com/groovybits/framealign/commit/d733d8f70ec5c845e622436504354b1a6a48be18) and [development note](https://github.com/groovybits/framealign/commit/65b3059d86f153ba857ece04d8450fa1972ef459) preceded the [first accuracy report](https://github.com/groovybits/framealign/commit/c4523e1111ce6da1e37941a8b4b31481e6302684) and [short-blend regression](https://github.com/groovybits/framealign/commit/f6822e2a07919aba4c91e1c2e9a83f7c19294de3).
+- Reports on the [shared engine](https://github.com/groovybits/framealign/commit/2c772b07441fc50fc2411457943c14b48ebf0880), [accuracy tradeoffs](https://github.com/groovybits/framealign/commit/7531194132f6fe75eae70ab9d13aff141ce0681b) and [motion context](https://github.com/groovybits/framealign/commit/b05b26a07e9e080c890ce6ae1491d90f182f6747) explain why the [motion-only proposals](https://github.com/groovybits/framealign/commit/6a213d868e60595edd9b6c0730805f261bc32d55) stayed experimental.
+- The next tests covered [compression history](https://github.com/groovybits/framealign/commit/82702be29403620d7e50584068c0106473c80f29), [small moving regions](https://github.com/groovybits/framealign/commit/72c31914ada9fb4dd14844823adc7c9313645185), [short edits](https://github.com/groovybits/framealign/commit/c753dfc3642783ca8a49be99c0f8624dd685d8bd) and [sequence recovery](https://github.com/groovybits/framealign/commit/81a3f732f99a17faf115a33eaed98af72646006e).
+
+## Reproduce the results
+
+Use a fresh directory for each example and keep Python assertions enabled. The examples generate their own video. The recorded runs used FFmpeg 9.0.1. Encoder, decoder and library versions can affect the counts.
+
+### Alpha.8 demo and blend review
+
+Use Rust and Cargo, Python 3.10 or newer, NumPy and FFmpeg on `PATH` with `testsrc2`, FFV1 and libx264.
+
+```sh
+git clone https://github.com/groovybits/framealign.git baseline
+cd baseline
+git switch --detach f6822e2a07919aba4c91e1c2e9a83f7c19294de3
+cargo test --offline --locked
+cargo build --offline --locked --release --target-dir target
+python3 -B motion.py target/release/framealign --generate demo
+python3 -B review.py target/release/framealign
+```
+
+The demo asserts the exact 119-pair map in both directions. Open `demo/edits.json` in `FrameAlign.html` to inspect the drop at reference 27 and the black insert at candidate 77. The review prints **1,419 correct, 156 missed and 48 wrong** per direction. Compare with the [saved per-case counts](https://github.com/groovybits/framealign/blob/f6822e2a07919aba4c91e1c2e9a83f7c19294de3/holdout-results.json). The script automatically checks saved counts and wrong-pair samples only when the executable hash and FFmpeg version match.
+
+### Bridge.6 versus bridge.7
+
+The [sequence runner](https://github.com/groovybits/ffmpeg-phalign/blob/816c98ebd8bbcfaa03e2701b96024f6291187b3c/test_sequence.py) uses the previous and current CLIs plus the current Rust-backed FFmpeg filter. The [replay revision](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) adds a test and documentation to [816c98e](https://github.com/groovybits/ffmpeg-phalign/commit/816c98ebd8bbcfaa03e2701b96024f6291187b3c). The study runner, generator and adapter are unchanged. The commands use that later checkout so both tests run from one build.
+
+In addition to the baseline tools, use FFmpeg with libx265, libvpx-vp9 and libsvtav1 for encoding, plus a C compiler, Make, pkg-config, libdav1d development files, curl, patch and tar with xz support. The [build script](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/build-bridge.sh) verifies the FFmpeg 9.0.1 source archive and builds an isolated executable. Keep the ordinary FFmpeg on `PATH` for generating the samples.
+
+```sh
+set -e
+git clone https://github.com/groovybits/framealign.git core
+git -C core switch --detach 4d86476f08d5eec51bcb75e60a303fe0d1d35a11
+git -C core worktree add --detach ../prior ad7ccc64f85477c69cb983ea6348d89f459e7707
+git clone https://github.com/groovybits/ffmpeg-phalign.git adapter
+git -C adapter switch --detach a9029d655d65533cffab89d6cea2bc9bf91afb12
+for source in prior core
+do
+    cargo build --manifest-path "$source/Cargo.toml" --offline --locked \
+        --release --target-dir "$source/target"
+done
+cd adapter
+OLD=../prior/target/release/framealign
+CLI=../core/target/release/framealign
+sh build-bridge.sh ../core --enable-parser=hevc,vp9,av1 \
+    --enable-decoder=hevc,vp9,libdav1d --enable-libdav1d > build.log
+FF=$(sed -n 's/^Research executable: //p' build.log)
+test -x "$FF"
+python3 -B test_late_replay.py "$CLI" "$FF"
+for codec in h264 hevc vp9 av1
+do
+    python3 -B test_sequence.py "$OLD" "$CLI" "$FF" "run-$codec.json" \
+        --codec "$codec" --check
+done
+```
+
+The replay check prints **80, 80, 0**. For each codec, `--check` fails if the new matcher loses a correct pair, adds a wrong pair or accepts a new ambiguous copy. The runner also checks the candidate CLI against the filter in both input orders, including indices, hash distances, input timestamps and cadence steps. Agreement alone cannot establish accuracy.
+
+**Compare the figures with the published results.** Stay in `adapter`. The following check compares every codec total and the combined counts with `sequence-summary.json`. It also counts gains on the long interruption. A run can pass `--check` but produce different totals on another encoder build.
+
+```sh
+python3 -B - <<'PY'
+from collections import Counter
+import json
+from pathlib import Path
+
+saved = json.loads(Path("sequence-summary.json").read_text())
+total = Counter()
+long_gap = 0
+for key, label in (("h264", "H.264"), ("hevc", "HEVC"), ("vp9", "VP9"), ("av1", "AV1")):
+    run = json.loads(Path(f"run-{key}.json").read_text())
+    assert run["totals"] == saved["codecs"][label]["totals"], label
+    total.update(run["totals"])
+    long_gap += run["by_case"]["lead_600_insert_30"]["gained_correct"]
+assert dict(total) == saved["totals"]
+assert long_gap == 119
+print(dict(total))
+print("Gains on the long interruption", long_gap)
+PY
+```
+
+### Separate motion phase experiment
+
+Draft revisions include the [phase check](https://github.com/groovybits/framealign/commit/c2bd583567557ae8e3a2b65bf37b4e3f99b2eba3), [first comparison](https://github.com/groovybits/framealign/commit/af43f7b552e846c97f5652cbbf2ef9518d86fa1c) and [boundary tests](https://github.com/groovybits/framealign/commit/778bdc4cd7fa1faefe0e7a07e7598dfe0fcca8cf).
+
+Run the two comparisons from the same draft revision. The first compares mixture and phase review. The second tests five- and 21-frame blends. The [48-case results](https://github.com/groovybits/framealign/blob/778bdc4cd7fa1faefe0e7a07e7598dfe0fcca8cf/phase-results.json) and [16 boundary cases](https://github.com/groovybits/framealign/blob/778bdc4cd7fa1faefe0e7a07e7598dfe0fcca8cf/phase-edges.json) retain the individual measurements.
+
+```sh
+git clone https://github.com/groovybits/framealign.git phase
+cd phase
+git switch --detach 778bdc4cd7fa1faefe0e7a07e7598dfe0fcca8cf
+cargo build --offline --locked --release --target-dir target
+python3 -B phase_review.py target/release/framealign --json run-phase.json
+python3 -B phase_edges.py target/release/framealign --json run-edges.json
+```
+
+## Scope of the FFmpeg prototype
+
+The shared filter waits for both inputs to end. It accepts fixed-size, limited-range 8-bit YUV420P and limits each input to 2,048 frames, with 268,435,456 pixels across both inputs. Its output clock enumerates pairs at the reference rate. Use the original input timestamps for timing analysis. An observed sampling pattern cannot establish picture identity or audio synchronization.
+
+For future tests, report missing matches alongside wrong identities and ambiguous copies. Keep footage with no shared frames, repeated sequences, blends and changes of speed in the controls. Review the selected source pairs before using PSNR, SSIM or VMAF to assess an encode.
