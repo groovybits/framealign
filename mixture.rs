@@ -133,6 +133,25 @@ pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment, guard: bool, context:
 }
 
 impl Review {
+    pub(crate) fn screen_exposures(&mut self, a: &[Grid], b: &[Grid], map: &mut Alignment) {
+        let path = crate::consensus::Diagonal::new(a.len(), b.len(), &map.pairs);
+        let count = self.withheld.len();
+        map.pairs.retain(|&(i, j, bits)| {
+            if !crate::exposure::suspect(a, b, i, j, &path) {
+                return true;
+            }
+            map.left[i] = Reason::PossibleMix;
+            map.right[j] = Reason::PossibleMix;
+            self.withheld.push((i, j, bits, "neighbor_exposure"));
+            false
+        });
+        if self.withheld.len() != count {
+            map.resolved_left
+                .retain(|&i| map.left[i] == Reason::Matched);
+            self.withheld.sort_unstable_by_key(|p| (p.0, p.1));
+        }
+    }
+
     pub fn append(&self, out: &mut String) {
         out.truncate(out.trim_end().len() - 1);
         out.push_str(",\n  \"possible_mixtures\": [");

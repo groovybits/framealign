@@ -4,6 +4,7 @@ mod consensus;
 mod context;
 mod decode;
 mod engine;
+mod exposure;
 mod features;
 mod hash;
 mod hls;

@@ -24,6 +24,14 @@ target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recov
 
 Both rules are experiments. Strong compression can still mimic a blend. Near-identical pictures can leave no initial match, and two consistent endpoints cannot exclude an intervening edit. A disjoint brightness ramp exposed a false recovery during development and is now a negative control. The FFmpeg adapter still waits for both inputs to finish. See the [paired experiments and limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CONTEXT.md).
 
+## Screening the last accepted pairs
+
+Version `0.3.0-alpha.9-bridge.4` adds [a final exposure check](exposure.rs) under the same experimental `--context` and `context=1` options. All earlier recovery passes finish first. The new pass can only remove pairs. It records `neighbor_exposure` in `possible_mixtures`, marks both sides as possible mixtures, and removes those pairs from the lists of recoveries. All decisions use the same alignment snapshot. A rejected pair may have served as an anchor earlier. No new match is inferred from a rejection.
+
+The check compares the difference between the inputs with the movement toward the previous and next pictures. It subtracts brightness and contrast effects and tests whether a direction remains convincing after removing motion shared with the other direction. The stronger explanation must account for at least a third of the remaining error energy. Projecting the same pattern onto the four residuals on each side gives a local background estimate. The center never contributes to that estimate. Known offset changes or a missing side stop this check. No extra video frames are decoded. The filter as a whole still waits for both clips to finish.
+
+On four original generated patterns this step removed 125 blend errors. On a second pair of patterns used for refinement it removed 13. A further two held-out patterns lost 41 false accepts with no correct pair lost. Many weak mixtures remain. A codec can carry an error into later, unchanged pictures. The [paired experiment](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/EXPOSURE.md) describes this effect and includes a keyframe control.
+
 ## Fine detail and mixed pictures
 
 The second bridge experiment adds two independent, opt-in checks. Start from the demo above, then compare the maps with both checks enabled.

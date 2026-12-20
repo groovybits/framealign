@@ -101,25 +101,31 @@ pub fn compare(
     } else {
         Vec::new()
     };
-    let review = opts.check_mixes.then(|| {
-        let r = mixture::filter(
+    let mut review = opts.check_mixes.then(|| {
+        mixture::filter(
             &first.grids,
             &second.grids,
             &mut a,
             opts.blend_guard,
             opts.context,
-        );
-        recovered.retain(|&i| a.left[i] == align::Reason::Matched);
-        detail.retain(|&i| a.left[i] == align::Reason::Matched);
-        picked.retain(|&i| a.left[i] == align::Reason::Matched);
-        r
+        )
     });
     // Only screened pairs may anchor a new proposal. Never chain proposals.
-    let context = if opts.context {
+    let mut context = if opts.context {
         crate::context::recover(first, second, &mut a, opts.distance, opts.blend_guard)
     } else {
         Vec::new()
     };
+    // Evaluate all final pairs against one snapshot. Rejecting a candidate
+    // must not alter anchor selection or trigger another round of recovery.
+    if let Some(r) = &mut review {
+        if opts.context {
+            r.screen_exposures(&first.grids, &second.grids, &mut a);
+        }
+        for list in [&mut context, &mut picked, &mut recovered, &mut detail] {
+            list.retain(|&i| a.left[i] == align::Reason::Matched);
+        }
+    }
     Ok(Outcome {
         map: a,
         context,

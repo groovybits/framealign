@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.9-bridge.2
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.9-bridge.4
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -14,7 +14,7 @@ The main branch is the current research baseline. Check the results and known fa
 
 [Build and test the FFmpeg bridge](FFMPEG.md). This branch adds optional distant recovery and cadence evidence to the standalone matcher and the two-output FFmpeg filter.
 
-[Accuracy experiment](FFMPEG.md#fine-detail-and-mixed-pictures) · [Per-case comparison](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/ACCURACY.md)
+[Weak blend check](FFMPEG.md#screening-the-last-accepted-pairs) · [Accuracy experiment](FFMPEG.md#fine-detail-and-mixed-pictures) · [Per-case comparison](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/ACCURACY.md)
 
 ## Run the five-second demo
 
