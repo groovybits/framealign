@@ -451,26 +451,79 @@ pub(super) fn proposals(
     else {
         return Default::default();
     };
-    let primary = candidates(&data, &model, fixed, false);
+    let mut cuts = vec![];
+    let mut primary = candidates(&data, &model, fixed, false, &mut cuts);
     if primary.is_empty() || model.crop == [0, 0] {
         return (primary, vec![]);
     }
-    // The fine check may only support an existing reciprocal proposal.
-    // It cannot introduce a coordinate or displace any earlier lock.
+    // Refine interior proposals without changing their coordinates.
+    // A single bracketed cut has its own checks below.
     let Some(model) = field::refine_margin(&data, model) else {
         return (primary, vec![]);
     };
-    let mut fine = candidates(&data, &model, fixed, true);
+    let mut fine = candidates(&data, &model, fixed, true, &mut cuts);
     fine.retain(|p| primary.binary_search(p).is_ok());
-    let checked = if fine.is_empty() {
-        vec![]
-    } else {
-        field::screen(&data, &model, fine, fixed)
-    };
+    if fine.is_empty() {
+        return (primary, vec![]);
+    }
+    let mut checked: Vec<_> = field::shared(&data, &model, fine, fixed)
+        .into_iter()
+        .filter(|&(i, j)| field::independent(&data, &model, i, j))
+        .collect();
+    // At most one gap, consistent with both complete lengths. Keep the
+    // second thumbnail pass bounded independently of the number of cuts.
+    if let [ends] = cuts.as_slice() {
+        if fits_edit(*ends, n) && supported(*ends, fixed, &checked) {
+            let mut context = fixed.to_vec();
+            context.extend_from_slice(&primary);
+            if super::search::noncrossing(ends.to_vec(), &context).len() == 2 {
+                let mut anchors = fixed.to_vec();
+                anchors.extend_from_slice(&checked);
+                if field::shared(&data, &model, ends.to_vec(), &anchors).len() == 2
+                    && field::endpoints(&data, &model, *ends)
+                {
+                    primary.extend(*ends);
+                    checked.extend(*ends);
+                    primary.sort_unstable();
+                    checked.sort_unstable();
+                }
+            }
+        }
+    }
     (primary, checked)
 }
 
-fn candidates(data: &Data<'_>, model: &Model, fixed: &[Pair], strict: bool) -> Vec<Pair> {
+// A cut removes the reciprocal neighbor needed for a normal three-picture
+// proposal. Two intact runs can still bracket both endpoints. Each endpoint
+// must independently win on both decks, with exactly one side skipping.
+fn bracket(left: Pair, right: Pair) -> Option<[Pair; 2]> {
+    let (di, dj) = (right.0.checked_sub(left.0)?, right.1.checked_sub(left.1)?);
+    if di.min(dj) != 3 || di == dj {
+        return None;
+    }
+    Some([(left.0 + 1, left.1 + 1), (right.0 - 1, right.1 - 1)])
+}
+
+fn fits_edit([(i, j), (u, v)]: [Pair; 2], n: [usize; 2]) -> bool {
+    i == j && n[0] - u == n[1] - v
+}
+
+// Two verified anchors among three positions on each side. These are
+// independent of the two endpoint decisions. A missing anchor is allowed.
+fn supported([(i, j), (u, v)]: [Pair; 2], fixed: &[Pair], checked: &[Pair]) -> bool {
+    let present = |p| fixed.contains(&p) || checked.binary_search(&p).is_ok();
+    i.min(j) >= 3
+        && (1..=3).filter(|&n| present((i - n, j - n))).count() >= 2
+        && (1..=3).filter(|&n| present((u + n, v + n))).count() >= 2
+}
+
+fn candidates(
+    data: &Data<'_>,
+    model: &Model,
+    fixed: &[Pair],
+    strict: bool,
+    cuts: &mut Vec<[Pair; 2]>,
+) -> Vec<Pair> {
     let n = data.decks.map(|d| d.times.len());
     let [a, b] = [0, 1].map(|k| {
         (0..n[k])
@@ -534,12 +587,52 @@ fn candidates(data: &Data<'_>, model: &Model, fixed: &[Pair], strict: bool) -> V
     if result.len() < 3 {
         return vec![];
     }
+    if strict && field::enough(data.w, data.h) {
+        for run in result.windows(4) {
+            let Some(ends) = bracket(run[1], run[2]) else {
+                continue;
+            };
+            if run[1] != (run[0].0 + 1, run[0].1 + 1) || run[3] != (run[2].0 + 1, run[2].1 + 1) {
+                continue;
+            }
+            if ends
+                .iter()
+                .all(|&(i, j)| unique(i, j) && model.center(data, i, j, &mut vec![], true))
+            {
+                cuts.push(ends);
+            }
+        }
+    }
     super::search::noncrossing(result, fixed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_sided_cut_needs_independent_anchors_on_both_runs() {
+        for reverse in [false, true] {
+            let orient = |a, b| if reverse { (b, a) } else { (a, b) };
+            let ends = bracket(orient(19, 19), orient(27, 22)).unwrap();
+            assert_eq!(ends, [orient(20, 20), orient(26, 21)]);
+            assert!(fits_edit(ends, if reverse { [43, 48] } else { [48, 43] }));
+            assert!(!fits_edit(ends, [48, 48]));
+            let anchors = [
+                orient(17, 17),
+                orient(19, 19),
+                orient(27, 22),
+                orient(29, 24),
+            ];
+            assert!(supported(ends, &anchors[..2], &anchors[2..]));
+            assert!(!supported(ends, &anchors[..1], &anchors[2..]));
+            assert!(!supported(ends, &anchors[..2], &anchors[3..]));
+        }
+        assert_eq!(bracket((19, 19), (22, 22)), None);
+        assert_eq!(bracket((19, 19), (24, 25)), None);
+        assert_eq!(bracket((19, 19), (18, 22)), None);
+        assert_eq!(bracket((19, 19), (24, 21)), None);
+    }
 
     #[test]
     fn weak_same_direction_votes_must_be_independent() {

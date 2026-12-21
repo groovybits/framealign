@@ -78,7 +78,7 @@ fn common_view(data: &Data<'_>, model: &Model, k: usize) -> Option<crate::featur
 
 // Repeat the temporal, replay and color tests on the shared area, keeping
 // fixed pairs only as context. These decisions cannot create a new offset.
-pub(super) fn screen(data: &Data<'_>, model: &Model, fine: Vec<Pair>, fixed: &[Pair]) -> Vec<Pair> {
+pub(super) fn shared(data: &Data<'_>, model: &Model, fine: Vec<Pair>, fixed: &[Pair]) -> Vec<Pair> {
     use crate::align::{Alignment, Reason};
     let [Some(a), Some(b)] = [0, 1].map(|k| common_view(data, model, k)) else {
         return vec![];
@@ -103,11 +103,7 @@ pub(super) fn screen(data: &Data<'_>, model: &Model, fine: Vec<Pair>, fixed: &[P
     };
     crate::chroma::screen(left, right, &mut map);
     fine.into_iter()
-        .filter(|&(i, j)| {
-            map.left[i] == Reason::Matched
-                && map.right[j] == Reason::Matched
-                && independent(data, model, i, j)
-        })
+        .filter(|&(i, j)| map.left[i] == Reason::Matched && map.right[j] == Reason::Matched)
         .collect()
 }
 
@@ -119,53 +115,67 @@ pub(super) fn stable(phase: &[(usize, usize, i64)]) -> bool {
         && phase.iter().map(|&(_, _, v)| v * v).sum::<i64>() <= 100 * phase.len() as i64
 }
 
-// Nine predictors and the signed residual. Eliminate the spatial terms
-// first. The final two coefficients measure separate contributions of
-// the adjacent exposures, conditional on the other exposure and scale.
-// Refuse underdetermined fits, including flat or one-dimensional motion.
-#[derive(Default)]
-struct Fit {
-    moment: [[f64; 10]; 10],
+// Solve for a small number of temporal predictors after projecting out
+// spatial effects. Store only the upper triangle of the normal equations.
+// Reject poorly determined fits and weak independent motion.
+struct Fit<const N: usize> {
+    moment: [[f64; N]; N],
 }
-impl Fit {
-    fn add(&mut self, sample: [f64; 10]) {
+impl<const N: usize> Default for Fit<N> {
+    fn default() -> Self {
+        Self {
+            moment: [[0.; N]; N],
+        }
+    }
+}
+impl<const N: usize> Fit<N> {
+    fn add(&mut self, sample: [f64; N]) {
         for (r, row) in self.moment.iter_mut().enumerate() {
-            for k in r..10 {
+            for k in r..N {
                 row[k] += sample[r] * sample[k];
             }
         }
     }
-    fn clear(self) -> bool {
+    fn temporal<const T: usize>(self) -> Option<[f64; T]> {
         let mut a = self.moment;
         if a[0][0] < 4096. {
-            return false;
+            return None;
         }
-        for i in 0..9 {
-            if a[i][i] <= self.moment[i][i] * 1e-6 {
-                return false;
+        let rhs = N - 1;
+        let first = rhs - T;
+        for i in 0..rhs {
+            if a[i][i] <= self.moment[i][i] * 1e-6
+                || (i >= first && a[i][i] < 256. * self.moment[0][0])
+            {
+                return None;
             }
-            // Do not certify a partial exposure from little independent motion.
-            if i >= 7 && a[i][i] < 256. * self.moment[0][0] {
-                return false;
-            }
-            for j in i + 1..9 {
+            for j in i + 1..rhs {
                 let scale = a[i][j] / a[i][i];
-                for k in j..10 {
+                for k in j..N {
                     a[j][k] -= scale * a[i][k];
                 }
             }
         }
-        // Inputs to the predictors are sums of two decks. Scale each
-        // coefficient back into fractions of one exposure.
-        let left = 2. * a[8][9] / a[8][8];
-        let right = (2. * a[7][9] - left * a[7][8]) / a[7][7];
-        left.abs().max(right.abs()) < 0.005 && left.abs() + right.abs() < 0.008
+        let mut estimate = [0.; T];
+        for j in (0..T).rev() {
+            let row = &a[first + j];
+            // Predictors are sums of the decks. Return fractions of one exposure.
+            let mut value = 2. * row[rhs];
+            for k in j + 1..T {
+                value -= estimate[k] * row[first + k];
+            }
+            estimate[j] = value / row[first + j];
+        }
+        Some(estimate)
     }
+}
+fn within<const T: usize>(terms: [f64; T], each: f64, total: f64) -> bool {
+    terms.iter().all(|v| v.abs() < each) && terms.iter().map(|v| v.abs()).sum::<f64>() < total
 }
 
 // Three scan lines suffice for the spatial derivatives. Use the same
 // design matrix when swapping decks. Only the residual changes sign.
-fn independent(data: &Data<'_>, m: &Model, i: usize, j: usize) -> bool {
+pub(super) fn independent(data: &Data<'_>, m: &Model, i: usize, j: usize) -> bool {
     let decks = [0, 1].map(|k| {
         let n = [i, j][k];
         [n - 1, n, n + 1].map(|t| data.plane(k, t, 0))
@@ -210,12 +220,176 @@ fn independent(data: &Data<'_>, m: &Model, i: usize, j: usize) -> bool {
             }
         }
     }
-    all.clear() && detail.clear()
+    drop(rows);
+    let (Some(a), Some(b)) = (all.temporal::<2>(), detail.temporal::<2>()) else {
+        return false;
+    };
+    // The wider neighborhood must explain the apparent trace in *both*
+    // fits. Retain the original test and cap the size of a retry.
+    (within(a, 0.005, 0.008) && within(b, 0.005, 0.008))
+        || (balanced_halo(a) && balanced_halo(b) && wide(data, m, (i, j), Context::Continuous))
+}
+
+// A broad spatial halo should resemble both neighbors to a similar
+// degree. A directional trace must keep its warning, even if additional
+// spatial predictors could absorb it.
+fn balanced_halo([left, right]: [f64; 2]) -> bool {
+    left * right > 0. && (left - right).abs() < 0.001 && within([left, right], 0.0065, 0.010)
+}
+
+// A second spatial scale can explain a halo outside the nearest pixels.
+// Recheck only a well-supported first fit. Demand substantial samples of
+// both textured and smooth areas in every quadrant of the picture.
+const SUPPORT: usize = 8192;
+pub(super) fn enough(w: usize, h: usize) -> bool {
+    w.saturating_sub(4) * h.saturating_sub(4) >= 8 * SUPPORT
+}
+
+enum Context {
+    Continuous,
+    // The other retained endpoint. One deck also has an unpaired
+    // immediate neighbor facing the cut.
+    Across(Pair),
+}
+
+fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
+    let (w, h) = (data.w, data.h);
+    if !enough(w, h) {
+        return false;
+    }
+    let (i, j) = center;
+    let (other, step, extra) = match context {
+        Context::Continuous => ((i + 1, j + 1), (i - 1, j - 1), None),
+        Context::Across((u, v)) => {
+            let step = if i < u {
+                (i - 1, j - 1)
+            } else {
+                (i + 1, j + 1)
+            };
+            let k = usize::from(i.abs_diff(u) == 1);
+            let t = [i, j][k];
+            let next = if i < u { t + 1 } else { t - 1 };
+            ((u, v), step, Some((k, data.plane(k, next, 0))))
+        }
+    };
+    let views = [center, step, other].map(|(u, v)| [data.plane(0, u, 0), data.plane(1, v, 0)]);
+    let pixel =
+        |k: usize, t: usize, x: usize, y: usize| i32::from(views[t][k].get(x, y, m.crop[k], w));
+    let sum = |t: usize, x: usize, y: usize| pixel(0, t, x, y) + pixel(1, t, x, y);
+    let mut rows = vec![0; 5 * w];
+    let mut support = [[0usize; 2]; 4];
+    let mut continuous = [Fit::<12>::default(), Fit::default()];
+    let mut boundary = [Fit::<13>::default(), Fit::default()];
+    for line in 0..h {
+        for x in 0..w {
+            rows[(line % 5) * w + x] = sum(0, x, line);
+        }
+        if line < 4 {
+            continue;
+        }
+        let y = line - 2;
+        let at = |x: usize, y: usize| rows[(y % 5) * w + x];
+        for x in 2..w - 2 {
+            let c = at(x, y);
+            let dx = at(x + 1, y) - at(x - 1, y);
+            let dy = at(x, y + 1) - at(x, y - 1);
+            let xx = at(x + 1, y) + at(x - 1, y) - 2 * c;
+            let lap = xx + at(x, y + 1) + at(x, y - 1) - 2 * c;
+            let detail = usize::from(dx.abs() + dy.abs() + 2 * lap.abs() >= 96);
+            support[(y * 2 / h) * 2 + x * 2 / w][detail] += 1;
+            let sample = [
+                1.,
+                c as f64,
+                dx as f64,
+                dy as f64,
+                (2. * x as f64 / (w - 1) as f64 - 1.) * dx as f64,
+                lap as f64,
+                xx as f64,
+                (at(x + 2, y) + at(x - 2, y) - 2 * c) as f64,
+                (at(x, y + 2) + at(x, y - 2) - 2 * c) as f64,
+                (sum(1, x, y) - c) as f64,
+                (sum(2, x, y) - c) as f64,
+                (c - 2 * pixel(0, 0, x, y)) as f64,
+            ];
+            if let Some((k, p)) = &extra {
+                let mut row = [0.; 13];
+                row[..11].copy_from_slice(&sample[..11]);
+                // Center the missing frame on the sum of both centers too.
+                // Subtracting just its own deck would inject one-sided noise.
+                row[11] = (2 * i32::from(p.get(x, y, m.crop[*k], w)) - c) as f64;
+                row[12] = sample[11];
+                for fit in &mut boundary[..=detail] {
+                    fit.add(row)
+                }
+            } else {
+                for fit in &mut continuous[..=detail] {
+                    fit.add(sample)
+                }
+            }
+        }
+    }
+    if !support.iter().flatten().all(|&n| n >= SUPPORT) {
+        return false;
+    }
+    if extra.is_some() {
+        // Whole picture estimates have more support. Require a tighter
+        // bound there so that several small contributions cannot accumulate.
+        let [all, detail] = boundary;
+        all.temporal::<3>().is_some_and(|v| within(v, 0.002, 0.003))
+            && detail
+                .temporal::<3>()
+                .is_some_and(|v| within(v, 0.003, 0.005))
+    } else {
+        continuous.into_iter().all(|fit| {
+            fit.temporal::<2>()
+                .is_some_and(|v| within(v, 0.0015, 0.002))
+        })
+    }
+}
+
+pub(super) fn endpoints(data: &Data<'_>, model: &Model, ends: [Pair; 2]) -> bool {
+    wide(data, model, ends[0], Context::Across(ends[1]))
+        && wide(data, model, ends[1], Context::Across(ends[0]))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preferential_leakage_cannot_trigger_a_wider_fit() {
+        assert!(balanced_halo([0.004, 0.0045]));
+        assert!(balanced_halo([-0.0045, -0.004]));
+        assert!(!balanced_halo([0.0039, 0.0053]));
+        assert!(!balanced_halo([0.0002, -0.0002]));
+        assert!(!balanced_halo([0.006, 0.006]));
+    }
+
+    #[test]
+    fn small_rasters_have_no_second_scale() {
+        assert!(!enough(256, 144));
+        assert!(!enough(192, 128));
+        assert!(enough(704, 480));
+    }
+
+    #[test]
+    fn opposite_temporal_votes_cannot_cancel_across_the_edit() {
+        for slot in 9..12 {
+            let mut fit = Fit::<13>::default();
+            for n in 0..4096 {
+                let mut row = [1.; 13];
+                for (k, item) in row.iter_mut().enumerate().take(12).skip(1) {
+                    *item = if n & (1 << k) == 0 { 32. } else { -32. };
+                }
+                row[12] = 0.2 * row[7] - 0.1 * row[8] + 0.005 * row[slot];
+                fit.add(row);
+            }
+            let v = fit.temporal::<3>().unwrap();
+            assert!((v[slot - 9] - 0.01).abs() < 1e-9);
+            assert!(!within(v, 0.003, 0.005));
+        }
+        assert!(!within([0.002, -0.002, 0.002], 0.003, 0.005));
+    }
 
     #[test]
     fn stable_requires_low_scatter_and_no_outlier() {
@@ -247,7 +421,7 @@ mod tests {
                     3. + row[3] * 0.07 - row[5] * 0.11 + (left * row[8] + right * row[7]) * 0.5;
                 fit.add(row);
             }
-            fit.clear()
+            fit.temporal::<2>().is_some_and(|v| within(v, 0.005, 0.008))
         }
         assert!(sample(0., 0., false));
         assert!(!sample(0., 0., true));
