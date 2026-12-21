@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Checking where a half-rate blend ends
+
+[Study and instructions](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/NEIGHBOR-PHASE.md) · [Rust probe](https://github.com/groovybits/framealign/blob/3aa4dcce401bdff5cda999c20793aca1d8ae1190/neighbor_phase.rs) · [Generated comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/test_neighbor_phase.py) · [Measurements](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/neighbor-phase.json) · [Independent recount](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/verify_neighbor_phase.py) · [Previous changelog](https://github.com/groovybits/framealign/commit/57f08f8c2a9736bfba9c4ec043451cedc03e0519)
+
+In two H.264 examples, warnings persisted for two pictures after an edit ended. Requiring five consecutive scored positions to agree flagged 27 of 62 modified pictures and zero correct ones across 60 generated comparisons. Related panning patterns account for 26 of those 27 findings. The check stays offline. The CLI, FFmpeg filters and quality maps are unchanged.
+
 ### Bridge.11 traces uncertain offsets and half-rate sampling
 
 [Methods and limits](https://github.com/groovybits/ffmpeg-phalign/blob/61420b888de96949eed6630612c0d2abe6bf672c/GAP-TRACE.md) · [Rust search](https://github.com/groovybits/framealign/blob/bd35e5d2eec6192c0db0a70baea6222651fa839d/trace.rs) · [Build the pair](https://github.com/groovybits/ffmpeg-phalign/blob/61420b888de96949eed6630612c0d2abe6bf672c/BRIDGE.md#reproduce-the-build) · [Video checks](https://github.com/groovybits/ffmpeg-phalign/blob/61420b888de96949eed6630612c0d2abe6bf672c/test_gap_trace.py) · [Maps](https://github.com/groovybits/ffmpeg-phalign/blob/61420b888de96949eed6630612c0d2abe6bf672c/gap-trace.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/61420b888de96949eed6630612c0d2abe6bf672c/verify_gap_trace.py) · [VMAF isolation test](https://github.com/groovybits/ffmpeg-phalign/blob/61420b888de96949eed6630612c0d2abe6bf672c/test_trace_vmaf.py) · [Previous changelog](https://github.com/groovybits/framealign/commit/ce1548ffb277a73d8a4780e08d1bf5cd9cf5feb4)
