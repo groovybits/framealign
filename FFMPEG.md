@@ -1,5 +1,7 @@
 # One Rust matcher for the CLI and FFmpeg
 
+[Bridge.12 audio fingerprints, A/V timing and adaptive repeat review](AUDIO.md)
+
 This research branch extracts feature preparation and matching from the alpha.8 CLI. [The FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/rust-bridge) prepares the same small planes, calls Rust in process and passes original matched frames to the rest of the graph. The older native PHAlign filter remains available separately.
 
 ```sh

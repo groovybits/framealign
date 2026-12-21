@@ -5,7 +5,9 @@
 //! A returned pair is a proposal for the same picture. Repeated content, mixed
 //! exposures and compression can produce missed or incorrect correspondences.
 #![allow(dead_code)]
+pub mod adaptive;
 mod align;
+pub mod audio;
 mod api;
 pub use api::{align_frames, Options, FRAME_BYTES, MAX_FRAMES};
 mod cadence;
@@ -16,6 +18,7 @@ mod engine;
 mod excursion;
 mod exposure;
 mod features;
+pub mod fingerprints;
 mod hash;
 mod mean64;
 mod mixture;

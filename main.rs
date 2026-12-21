@@ -1,4 +1,5 @@
 mod align;
+mod audio_cli;
 mod cadence;
 mod chroma;
 mod consensus;
@@ -43,6 +44,12 @@ const HELP: &str =
 
 Usage: framealign [OPTIONS] REFERENCE CANDIDATE
        framealign --scenes [OPTIONS] INPUT
+       framealign --audio-fingerprints REFERENCE [CANDIDATE]
+       framealign --audio-align REFERENCE CANDIDATE
+       framealign --av-align REFERENCE CANDIDATE
+
+  Audio modes require two local files up to 12 seconds. Measure the first audio
+  streams as 48 kHz mono. AV mode runs the full video checks independently.
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
   --phash METHOD      DCT pHash threshold: median63 (default) or mean64
@@ -396,7 +403,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     })))
 }
 
-fn compute(opts: Options) -> Result<u8, String> {
+fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, String> {
     if let Some(path) = &opts.output {
         if path.symlink_metadata().is_ok() {
             return Err(format!("output already exists: {}", path.display()));
@@ -534,6 +541,17 @@ fn compute(opts: Options) -> Result<u8, String> {
         data.truncate(data.trim_end().len() - 1);
         data.push_str(&format!(",\n  \"scenes\": {view}\n}}\n"));
     }
+    if let Some(measurement) = sound {
+        let audio = measurement.json(
+            &a.pairs,
+            lclock.monotonic_pts(first.hashes.len()).unwrap_or_default(),
+            rclock
+                .monotonic_pts(second.hashes.len())
+                .unwrap_or_default(),
+        );
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"audio\": {audio}\n}}\n"));
+    }
     write_report(
         &opts,
         data.as_bytes(),
@@ -569,8 +587,49 @@ fn write_report(opts: &Options, data: &[u8], summary: &str) -> Result<(), String
 }
 
 fn run() -> Result<u8, String> {
-    match parse(env::args_os().skip(1))? {
-        Action::Run(opts) => compute(*opts),
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--audio-fingerprints")
+    {
+        println!("{}", audio_cli::prints(&args[1..])?);
+        return Ok(0);
+    }
+    if let Some(mode @ ("--audio-align" | "--av-align")) = args.first().and_then(|v| v.to_str()) {
+        let files = &args[1..];
+        let sound = audio_cli::measure(files)?;
+        if mode == "--audio-align" {
+            println!("{}", sound.json(&[], &[], &[]));
+            return Ok(0);
+        }
+        let flags = [
+            "--phash",
+            "mean64",
+            "--temporal",
+            "--sadd",
+            "--check-mixes",
+            "--recover-overlays",
+            "--relock",
+            "--texture",
+            "--blend-guard",
+            "--context",
+            "--guard-replays",
+            "--guard-chroma",
+            "--",
+        ];
+        let Action::Run(opts) = parse(
+            flags
+                .into_iter()
+                .map(OsString::from)
+                .chain(files.iter().cloned()),
+        )?
+        else {
+            unreachable!()
+        };
+        return compute(*opts, Some(sound));
+    }
+    match parse(args)? {
+        Action::Run(opts) => compute(*opts, None),
         Action::Help => {
             println!("{HELP}");
             Ok(0)
