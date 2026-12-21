@@ -594,6 +594,9 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             .map(|r| (r.reference as usize, r.candidate as usize))
             .collect();
         let review = recover(sources, w, h, &fixed, &gaps, opts.regional_clock)?;
+        if let Some(summary) = mixtures.as_mut() {
+            summary.recheck_aperture(&mut a, &review.aperture_checked);
+        }
         let added = a.merge_regional(&review.added);
         let vetoes = review.added.len() - added.len();
         if let Some(summary) = mixtures.as_mut() {

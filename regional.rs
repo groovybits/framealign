@@ -33,6 +33,9 @@ pub struct Review {
     pub initial_withheld: Vec<(usize, usize)>,
     /// Additional pairs and their whole-picture Hamming distances.
     pub added: Vec<(usize, usize, u32)>,
+    /// Subset of additions independently screened on a common aperture.
+    /// Only exact motion-consensus warnings may be reconsidered.
+    pub aperture_checked: Vec<(usize, usize)>,
     /// Proposals withheld for a competing take.
     pub repeats: Vec<(usize, usize)>,
     /// Proposals withheld for a compact within-pair discrepancy.
@@ -277,7 +280,7 @@ pub fn recover(
     ));
     report.initial_withheld.sort_unstable();
     report.initial_withheld.dedup();
-    let normalized = normalize::proposals(sources, width, height, fixed);
+    let (normalized, checked) = normalize::proposals(sources, width, height, fixed);
     if proposed.is_empty() && normalized.is_empty() {
         return Ok(report);
     }
@@ -350,6 +353,14 @@ pub fn recover(
             }
         }
         report.added.sort_unstable();
+    }
+    if !checked.is_empty() {
+        report.aperture_checked = report
+            .added
+            .iter()
+            .map(|&(i, j, _)| (i, j))
+            .filter(|p| checked.binary_search(p).is_ok())
+            .collect();
     }
     Ok(report)
 }

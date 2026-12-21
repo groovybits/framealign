@@ -135,6 +135,9 @@ fn compare(
             &gaps,
             pass.shared,
         )?;
+        if let Some(summary) = result.review.as_mut() {
+            summary.recheck_aperture(&mut result.map, &review.aperture_checked);
+        }
         let added = result.map.merge_regional(&review.added).len();
         result.map.withhold_initial(&review.initial_withheld);
         *pass.stats = [

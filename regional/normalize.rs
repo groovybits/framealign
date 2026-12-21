@@ -2,12 +2,15 @@
 //! Conditional second look for consistent changes of aperture, levels or
 //! border graphics. Only comparison samples change. Both output pictures,
 //! timestamps and reported whole-picture distances use the original decks.
+mod field;
 use super::Source;
 type Pair = (usize, usize);
 const COLS: usize = 24;
 const ROWS: usize = 16;
 const CELLS: usize = COLS * ROWS;
 const PROBES: usize = 8;
+// Fixed point, in sixteenths of a luma sample on each side.
+const UNIT: usize = 16;
 
 struct Plane<'a> {
     frame: &'a [u8],
@@ -17,15 +20,17 @@ struct Plane<'a> {
 
 impl Plane<'_> {
     // Resample the wider field of view at the other deck's pixel centers.
-    // margin is in luma pixels per side, even for chroma.
+    // Both lattices use the same margin in 1/16 luma sample units.
     fn get(&self, x: usize, y: usize, margin: usize, luma_width: usize) -> u8 {
         let pos = y * self.width + x;
         if margin == 0 {
             return self.frame[pos];
         }
-        let at = x * (luma_width - 2 * margin) + margin * (self.width - 1);
-        let px = at / luma_width;
-        let frac = at % luma_width;
+        let luma_width = luma_width * UNIT;
+        let at =
+            x as u64 * (luma_width - 2 * margin) as u64 + margin as u64 * (self.width - 1) as u64;
+        let px = (at / luma_width as u64) as usize;
+        let frac = (at % luma_width as u64) as usize;
         let row = &self.frame[y * self.width..(y + 1) * self.width];
         ((row[px] as usize * (luma_width - frac)
             + row[(px + 1).min(self.width - 1)] as usize * frac
@@ -205,7 +210,7 @@ fn aperture(data: &Data<'_>) -> Option<Model> {
         let mut best = (plain, [0, 0]);
         let mut second = plain;
         for margin in 1..=limit {
-            for crop in [[margin, 0], [0, margin]] {
+            for crop in [[margin * UNIT, 0], [0, margin * UNIT]] {
                 let e = error(crop);
                 if e < best.0 {
                     second = best.0;
@@ -261,6 +266,7 @@ impl Model {
         i: usize,
         j: usize,
         phase: &mut Vec<(usize, usize, i64)>,
+        strict: bool,
     ) -> bool {
         let mut active = false;
         let mut directional = [0i64; 3];
@@ -271,6 +277,7 @@ impl Model {
             });
             let p = &planes[0][1];
             let mut noise = 0i64;
+            let mut original = 0i64;
             let mut count = 0i64;
             let mut energy = [0i64; 2];
             let mut dot = [0i64; 2];
@@ -287,6 +294,12 @@ impl Model {
                     let [a, b] = row(1);
                     let delta = b - a;
                     noise += delta * delta;
+                    if strict && ch == 0 {
+                        let idx = y * p.width + x;
+                        original +=
+                            i64::from(planes[0][1].frame[idx].abs_diff(planes[1][1].frame[idx]))
+                                .pow(2);
+                    }
                     count += 1;
                     let flank = [row(0), row(2)];
                     let diff = flank[1][0] + flank[1][1] - flank[0][0] - flank[0][1];
@@ -328,6 +341,15 @@ impl Model {
                 return false;
             }
             if ch == 0 {
+                // A geometry correction must explain the center itself. Demand
+                // tight agreement with the time derivative in both directions.
+                if strict
+                    && (noise * 4 >= original
+                        || rate.iter().any(|v| v.abs() > 15)
+                        || rate[0].abs_diff(rate[1]) > 10)
+                {
+                    return false;
+                }
                 active = samples.iter().all(|&v| v >= 64)
                     && edges >= 128
                     && shift.abs() * 2000 <= 12 * total;
@@ -394,7 +416,12 @@ fn balanced(samples: &[(usize, usize, i64)]) -> bool {
     true
 }
 
-pub(super) fn proposals(decks: [Source<'_>; 2], w: usize, h: usize, fixed: &[Pair]) -> Vec<Pair> {
+pub(super) fn proposals(
+    decks: [Source<'_>; 2],
+    w: usize,
+    h: usize,
+    fixed: &[Pair],
+) -> (Vec<Pair>, Vec<Pair>) {
     let n = decks.map(|d| d.times.len());
     let short = n[0].min(n[1]);
     if short < 12
@@ -404,7 +431,7 @@ pub(super) fn proposals(decks: [Source<'_>; 2], w: usize, h: usize, fixed: &[Pai
         || h < 64
         || fixed.len() * 2 >= short
     {
-        return vec![];
+        return Default::default();
     }
     let (mut shortest, mut longest) = (u64::MAX, 0u64);
     for src in decks {
@@ -415,18 +442,39 @@ pub(super) fn proposals(decks: [Source<'_>; 2], w: usize, h: usize, fixed: &[Pai
         }
     }
     if shortest < 8000 || longest - shortest > 1500 {
-        return vec![];
+        return Default::default();
     }
     let data = Data { decks, w, h };
     let Some(model) = levels(&data)
         .or_else(|| border(&data))
         .or_else(|| aperture(&data))
     else {
-        return vec![];
+        return Default::default();
     };
+    let primary = candidates(&data, &model, fixed, false);
+    if primary.is_empty() || model.crop == [0, 0] {
+        return (primary, vec![]);
+    }
+    // The fine check may only support an existing reciprocal proposal.
+    // It cannot introduce a coordinate or displace any earlier lock.
+    let Some(model) = field::refine_margin(&data, model) else {
+        return (primary, vec![]);
+    };
+    let mut fine = candidates(&data, &model, fixed, true);
+    fine.retain(|p| primary.binary_search(p).is_ok());
+    let checked = if fine.is_empty() {
+        vec![]
+    } else {
+        field::screen(&data, &model, fine, fixed)
+    };
+    (primary, checked)
+}
+
+fn candidates(data: &Data<'_>, model: &Model, fixed: &[Pair], strict: bool) -> Vec<Pair> {
+    let n = data.decks.map(|d| d.times.len());
     let [a, b] = [0, 1].map(|k| {
         (0..n[k])
-            .map(|t| model.signature(&data, k, t))
+            .map(|t| model.signature(data, k, t))
             .collect::<Vec<_>>()
     });
     let [mut left, mut right] = n.map(|len| {
@@ -462,12 +510,12 @@ pub(super) fn proposals(decks: [Source<'_>; 2], w: usize, h: usize, fixed: &[Pai
             && unique(i, j)
             && unique(i - 1, j - 1)
             && unique(i + 1, j + 1)
-            && model.center(&data, i, j, &mut phase)
+            && model.center(data, i, j, &mut phase, strict)
         {
             result.push((i, j));
         }
     }
-    if !balanced(&phase) {
+    if !balanced(&phase) || (strict && !field::stable(&phase)) {
         return vec![];
     }
     // A single isolated picture can be a weak blend even when the match
@@ -530,7 +578,8 @@ mod tests {
             for (x, &v) in gradient.iter().enumerate().take(width) {
                 assert_eq!(p.get(x, 0, 0, 104), v);
                 assert_eq!(
-                    u16::from(p.get(x, 0, 4, 104)) + u16::from(p.get(width - 1 - x, 0, 4, 104)),
+                    u16::from(p.get(x, 0, 4 * UNIT, 104))
+                        + u16::from(p.get(width - 1 - x, 0, 4 * UNIT, 104)),
                     2 * (width - 1) as u16
                 );
             }
@@ -557,7 +606,7 @@ mod tests {
                 times: &pts,
                 sound: None,
             });
-            proposals(decks, w, h, fixed)
+            proposals(decks, w, h, fixed).0
         };
         let mut b = a.clone();
         for pic in b.chunks_exact_mut(stride) {

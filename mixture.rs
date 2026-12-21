@@ -133,6 +133,28 @@ pub fn filter(a: &[Grid], b: &[Grid], map: &mut Alignment, guard: bool, context:
 }
 
 impl Review {
+    // The raw map remains frozen while proposing. Only reconsider an
+    // exact motion-consensus row after an independent common-field check.
+    // Restrict both coordinates so a rejected pair cannot seed a new one.
+    pub(crate) fn recheck_aperture(&mut self, map: &mut Alignment, checked: &[(usize, usize)]) {
+        if checked.is_empty() {
+            return;
+        }
+        self.withheld.retain(|&(i, j, _, reason)| {
+            if reason != "motion_consensus"
+                || checked.binary_search(&(i, j)).is_err()
+                || map.left[i] != Reason::PossibleMix
+                || map.right[j] != Reason::PossibleMix
+            {
+                return true;
+            }
+            // The caller immediately merges this exact subset of additions.
+            map.left[i] = Reason::Ambiguous;
+            map.right[j] = Reason::Ambiguous;
+            false
+        });
+    }
+
     pub(crate) fn screen_exposures(
         &mut self,
         first: &crate::refine::Clip,
@@ -199,6 +221,44 @@ impl Review {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aperture_checks_only_the_same_motion_warning_on_both_sides() {
+        use Reason::{ChromaConflict, Matched, PossibleMix};
+        let mut review = Review {
+            withheld: vec![
+                (0, 0, 1, "motion_consensus"),
+                (1, 1, 2, "projection"),
+                (2, 2, 3, "motion_consensus"),
+                (3, 3, 4, "context_shift"),
+                (4, 4, 5, "motion_consensus"),
+                (5, 5, 6, "motion_consensus"),
+            ],
+        };
+        let mut map = Alignment {
+            pairs: vec![],
+            resolved_left: vec![],
+            left: vec![PossibleMix; 6],
+            right: vec![PossibleMix; 6],
+        };
+        map.right[4] = ChromaConflict;
+        map.left[5] = ChromaConflict;
+        review.recheck_aperture(&mut map, &[(0, 0), (1, 1), (2, 3), (3, 3), (4, 4), (5, 5)]);
+        let added = map.merge_regional(&[
+            (0, 0, 1),
+            (1, 1, 2),
+            (2, 2, 3),
+            (3, 3, 4),
+            (4, 4, 5),
+            (5, 5, 6),
+        ]);
+        assert_eq!(added, [[0, 0]]);
+        assert_eq!(map.pairs, [(0, 0, 1)]);
+        assert_eq!(map.left[0], Matched);
+        assert_eq!(map.right[0], Matched);
+        assert_eq!(review.withheld.len(), 5);
+        assert!(review.withheld.iter().all(|r| r.0 != 0));
+    }
 
     #[test]
     fn constant_bias_and_still_neighbor_are_safe() {
