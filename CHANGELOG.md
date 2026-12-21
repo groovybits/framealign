@@ -6,6 +6,14 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 21, 2026 · Conditional recovery and sound evaluation
+
+**[Ensomnia Labs Beta 1](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.1)** · [Native build and commands](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.1/RELEASE.md#recover-pairs-in-completed-files) · [Frozen A/V research](https://github.com/groovybits/ffmpeg-phalign/blob/ff44b10ac50e455a1063efc868adc112aa92d015/crate-test/BETA-AV.md)
+
+Use `--sadd --file-recovery` with the bridge.13 CLI on two completed local files. [This project’s release sources](https://github.com/groovybits/framealign/tree/suite-v0.2.0-beta.1) are pinned separately from the main baseline and the published crates. Leave file recovery off on live inputs.
+
+The new option starts locally, retries eligible gaps on the prepared descriptors and preserves every existing pair and distance. On 30 targeted comparisons it recovered all 3,204 eligible pairs with no extra pairs. The earlier unconditional sequence search found 3,192 and returned 83 extras. On the separate 24-case compressed evaluation, both recovered 1,527 of 1,888 eligible pairs and both still accepted 17 altered and 12 ambiguous frames. Sound recovered 21 additional proposals over the picture-only experiment. Those research proposals stay outside the quality metrics.
+
 ## December 21, 2026
 
 ### Both audio-enabled crates are available
