@@ -14,6 +14,7 @@ mod holds;
 mod input;
 pub mod mean64;
 mod mixture;
+mod neighborhood;
 mod overlay;
 mod recovery;
 mod refine;
@@ -27,6 +28,7 @@ mod sparse;
 mod temporal;
 mod texture;
 mod timing;
+mod trace;
 mod window;
 
 use std::env;
@@ -54,6 +56,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --relock            Seek distant matching sequences and report timed steps
   --guard-chroma      Withhold persistent color timing conflicts (experimental)
   --guard-replays     Withhold pairs with competing runs in either input
+  --trace-gaps        Report unscored timing hints (mean64, SADD, up to 2048 frames)
   --scenes            Report hard cuts and repeat candidates without changing pairs
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
@@ -104,6 +107,7 @@ struct Options {
     scenes: bool,
     guard_replays: bool,
     guard_chroma: bool,
+    trace_gaps: bool,
     single: bool,
     mean64: bool,
     check_mixes: bool,
@@ -148,6 +152,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut scenes = false;
     let mut guard_replays = false;
     let mut guard_chroma = false;
+    let mut trace_gaps = false;
     let mut mean64 = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
@@ -209,6 +214,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
             Some("--guard-chroma") => guard_chroma = true,
+            Some("--trace-gaps") => trace_gaps = true,
             Some("--guard-replays") => guard_replays = true,
             Some("--scenes") => scenes = true,
             Some("--phash") => {
@@ -310,6 +316,11 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         }
         timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
     }
+    if trace_gaps
+        && (single || !refine || !sadd || !mean64 || frames.is_some_and(|n| n > trace::MAX))
+    {
+        return Err("--trace-gaps needs two inputs, --phash mean64, --sadd and at most 2048 frames per input".into());
+    }
     if guard_chroma && (single || !refine) {
         return Err("--guard-chroma requires two inputs with thumbnails".into());
     }
@@ -368,6 +379,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         scenes,
         guard_replays,
         guard_chroma,
+        trace_gaps,
         single,
         mean64,
         check_mixes,
@@ -437,6 +449,18 @@ fn compute(opts: Options) -> Result<u8, String> {
         overlay,
         review,
     } = engine::compare_prepared(&left, &right, &tuning)?;
+    let hints = opts.trace_gaps.then(|| {
+        trace::review(
+            &left,
+            &right,
+            [&left.thumbnails, &right.thumbnails],
+            &a,
+            [
+                lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
+                rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
+            ],
+        )
+    });
     let features::Prepared {
         clip: first,
         colors: lc,
@@ -487,6 +511,9 @@ fn compute(opts: Options) -> Result<u8, String> {
                 .unwrap_or_default(),
         );
         cadence::append(&mut data, &steps);
+    }
+    if let Some(h) = hints {
+        trace::append(&mut data, &h);
     }
     if opts.scenes {
         let view = scenes::report(

@@ -85,6 +85,7 @@ pub fn align_frames(
         options.flags(),
         &mut out,
         None,
+        None,
     )?;
     out.truncate(count);
     Ok(out)

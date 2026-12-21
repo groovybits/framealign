@@ -9,6 +9,22 @@ python3 motion.py target/release/framealign --generate demo
 target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock demo/reference.mkv demo/edited.mp4 -o shared-map.json
 ```
 
+## Tracing uncertain gaps
+
+Bridge.11 adds `--trace-gaps` to the CLI and `trace_gaps=1` to the Rust-backed FFmpeg filter. Both are off by default. These options report possible timing where a picture remains ambiguous. They leave the scored map and the output video unchanged. A correct offset can point to a blended picture, even at the highest evidence tier.
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
+  --relock --texture --blend-guard --context --guard-replays --guard-chroma \
+  --trace-gaps reference.mkv candidate.mkv -o review.json
+```
+
+Use `pairs` for the existing map. Inspect `gap_hints.fields` and `gap_hints.rows` separately. `scored` is always false for these rows. Scope 0 indicates no accepted anchor, 1 precedes the first anchor, 2 follows the last and 3 lies between anchors. Step counts describe the combined review path using input timestamps. The original `matched_steps` still describes only accepted pairs. A run of zero means insufficient clock or cadence evidence.
+
+[The search](trace.rs) compares seven-picture windows in both directions, checks neighboring offsets and measures motion over all three planes. It can search beyond 96 positions at linked cuts. A regular 2:1 sampling clock enables a comparison of both sampling phases with a shared offset requirement. A separate [region check](neighborhood.rs) measures the strongest moving tile, its neighbors and quieter background texture. [Generated cases, limits and reproduction instructions](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/GAP-TRACE.md) include blends that evade these tests.
+
+The CLI option requires two inputs, mean64 and SADD. It retains up to 2,048 packed thumbnails per input, up to 6 MiB of sample data each. The filter reuses its bounded batch. Both still need the end of the input. The optional C entry point `framealign_batch_v3` writes a separate, zero-initialized hint array. Pass a null pointer to omit it. The previous interfaces and the safe Rust `align_frames` API keep their existing behavior.
+
 ## Checking the timing of colored graphics
 
 Bridge.10 adds `--guard-chroma` and the equivalent `guard_chroma=1` option on the Rust-backed `framealign` filter. Both are off by default. A moving graphic can change its color between two ticks while the brightness image stays identical. When the two streams appear to be on different ticks, the [shared guard](chroma.rs) can withhold an existing match before measuring quality.

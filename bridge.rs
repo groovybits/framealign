@@ -19,6 +19,9 @@ mod features;
 mod hash;
 mod mean64;
 mod mixture;
+mod neighborhood;
+mod trace;
+pub use trace::GapHint;
 mod overlay;
 mod recovery;
 mod refine;
@@ -77,6 +80,7 @@ fn compare(
     flags: u32,
     out: &mut [Pair],
     annotations: Option<[&mut [SceneMark]; 2]>,
+    hints: Option<&mut [GapHint]>,
 ) -> Result<usize, String> {
     let texture = flags & 2 != 0;
     let relock = flags & 1 != 0;
@@ -112,6 +116,11 @@ fn compare(
     let n = result.map.pairs.len();
     if n > out.len() {
         return Err("pair buffer too small".to_owned());
+    }
+    if let Some(rows) = hints {
+        let found = trace::review(&left, &right, [a, b], &result.map, clocks);
+        rows.fill(GapHint::default());
+        rows[..found.len()].copy_from_slice(&found);
     }
     if let Some([l, r]) = annotations {
         let a = scenes::Input {
@@ -202,6 +211,46 @@ pub unsafe extern "C" fn framealign_batch_v2(
     left_marks: *mut SceneMark,
     right_marks: *mut SceneMark,
 ) -> i32 {
+    // SAFETY: same inputs and output contracts, with no hint buffer.
+    unsafe {
+        framealign_batch_v3(
+            a,
+            na,
+            b,
+            nb,
+            apos,
+            bpos,
+            flags,
+            out,
+            capacity,
+            left_marks,
+            right_marks,
+            std::ptr::null_mut(),
+        )
+    }
+}
+
+/// Optionally collect review-only gap hints. The pair count excludes hints.
+///
+/// # Safety
+/// All framealign_batch_v2 requirements apply. Hints must be null or point to
+/// capacity initialized, aligned, exclusively writable GapHint entries, disjoint
+/// from all other buffers. Stop at the first zero tier or the end of capacity.
+#[no_mangle]
+pub unsafe extern "C" fn framealign_batch_v3(
+    a: *const u8,
+    na: usize,
+    b: *const u8,
+    nb: usize,
+    apos: *const i64,
+    bpos: *const i64,
+    flags: u32,
+    out: *mut Pair,
+    capacity: usize,
+    left_marks: *mut SceneMark,
+    right_marks: *mut SceneMark,
+    hints: *mut GapHint,
+) -> i32 {
     if left_marks.is_null() != right_marks.is_null()
         || a.is_null()
         || b.is_null()
@@ -234,7 +283,10 @@ pub unsafe extern "C" fn framealign_batch_v2(
                 ]
             }
         });
-        compare(left, right, [ca, cb], flags, pairs, marks)
+        // SAFETY: when supplied, capacity is validated and the caller owns this buffer.
+        let hints =
+            (!hints.is_null()).then(|| unsafe { std::slice::from_raw_parts_mut(hints, capacity) });
+        compare(left, right, [ca, cb], flags, pairs, marks, hints)
     });
     match call {
         Ok(Ok(n)) => n as i32,

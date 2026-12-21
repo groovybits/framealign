@@ -7,6 +7,8 @@ pub const MAX_COMPARISONS: usize = 100_000_000;
 
 pub(crate) struct Prepared {
     pub clip: Clip,
+    #[allow(dead_code)]
+    pub thumbnails: Vec<u8>,
     pub colors: Vec<crate::sadd::Color>,
     pub track: Option<crate::chroma::Track>,
 }
@@ -48,6 +50,16 @@ pub(crate) fn read_planes(
 }
 
 pub(crate) fn prepare(input: impl Read, limit: usize, config: Config) -> Result<Prepared, String> {
+    prepare_with_trace(input, limit, config, false)
+}
+
+pub(crate) fn prepare_with_trace(
+    input: impl Read,
+    limit: usize,
+    config: Config,
+    trace: bool,
+) -> Result<Prepared, String> {
+    let mut thumbnails = Vec::new();
     let Config {
         refine,
         color,
@@ -113,6 +125,11 @@ pub(crate) fn prepare(input: impl Read, limit: usize, config: Config) -> Result<
                     .map_err(|e| format!("truncated chroma: {e}"))?;
                 *plane = crate::sadd::reduce(buf);
             }
+            if trace {
+                thumbnails.extend_from_slice(&frame);
+                thumbnails.extend_from_slice(&uv[0]);
+                thumbnails.extend_from_slice(&uv[1]);
+            }
             if let Some(g) = &mut guard {
                 g.push(&frame, &uv);
             }
@@ -126,6 +143,7 @@ pub(crate) fn prepare(input: impl Read, limit: usize, config: Config) -> Result<
         return Err("no video frames were decoded".into());
     }
     Ok(Prepared {
+        thumbnails,
         clip: Clip {
             hashes,
             grids,

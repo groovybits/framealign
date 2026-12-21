@@ -158,7 +158,10 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         context,
         guard_chroma: opts.guard_chroma,
     };
-    let worker = std::thread::spawn(move || features::prepare(frames, MAX_FRAMES, config));
+    let trace = opts.trace_gaps;
+    let limit = if trace { crate::trace::MAX } else { MAX_FRAMES };
+    let worker =
+        std::thread::spawn(move || features::prepare_with_trace(frames, limit, config, trace));
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
