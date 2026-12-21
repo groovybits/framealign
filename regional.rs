@@ -4,6 +4,7 @@
 mod guard;
 mod half_rate;
 mod initial;
+mod multi;
 mod retained;
 mod search;
 mod steady;
@@ -267,7 +268,14 @@ pub fn recover(
     )?;
     report.initial_withheld =
         initial::evaluate(raw, sources.map(|s| s.times), (width, height), fixed, true);
+    report.initial_withheld.extend(multi::evaluate(
+        raw,
+        sources.map(|s| s.times),
+        (width, height),
+        fixed,
+    ));
     report.initial_withheld.sort_unstable();
+    report.initial_withheld.dedup();
     if proposed.is_empty() {
         return Ok(report);
     }

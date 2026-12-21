@@ -6,7 +6,7 @@ Preliminary Rust library and command-line tool for locating corresponding pictur
 
 ## Regional recovery · bridge.14 research
 
-Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/INITIAL.md).
+Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/MULTI.md).
 
 ```sh
 cargo build --release --locked
@@ -28,6 +28,10 @@ When a delivery alternates two source ticks with one, a retained neighbor can le
 On the 16 cadence controls this removed six modified assisted additions while preserving all 80 correct additions. Fifteen modified additions and one ambiguous occurrence remain, in addition to errors already present in the first pass. These are development cases. Inspect the actual pairs before scoring. The internal regional decoder keeps microsecond timestamps to handle fractional start offsets without rounding distinct packets to the same nominal frame tick.
 
 The last stage reviews pairs that were already matched before regional recovery. The original pairs stay in place while searching so their removal cannot introduce a replacement. On locally steady clocks, the review compares motion at three spatial scales in a compact region. Strong color evidence needs a seven-picture window. A faint luma and color signal needs thirteen pictures, with votes on both sides and local noise checks on each vote. The method can miss dispersed motion, cadence changes, luma-only edits and weak mixtures. It remains experimental.
+
+For more dispersed motion, the review also tracks distinct moving regions in a 4×4 grid. It uses a seven-picture window centered on the original match. The two files can have different start times. Relative presentation times map delivered pictures to source pictures, allowing up to two skipped source pictures per step. The source cadence must remain locally steady. A conflict with nearby matches, missing context or too much noise prevents this check from withholding the pair.
+
+At least three tracks must show the same directional imprint with supporting votes before and after the match. This can reject some luma-only or color-only blends. It cannot prove a frame is a blend. Compression may also create a directional error, and a highly compressed genuine blend can look clean. Inspect the exclusions and coverage before drawing quality conclusions.
 
 An excluded pair appears in `regional.initial_withheld` as two zero-based indices. The original distance and `regional_motion` reason appear in `possible_mixtures`, with `possible_mix` gaps on both sides. The Rust library returns the exclusions separately in `regional::Review::initial_withheld`. Callers should apply them after merging any accepted additions.
 
