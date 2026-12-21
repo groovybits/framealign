@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 mod align;
 mod cadence;
+mod chroma_probe;
 mod consensus;
 mod context;
 mod engine;
@@ -491,10 +492,11 @@ fn load(input: &mut impl Read, n: usize, combine: bool) -> Result<Input, String>
     })
 }
 fn main() -> Result<(), String> {
-    let combine = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
-        [] => false,
-        [flag] if flag == "--combine" => true,
-        _ => return Err("Usage: region-probe [--combine]".into()),
+    let (combine, chroma) = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => (false, false),
+        [flag] if flag == "--combine" => (true, false),
+        [flag] if flag == "--chroma" => (true, true),
+        _ => return Err("Usage: region-probe [--combine|--chroma]".into()),
     };
     let mut input = io::stdin().lock();
     let mut out = io::stdout().lock();
@@ -535,7 +537,11 @@ fn main() -> Result<(), String> {
         )?;
         let base = engine::compare(&a.clip, &b.clip, &a.colors, &b.colors, &setup)?.map;
         let samples = combine.then_some((a.samples.as_slice(), b.samples.as_slice()));
-        let proposed = evidence(&a.clip, &b.clip, &a.luma, &b.luma, &base, samples);
+        let proposed = if chroma {
+            chroma_probe::probe(&a, &b, &base)
+        } else {
+            evidence(&a.clip, &b.clip, &a.luma, &b.luma, &base, samples)
+        };
         writeln!(out, "{:?}|{:?}", base.pairs, proposed).map_err(|e| e.to_string())?;
     }
 }
