@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 mod align;
 mod cadence;
+mod chroma;
 mod chroma_probe;
 mod consensus;
 mod context;
@@ -64,31 +65,11 @@ fn tile(k: usize) -> Rect {
 // corresponding pictures. Subtract the spatial mean of each change so a
 // uniform fade won't rank as motion. One frame of lookahead.
 fn active(frames: &[Plane], i: usize) -> u16 {
-    let p = &frames[i];
-    let mut scores = [0i64; 16];
-    for t in [i.saturating_sub(1), (i + 1).min(frames.len() - 1)] {
-        let q = &frames[t];
-        for (k, score) in scores.iter_mut().enumerate() {
-            let (x, y, _, _) = tile(k);
-            let (mut sum, mut sq) = (0, 0);
-            for v in y..y + 8 {
-                for u in x..x + 8 {
-                    let j = 32 * v + u;
-                    let d = i64::from(p[j]) - i64::from(q[j]);
-                    sum += d;
-                    sq += d * d;
-                }
-            }
-            *score = (*score).max(64 * sq - sum * sum);
-        }
-    }
-    let mut order: [usize; 16] = std::array::from_fn(|k| k);
-    order.sort_unstable_by_key(|&k| (std::cmp::Reverse(scores[k]), k));
-    order
-        .into_iter()
-        .take(4)
-        .filter(|&k| scores[k] >= 64 * 64 * 4 * 4)
-        .fold(0, |mask, k| mask | (1 << k))
+    chroma::active([
+        &frames[i.saturating_sub(1)],
+        &frames[i],
+        &frames[(i + 1).min(frames.len() - 1)],
+    ])
 }
 
 // A single high-bandwidth control: 16x16 DCT coefficients rather than
@@ -535,7 +516,7 @@ fn main() -> Result<(), String> {
             usize::from(u16::from_le_bytes([head[2], head[3]])),
             combine,
         )?;
-        let base = engine::compare(&a.clip, &b.clip, &a.colors, &b.colors, &setup)?.map;
+        let base = engine::compare(&a.clip, &b.clip, &a.colors, &b.colors, &setup, None)?.map;
         let samples = combine.then_some((a.samples.as_slice(), b.samples.as_slice()));
         let proposed = if chroma {
             chroma_probe::probe(&a, &b, &base)

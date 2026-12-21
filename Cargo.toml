@@ -1,6 +1,6 @@
 [package]
 name = "framealign"
-version = "0.3.0-alpha.9-bridge.9"
+version = "0.3.0-alpha.9-bridge.10"
 edition = "2021"
 rust-version = "1.75"
 description = "Find defensible frame correspondences between two short videos"

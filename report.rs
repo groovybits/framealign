@@ -46,6 +46,9 @@ pub fn json(
     } else {
         format!(r#","window":{},"search":{}"#, opts.radius, opts.search)
     };
+    if opts.guard_chroma {
+        bounds.push_str(r#","guard_chroma":true"#);
+    }
     if opts.guard_replays {
         bounds.push_str(r#","guard_replays":true"#);
     }

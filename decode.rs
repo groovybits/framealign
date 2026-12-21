@@ -1,6 +1,9 @@
+#[cfg(test)]
 use crate::features::read_planes;
+use crate::features::{self, Prepared};
 #[cfg(test)]
 use crate::hash::SIDE;
+#[cfg(test)]
 use crate::refine::Clip;
 use std::env;
 use std::ffi::OsString;
@@ -19,7 +22,7 @@ fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, Str
     Ok(read_planes(input, limit, refine, false, false, false, false)?.0)
 }
 
-type ResultClip = (Clip, crate::timing::Timing, Vec<crate::sadd::Color>);
+type ResultClip = (Prepared, crate::timing::Timing);
 use crate::source::Kind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -83,7 +86,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     if let Some(range) = opts.ranges[index] {
         chain.push(format!("setparams=range={range}"));
     }
-    let color = opts.sadd || opts.scenes || opts.guard_replays;
+    let color = opts.sadd || opts.scenes || opts.guard_replays || opts.guard_chroma;
     let mean64 = opts.mean64;
     let layout = if color {
         "split=2[grayin][colorin];[grayin]scale=32:32:flags=area,format=gray[yl];[colorin]scale=32:32:flags=area,format=yuv444p,extractplanes=u+v[cb][cr];[yl][cb][cr]vstack=inputs=3"
@@ -147,9 +150,15 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let reader = std::thread::spawn(move || crate::timing::collect(log, MAX_FRAMES));
     let texture = opts.texture;
     let context = opts.context;
-    let worker = std::thread::spawn(move || {
-        read_planes(frames, MAX_FRAMES, refine, color, mean64, texture, context)
-    });
+    let config = features::Config {
+        refine,
+        color,
+        mean64,
+        texture,
+        context,
+        guard_chroma: opts.guard_chroma,
+    };
+    let worker = std::thread::spawn(move || features::prepare(frames, MAX_FRAMES, config));
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -191,7 +200,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         };
         return Err(format!("failed decoding {label} ({status}) {note}"));
     }
-    Ok((hashes.0, timing, hashes.1))
+    Ok((hashes, timing))
 }
 
 #[cfg(test)]

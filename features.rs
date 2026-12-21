@@ -5,6 +5,24 @@ use std::io::{self, BufReader, Read};
 
 pub const MAX_COMPARISONS: usize = 100_000_000;
 
+pub(crate) struct Prepared {
+    pub clip: Clip,
+    pub colors: Vec<crate::sadd::Color>,
+    pub track: Option<crate::chroma::Track>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Config {
+    pub refine: bool,
+    pub color: bool,
+    pub mean64: bool,
+    pub texture: bool,
+    pub context: bool,
+    pub guard_chroma: bool,
+}
+
+// Historical offline probes and test fixtures have no scoring guard.
+#[allow(dead_code)]
 pub(crate) fn read_planes(
     input: impl Read,
     limit: usize,
@@ -14,6 +32,31 @@ pub(crate) fn read_planes(
     texture: bool,
     context: bool,
 ) -> Result<(Clip, Vec<crate::sadd::Color>), String> {
+    let result = prepare(
+        input,
+        limit,
+        Config {
+            refine,
+            color,
+            mean64,
+            texture,
+            context,
+            guard_chroma: false,
+        },
+    )?;
+    Ok((result.clip, result.colors))
+}
+
+pub(crate) fn prepare(input: impl Read, limit: usize, config: Config) -> Result<Prepared, String> {
+    let Config {
+        refine,
+        color,
+        mean64,
+        texture,
+        context,
+        guard_chroma,
+    } = config;
+    let mut guard = guard_chroma.then(crate::chroma::Builder::new);
     let mut colors = Vec::new();
     let hasher = Hasher::new();
     let mean = mean64.then(crate::mean64::Mean64::new);
@@ -60,15 +103,18 @@ pub(crate) fn read_planes(
                 .unwrap_or_else(|| mean.as_ref().expect("texture requires mean64").raw(&frame));
             raw.push(hash);
         }
-        if color {
+        if color || guard_chroma {
             let mut sample = [[0u8; 64]; 3];
             sample[0] = crate::sadd::reduce(&frame);
-            for plane in &mut sample[1..] {
-                let mut buf = [0u8; SIDE * SIDE];
+            let mut uv = [[0u8; SIDE * SIDE]; 2];
+            for (plane, buf) in sample[1..].iter_mut().zip(&mut uv) {
                 input
-                    .read_exact(&mut buf)
+                    .read_exact(buf)
                     .map_err(|e| format!("truncated chroma: {e}"))?;
-                *plane = crate::sadd::reduce(&buf);
+                *plane = crate::sadd::reduce(buf);
+            }
+            if let Some(g) = &mut guard {
+                g.push(&frame, &uv);
             }
             colors.push(sample);
         }
@@ -79,13 +125,14 @@ pub(crate) fn read_planes(
     if hashes.is_empty() {
         return Err("no video frames were decoded".into());
     }
-    Ok((
-        Clip {
+    Ok(Prepared {
+        clip: Clip {
             hashes,
             grids,
             raw,
             traces,
         },
         colors,
-    ))
+        track: guard.map(crate::chroma::Builder::finish),
+    })
 }

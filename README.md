@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.9-bridge.8
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.9-bridge.10
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -12,7 +12,7 @@ The main branch is the current research baseline. Check the results and known fa
 
 ## Shared matcher experiment
 
-[Screen replays before scoring](FFMPEG.md#screening-replays-before-scoring) · [Mark cuts and recurring shots](SCENES.md) · [Offline scene viewer](SceneOverview.html)
+[Check the timing of colored graphics](FFMPEG.md#checking-the-timing-of-colored-graphics) · [Screen replays before scoring](FFMPEG.md#screening-replays-before-scoring) · [Mark cuts and recurring shots](SCENES.md) · [Offline scene viewer](SceneOverview.html)
 
 [Build and test the FFmpeg bridge](FFMPEG.md). This branch adds optional distant recovery and cadence evidence to the standalone matcher and the two-output FFmpeg filter.
 

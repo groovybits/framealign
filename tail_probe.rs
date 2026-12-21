@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 mod align;
 mod cadence;
+mod chroma;
 mod consensus;
 mod context;
 mod engine;
@@ -213,7 +214,7 @@ fn main() -> Result<(), String> {
             &mut input,
             usize::from(u16::from_le_bytes([head[2], head[3]])),
         )?;
-        let base = engine::compare(&a, &b, &x, &y, &setup)?.map;
+        let base = engine::compare(&a, &b, &x, &y, &setup, None)?.map;
         let proposed = candidates(&a, &b, &x, &y, &base);
         writeln!(out, "{:?}|{:?}", base.pairs, proposed).map_err(|e| e.to_string())?;
     }

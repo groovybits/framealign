@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 mod align;
 mod cadence;
+mod chroma;
 mod consensus;
 mod context;
 mod engine;
@@ -73,8 +74,16 @@ fn compare(
 ) -> Result<usize, String> {
     let texture = flags & 2 != 0;
     let relock = flags & 1 != 0;
-    let (left, lc) = features::read_planes(a, LIMIT, true, true, true, texture, flags & 8 != 0)?;
-    let (right, rc) = features::read_planes(b, LIMIT, true, true, true, texture, flags & 8 != 0)?;
+    let config = features::Config {
+        refine: true,
+        color: true,
+        mean64: true,
+        texture,
+        context: flags & 8 != 0,
+        guard_chroma: flags & 32 != 0,
+    };
+    let left = features::prepare(a, LIMIT, config)?;
+    let right = features::prepare(b, LIMIT, config)?;
     // Same profile as --phash mean64 --temporal --sadd --check-mixes --recover-overlays.
     let tuning = engine::Tuning {
         distance: 8,
@@ -93,19 +102,19 @@ fn compare(
         check_mixes: true,
         recover_overlays: true,
     };
-    let result = engine::compare(&left, &right, &lc, &rc, &tuning)?;
+    let result = engine::compare_prepared(&left, &right, &tuning)?;
     let n = result.map.pairs.len();
     if n > out.len() {
         return Err("pair buffer too small".to_owned());
     }
     if let Some([l, r]) = annotations {
         let a = scenes::Input {
-            hashes: &left.hashes,
-            colors: &lc,
+            hashes: &left.clip.hashes,
+            colors: &left.colors,
         };
         let b = scenes::Input {
-            hashes: &right.hashes,
-            colors: &rc,
+            hashes: &right.clip.hashes,
+            colors: &right.colors,
         };
         let (mut x, mut y) = (a.shots(), b.shots());
         scenes::link(a, &mut x, b, &mut y);
@@ -129,6 +138,7 @@ fn compare(
 /// Return the pair count or a negative error. An empty map is valid.
 /// Flags are bit 0 for distant recovery, bit 1 for texture and bit 2 for
 /// the additional blend guard. Bit 3 enables before/after checks. Bit 4 screens replayed runs.
+/// Bit 5 screens persistent motion conflicts in chroma.
 ///
 /// # Safety
 /// Each non-null input points to count * 3072 initialized bytes. Frames contain
@@ -192,7 +202,7 @@ pub unsafe extern "C" fn framealign_batch_v2(
         || out.is_null()
         || apos.is_null()
         || bpos.is_null()
-        || flags > 31
+        || flags > 63
         || na == 0
         || nb == 0
         || na > LIMIT
@@ -224,5 +234,33 @@ pub unsafe extern "C" fn framealign_batch_v2(
         Ok(Ok(n)) => n as i32,
         Ok(Err(_)) => -2,
         Err(_) => -3,
+    }
+}
+
+#[cfg(test)]
+mod bridge_tests {
+    use super::*;
+    #[test]
+    fn flags_accept_the_chroma_bit_and_reject_unassigned_bits() {
+        let buf = [128; STRIDE];
+        let pts = [0];
+        let mut pair = Pair::default();
+        for (flags, expected) in [(0, 0), (31, 0), (32, 0), (63, 0), (64, -1), (u32::MAX, -1)] {
+            // SAFETY: Both inputs are initialized single-picture buffers.
+            let count = unsafe {
+                framealign_batch_v1(
+                    buf.as_ptr(),
+                    1,
+                    buf.as_ptr(),
+                    1,
+                    pts.as_ptr(),
+                    pts.as_ptr(),
+                    flags,
+                    &mut pair,
+                    1,
+                )
+            };
+            assert_eq!(count, expected);
+        }
     }
 }

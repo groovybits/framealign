@@ -9,6 +9,24 @@ python3 motion.py target/release/framealign --generate demo
 target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays --relock demo/reference.mkv demo/edited.mp4 -o shared-map.json
 ```
 
+## Checking the timing of colored graphics
+
+Bridge.10 adds `--guard-chroma` and the equivalent `guard_chroma=1` option on the Rust-backed `framealign` filter. Both are off by default. A moving graphic can change its color between two ticks while the brightness image stays identical. When the two streams appear to be on different ticks, the [shared guard](chroma.rs) can withhold an existing match before measuring quality.
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
+  --relock --texture --blend-guard --context --guard-replays --guard-chroma reference.mkv candidate.mkv
+"$FF" -i reference.mkv -i candidate.mkv -filter_complex \
+  '[0:v][1:v]framealign=relock=1:texture=1:blend_guard=1:context=1:guard_replays=1:guard_chroma=1[r][c];[c][r]ssim=stats_file=ssim.txt[out]' \
+  -map '[out]' -f null -
+```
+
+The CLI marks both withheld positions as `chroma_conflict`. The filter emits only the remaining pairs. Matched steps, recovery lists and quality inputs follow that final map. A warning gives no replacement index. Independently timed graphics can also be intentional, so compare the maps with and without this check when the underlying program is the target.
+
+The reader keeps two previous thumbnails and up to eight selected color tiles per picture. This adds storage proportional to clip length when enabled. Three consecutive votes need five decoded positions. At least the first and last two positions are outside the check. Brief conflicts, slow movement, blends, large spatial offsets and unrelated material can still fool the matcher. The FFmpeg path is still a bounded batch comparison.
+
+See the [generated controls, limitations and independent recount](https://github.com/groovybits/ffmpeg-phalign/blob/research/rust-bridge/CHROMA-GUARD.md). The former recovery proposals remain in the separate diagnostic.
+
 ## Screening replays before scoring
 
 Bridge.9 adds `--guard-replays` in the CLI and `guard_replays=1` on the Rust-backed FFmpeg `framealign` filter. Rebuild both parts together. The native `phalign` filter and existing defaults are unchanged.

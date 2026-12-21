@@ -29,12 +29,33 @@ pub struct Outcome {
     pub review: Option<mixture::Review>,
 }
 
+pub(crate) fn compare_prepared(
+    left: &features::Prepared,
+    right: &features::Prepared,
+    opts: &Tuning,
+) -> Result<Outcome, String> {
+    let guard = match (&left.track, &right.track) {
+        (Some(a), Some(b)) => Some((a, b)),
+        (None, None) => None,
+        _ => return Err("chroma guard requires both tracks".into()),
+    };
+    compare(
+        &left.clip,
+        &right.clip,
+        &left.colors,
+        &right.colors,
+        opts,
+        guard,
+    )
+}
+
 pub fn compare(
     first: &refine::Clip,
     second: &refine::Clip,
     lc: &[sadd::Color],
     rc: &[sadd::Color],
     opts: &Tuning,
+    guard: Option<(&crate::chroma::Track, &crate::chroma::Track)>,
 ) -> Result<Outcome, String> {
     if opts.global
         && first.hashes.len().saturating_mul(second.hashes.len()) > features::MAX_COMPARISONS
@@ -136,7 +157,10 @@ pub fn compare(
     if opts.guard_replays && !a.pairs.is_empty() {
         crate::replay::screen(first, second, lc, rc, &mut a);
     }
-    if opts.check_mixes || opts.guard_replays {
+    if let Some((left, right)) = guard {
+        crate::chroma::screen(left, right, &mut a);
+    }
+    if opts.check_mixes || opts.guard_replays || guard.is_some() {
         for list in [&mut context, &mut picked, &mut recovered, &mut detail] {
             list.retain(|&i| a.left[i] == align::Reason::Matched);
         }

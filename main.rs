@@ -1,5 +1,6 @@
 mod align;
 mod cadence;
+mod chroma;
 mod consensus;
 mod context;
 mod decode;
@@ -51,6 +52,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --blend-guard       Review persistent fractional offsets (requires --check-mixes)
   --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
   --relock            Seek distant matching sequences and report timed steps
+  --guard-chroma      Withhold persistent color timing conflicts (experimental)
   --guard-replays     Withhold pairs with competing runs in either input
   --scenes            Report hard cuts and repeat candidates without changing pairs
   --sadd              Measure luma and chroma changes and test color ties
@@ -101,6 +103,7 @@ struct Options {
     sadd: bool,
     scenes: bool,
     guard_replays: bool,
+    guard_chroma: bool,
     single: bool,
     mean64: bool,
     check_mixes: bool,
@@ -144,6 +147,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut sadd = false;
     let mut scenes = false;
     let mut guard_replays = false;
+    let mut guard_chroma = false;
     let mut mean64 = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
@@ -204,6 +208,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--check-mixes") => check_mixes = true,
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
+            Some("--guard-chroma") => guard_chroma = true,
             Some("--guard-replays") => guard_replays = true,
             Some("--scenes") => scenes = true,
             Some("--phash") => {
@@ -305,6 +310,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         }
         timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
     }
+    if guard_chroma && (single || !refine) {
+        return Err("--guard-chroma requires two inputs with thumbnails".into());
+    }
     if guard_replays && (single || !refine) {
         return Err("--guard-replays requires two inputs with thumbnails".into());
     }
@@ -359,6 +367,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         sadd,
         scenes,
         guard_replays,
+        guard_chroma,
         single,
         mean64,
         check_mixes,
@@ -382,7 +391,7 @@ fn compute(opts: Options) -> Result<u8, String> {
         }
     }
     if opts.single {
-        let (clip, clock, colors) = decode::single(&opts)?;
+        let (features::Prepared { clip, colors, .. }, clock) = decode::single(&opts)?;
         let n = clip.hashes.len();
         let view = scenes::report(
             scenes::Input {
@@ -401,7 +410,7 @@ fn compute(opts: Options) -> Result<u8, String> {
         )?;
         return Ok(0);
     }
-    let ((first, lclock, lc), (second, rclock, rc)) = decode::both(&opts)?;
+    let ((left, lclock), (right, rclock)) = decode::both(&opts)?;
     let tuning = engine::Tuning {
         distance: opts.distance,
         margin: opts.margin,
@@ -427,7 +436,17 @@ fn compute(opts: Options) -> Result<u8, String> {
         picked,
         overlay,
         review,
-    } = engine::compare(&first, &second, &lc, &rc, &tuning)?;
+    } = engine::compare_prepared(&left, &right, &tuning)?;
+    let features::Prepared {
+        clip: first,
+        colors: lc,
+        ..
+    } = left;
+    let features::Prepared {
+        clip: second,
+        colors: rc,
+        ..
+    } = right;
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
     if opts.sadd {
         sadd::append(&mut data, &lc, &rc, &a, &picked);
@@ -587,6 +606,8 @@ mod tests {
             "--temporal --global a b",
             "--texture a b",
             "--guard-replays --hash-only a b",
+            "--guard-chroma --hash-only a b",
+            "--guard-chroma --scenes a",
             "--guard-replays --scenes a",
             "--context a b",
             "--context --temporal a b",
