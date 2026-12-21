@@ -6,7 +6,7 @@ Preliminary Rust library and command-line tool for locating corresponding pictur
 
 ## Regional recovery · bridge.14 research
 
-Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/CADENCE-RC.md).
+Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/RETAINED.md).
 
 ```sh
 cargo build --release --locked
@@ -23,9 +23,11 @@ The regional pass needs three nearby transitions on the locked path. Each transi
 
 Two cadence checks can restore an otherwise withheld proposal. At a steady rate, the nearest first-pass pairs must bracket the candidate within eight frames on each side at the same index offset. Seven pictures provide motion evidence at native resolution and in 2×2 luma averages. At a constant 2:1 conversion, at least four first-pass pairs must agree on the same sampling phase. Nine positions on the slower deck are checked against intervening fast pictures. The support radius can span 128 fast pictures in this case. Neither check expands the search or bypasses replay, detail or prior conflict checks.
 
-A local blend can survive these checks, especially when the rest of the picture is unchanged. On the independent 16-case stress test, assisted recovery accepted 21 modified pictures and one ambiguous occurrence in both research builds. Treat these results as experimental and inspect the actual pairs before scoring.
+When a delivery alternates two source ticks with one, a retained neighbor can leave a faint trace in the proposed picture. A third check follows the moving color samples over seven delivered pictures. It requires local agreement between brightness and both color channels, a reliable correspondence at the neighboring picture and consistent motion on each side. A veto increments the temporal phase count. It never replaces an existing first-pass decision.
 
-The JSON `regional` object lists the accepted additions as zero-based index pairs, along with the mode, acoustic anchor count and replay, motion support, detail, temporal phase and prior veto counts. Final pairs, distances, step sizes and gaps describe the resulting map. A high count of accepted pairs does not establish accuracy. The pass deliberately preserves all previous matches, including any prior errors. Inspect repeats and modifications before using scores.
+On the 16 cadence controls this removed six modified assisted additions while preserving all 80 correct additions. Fifteen modified additions and one ambiguous occurrence remain, in addition to errors already present in the first pass. These are development cases. Inspect the actual pairs before scoring. The internal regional decoder keeps microsecond timestamps to handle fractional start offsets without rounding distinct packets to the same nominal frame tick.
+
+The JSON `regional` object lists the accepted additions as zero-based index pairs, along with the mode, acoustic anchor count and replay, motion support, detail, temporal phase and prior veto counts. Final pairs, distances, step sizes and gaps describe the resulting map. A high count of accepted pairs does not establish accuracy. The pass preserves the first-pass map, including any errors in it. Inspect repeats and modifications before using scores.
 
 Use two constant-size, equal, even, limited-range 8-bit YUV420p inputs with strictly increasing timestamps. Each dimension must be at least 32. Each input is limited to 2,048 pictures and 134,217,728 decoded pixels, whichever comes first. Use separate short excerpts at HD resolutions. The CLI decodes full pictures and thumbnails together using FFmpeg's Y4M and stacking filters. Set `FRAMEALIGN_FFMPEG` to the paired build as needed. Decoded frames remain in memory for this pass. It is unsuitable for live streams, playlists and pipes.
 

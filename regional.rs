@@ -3,6 +3,7 @@
 //! one guess. It cannot bypass the reciprocal picture or replay tests.
 mod guard;
 mod half_rate;
+mod retained;
 mod search;
 mod steady;
 use crate::{audio, fingerprints, mean64::Mean64, GapHint, Pair, SceneMark, LIMIT, STRIDE};
@@ -311,6 +312,10 @@ pub fn recover(
             && !half_ok()
             && !steady::corroborated(raw, times, (width, height), fixed, i, j)
         {
+            report.phase_conflicts.push((i, j));
+            continue;
+        }
+        if retained::conflict(raw, times, (width, height), i, j) {
             report.phase_conflicts.push((i, j));
             continue;
         }
