@@ -8,6 +8,14 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Aligning video before VMAF
+
+[Release with video and inputs](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) · [FFmpeg commands](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md) · [Run the test](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/vmaf_demo.py) · [Frame map](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/vmaf-frames.csv) · [Scores](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/vmaf-summary.json)
+
+Christi Kennedy at Ensomnia Labs published [framealign 0.3.0-alpha.9-bridge.10](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.10) and [ffmpeg-phalign 0.1.0-alpha.2](https://crates.io/crates/ffmpeg-phalign/0.1.0-alpha.2). A fresh registry consumer matched the standalone CLI and the Rust filter on the 119-pair test. All 12 graph runs passed, including native PHAlign and both input orders.
+
+The PHAlign 0.1.0-alpha.3 source preview adds a second, six-second test with a cut, eight missing pictures and two black inserts of four pictures each. Both filters found 136/136 shared pictures, with zero wrong pairs in both orders. Mean VMAF was 42.33 on all 144 timestamp pairs, 44.80 on the 136 surviving delivery frames by timestamp and 98.12 on those same pictures after alignment. Every aligned score agreed with the independent edit list. This release changes the demonstration and verification, leaving the matching rules unchanged.
+
 ### Preliminary Rust packages
 
 [FrameAlign 0.3.0-alpha.9-bridge.10](https://github.com/groovybits/framealign/blob/f10a966443c61954730ba9eaac0fd1299277be08/CRATE.md) packages the standalone CLI and a Rust library under LGPL-2.1-or-later. The library accepts decoded thumbnails and timestamps for up to 2,048 pictures per input. [ffmpeg-phalign 0.1.0-alpha.2](https://github.com/groovybits/ffmpeg-phalign/blob/ef7ade0374f5eaa40db005c3d20a4abaebd1a085/CRATE.md) builds filter graphs and reads the resulting pairs.
@@ -372,3 +380,20 @@ python3 -B phase_edges.py target/release/framealign --json run-edges.json
 The shared filter waits for both inputs to end. It accepts fixed-size, limited-range 8-bit YUV420P and limits each input to 2,048 frames, with 268,435,456 pixels across both inputs. Its output clock enumerates pairs at the reference rate. Use the original input timestamps for timing analysis. An observed sampling pattern cannot establish picture identity or audio synchronization.
 
 For future tests, report missing matches alongside wrong identities and ambiguous copies. Keep footage with no shared frames, repeated sequences, blends and changes of speed in the controls. Review the selected source pairs before using PSNR, SSIM or VMAF to assess an encode.
+
+### December 20 documentation and test history
+
+- [`9087b64`](https://github.com/groovybits/framealign/commit/9087b645de534f83dd8dae6b836111f9b78440b4) Document the preliminary library, CLI license and shared package test
+- [`7f7630c`](https://github.com/groovybits/framealign/commit/7f7630cad98f93b8aced17bfc9134f12d8392d9f) Link the blend quality comparison and repeated brightness tests
+- [`7ef4cab`](https://github.com/groovybits/framealign/commit/7ef4cabad52524b94bf7643b79aae7e06d5a2748) Link the short-gap recovery study and compressed video evidence
+- [`daca7c7`](https://github.com/groovybits/framealign/commit/daca7c7367e8479fe576242d0e3bce6932d55065) Document bridge.10 color timing results and link the reproducible comparison
+- [`495c4d7`](https://github.com/groovybits/framealign/commit/495c4d797236a7b16dad52cf5eed3cd62022d9f6) Link the chroma motion study and its single-plane limits
+- [`66c735a`](https://github.com/groovybits/framealign/commit/66c735a055a3938b6b75c9c55b66e4a6b9f21320) Link color and combined fingerprint results with their limits
+- [`0cadf21`](https://github.com/groovybits/framealign/commit/0cadf218b6e1b5021d2efe4bdf35dd5098fa9d63) Link the regional fingerprint study and reproducible edit maps
+- [`5894fde`](https://github.com/groovybits/framealign/commit/5894fdee51c443b01f2a7b82f466b48136b02677) Link the tail recovery study and its decoded controls
+- [`749abcc`](https://github.com/groovybits/framealign/commit/749abcc81fb55d973eddb8be6df68c0084310e91) Link the local delay diagnostic, generated blend controls and limits
+- [`4f334ac`](https://github.com/groovybits/framealign/commit/4f334ac7bb76c5f8b3815af159852c34b08c7148) Link mixed-cadence measurements, limitations and reproducible tests
+- [`bf8ee69`](https://github.com/groovybits/framealign/commit/bf8ee699f1411237f7bc55db8523723df39ad31d) Link bridge.9, replay accuracy results and reproducible tests
+- [`6cfc87d`](https://github.com/groovybits/framealign/commit/6cfc87da79573af7f4fb55d5186007b37f5d40e0) Link the two-edit timing study and its generated controls
+- [`0458d37`](https://github.com/groovybits/framealign/commit/0458d3726526ec1f3bab57dc3081a607596c0ccb) Index the bridge.8 scene tests and document the alternating-frame control
+- [`f3f4ddf`](https://github.com/groovybits/framealign/commit/f3f4ddfefcaad31c474a160298f42a1f44caf737) Record cut location findings and alignment regressions

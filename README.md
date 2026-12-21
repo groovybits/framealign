@@ -20,6 +20,22 @@ For the shared Rust matcher, use the [bridge.10 source tag](https://github.com/g
 
 [Replay test and results](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · The optional replay check withholds ambiguous occurrences before quality scoring.
 
+## Cargo and the VMAF demo
+
+Install the standalone CLI from [framealign 0.3.0-alpha.9-bridge.10](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.10). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
+
+```sh
+cargo install framealign --version '=0.3.0-alpha.9-bridge.10' --locked --root ./demo-tools
+```
+
+```toml
+[dependencies]
+framealign = "=0.3.0-alpha.9-bridge.10"
+ffmpeg-phalign = "=0.1.0-alpha.2"
+```
+
+[ffmpeg-phalign 0.1.0-alpha.2](https://crates.io/crates/ffmpeg-phalign/0.1.0-alpha.2) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
+
 ## Run the five-second demo
 
 The build needs Rust 1.75 or newer and no external crates. I tested with Rust 1.100.1 and FFmpeg 9.0.1 on Apple silicon. The demo needs Python 3.10+ and FFmpeg on `PATH` with FFV1, libx264 and the `testsrc2` source. Run the commands from the repository root. `motion.py` creates a new `demo` directory with both videos and two JSON reports. It requires no existing media.
