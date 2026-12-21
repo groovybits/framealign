@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Screening color timing conflicts in bridge.10
+
+[Source tag](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.10) · [Rust check](https://github.com/groovybits/framealign/blob/b69a9d5f463921c512003643d6dd0f3ef166b40c/chroma.rs) · [Paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/BRIDGE.md) · [Study and test commands](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/CHROMA-GUARD.md) · [Generated maps](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/chroma-guard.json) · [Independent recount](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/verify_chroma_guard.py)
+
+Enable `--guard-chroma` or `guard_chroma=1` to withhold persistent color timing conflicts before scoring. Across the previous 168 comparisons the check removed 471 of 3,024 wrong pairs, including 231 of 253 when a single color plane moved. Another 30 compressed comparisons covered moving graphics and spatial offsets. Across all 198, wrong pairs fell from 3,408 to 2,577, retaining all 3,707 correct pairs and 78 ambiguous copies. Both settings missed 3,137 of 6,844 eligible pairs. All changes came from 14 opposite-tick cases. Both input orders and both Rust paths agreed. Native PHAlign and the default settings are unchanged.
+
 ### Checking color motion independently of brightness
 
 [Study and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/CHROMA-MOTION.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/52783355dc7aedee23a2734f37d8cbb44c342a91/chroma_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/test_chroma_motion.py) · [Votes and maps](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/chroma-motion.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/verify_chroma_motion.py)

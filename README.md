@@ -12,7 +12,9 @@ I check the pairs before comparing two encodes. In the demo, both videos have 12
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
 
-For the shared Rust matcher, use the [bridge.9 source prerelease](https://github.com/groovybits/framealign/releases/tag/v0.3.0-alpha.9-bridge.9) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
+For the shared Rust matcher, use the [bridge.10 source tag](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.10) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
+
+[Color timing study and test commands](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/CHROMA-GUARD.md) · The optional guard withheld 831 wrong pairs while keeping all 3,707 correct pairs on 198 generated stress comparisons.
 
 [Replay test and results](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · The optional replay check withholds ambiguous occurrences before quality scoring.
 
