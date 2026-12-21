@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 21, 2026 · Picture normalization and motion review
+
+* [Research results and reproduction](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/normalize) for the [shared matcher](https://github.com/groovybits/framealign/tree/844be3054c88c192d7593930e04b31f2d048f723) and [FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/tree/c043a76e26b304135cf944eb980d7fbb48a1428f). On 216 picture-only evaluation comparisons, unique recovery rose from 8,028 to 8,310 of 18,936. Every prior pair remained and all 282 additions were correct. The separate motion regression restored seven clean pictures and kept two mixtures out. Opt-in research only. Beta 2 is unchanged.
+
 ## December 21, 2026 · Conditional recovery and sound evaluation
 
 **[Ensomnia Labs Beta 1](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.1)** · [Native build and commands](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.1/RELEASE.md#recover-pairs-in-completed-files) · [Frozen A/V research](https://github.com/groovybits/ffmpeg-phalign/blob/ff44b10ac50e455a1063efc868adc112aa92d015/crate-test/BETA-AV.md)
