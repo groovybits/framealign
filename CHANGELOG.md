@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 21, 2026 · Checking accepted frames at a deletion
+
+* The [Rust research branch](https://github.com/groovybits/framealign/tree/7aed69bedfb1dadb0d930bfd1f3624b8c7aa4966) now checks original matches beside a single deletion after merging regional additions. The whole picture, detailed pixels and opposite quadrants must agree on the contributing neighbor. [Paired results and tests](https://github.com/groovybits/ffmpeg-phalign/tree/b45126ead8b724d55dc955d89d841cf19bf1cda9/benchmark/experiments/locked/) show 17 of 20 earlier errors withheld and 3 of 6 in new comparisons, with all correct positions retained. Beta 2 is unchanged.
+
 ## December 21, 2026 · Edge softness and deletion boundaries
 
 * [Study and runnable checks](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/edges/) for the [Rust matcher](https://github.com/groovybits/framealign/tree/1129b93bf69688ea970d2f8f394c049558c925e1) and [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/3eeac912ebaf5682336e397498dbd1b99cf75cf1). Checking a wider area around edges and separating the three neighbors at a splice recovered five more pairs on NTSC Bus and three on the PAL variant. Both endpoints of the deletion returned. The 36 cut tests retained three pre-existing false matches. These targeted results apply to opt-in research builds. Beta 2 is unchanged.
