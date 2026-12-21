@@ -175,7 +175,8 @@ fn track(rows: &[&Map; 7], start: usize, c: usize, d: usize) -> bool {
 }
 // Test luma, paired chroma, then combined evidence in either direction.
 // Cap scene activity and noise to reduce votes from codec artifacts.
-fn screen(rows: &[&Map; 7]) -> bool {
+fn screen(rows: &[&Map; 7]) -> u8 {
+    let mut mask = 0;
     for c in 0..3 {
         for d in 0..2 {
             let mut active = 0;
@@ -224,12 +225,13 @@ fn screen(rows: &[&Map; 7]) -> bool {
                     .iter()
                     .any(|&j| rows[3][i].distance(rows[3][j]) >= 240 * 240)
                 {
-                    return true;
+                    mask |= 1 << (2 * c + d);
+                    break;
                 }
             }
         }
     }
-    false
+    mask
 }
 
 // Center the clocks on this lock. A delivery can drop up to two frames
@@ -284,6 +286,33 @@ fn anchored(locks: &[(usize, usize)], a: usize, q: usize, map: [usize; 7]) -> bo
     left && right
 }
 
+// Even a clean center can show coherent prediction errors on several tracks.
+// Require the same plane test, donor direction and source deck to agree at
+// a majority of the seven pictures, with locks on both sides. Never use a replacement
+// or an inferred pair as a supporting center. Bits are independent hypotheses.
+fn sustained(
+    hits: &std::collections::BTreeMap<(usize, usize), u8>,
+    map: [usize; 7],
+    q: usize,
+) -> bool {
+    let center = hits[&(map[3], q)];
+    // A bit in both masks appears at least twice in that half-window.
+    let support = |indices: std::ops::Range<usize>| {
+        let mut seen = 0;
+        let mut repeated = 0;
+        for r in indices {
+            if let Some(&bits) = hits.get(&(map[r], q - 3 + r)) {
+                repeated |= seen & bits;
+                seen |= bits;
+            }
+        }
+        (seen, repeated)
+    };
+    let (left, two_left) = support(0..3);
+    let (right, two_right) = support(4..7);
+    center & left & right & (two_left | two_right) != 0
+}
+
 // Dimensions, sorted clocks, one-to-one locks and buffer sizes were
 // validated by the caller. Cache by actual source and delivery indices.
 pub(super) fn evaluate(
@@ -297,7 +326,8 @@ pub(super) fn evaluate(
     let frame = |k: usize, t: usize| &raw[k][stride * t..stride * (t + 1)];
     let locks = fixed;
     let mut cache = BTreeMap::new();
-    let mut rejected = Vec::new();
+    let mut hits = [BTreeMap::new(), BTreeMap::new()];
+    let mut suspects = Vec::new();
     for &(i, j) in locks {
         for (a, p, q) in [(0, i, j), (1, j, i)] {
             let Some(indices) = window(times[a], times[1 - a], p, q) else {
@@ -321,10 +351,17 @@ pub(super) fn evaluate(
                     )
                 });
             }
-            if screen(&std::array::from_fn::<_, 7, _>(|k| &rows[k])) {
-                rejected.push((i, j));
-                break;
+            let mask = screen(&std::array::from_fn::<_, 7, _>(|k| &rows[k]));
+            if mask != 0 {
+                hits[a].insert((p, q), mask);
+                suspects.push(((i, j), a, indices, q));
             }
+        }
+    }
+    let mut rejected = Vec::new();
+    for (pair, a, indices, q) in suspects {
+        if rejected.last() != Some(&pair) && sustained(&hits[a], indices, q) {
+            rejected.push(pair);
         }
     }
     rejected
@@ -363,7 +400,7 @@ mod tests {
                 tile.donor[1][0] = 550;
             }
         }
-        let decide = |maps: &[Map; 7]| screen(&std::array::from_fn::<_, 7, _>(|k| &maps[k]));
+        let decide = |maps: &[Map; 7]| screen(&std::array::from_fn::<_, 7, _>(|k| &maps[k])) != 0;
         assert!(decide(&frames));
         let mut clean = frames;
         clean[3][0].rate[0] = 0;
@@ -375,5 +412,27 @@ mod tests {
         assert!(!decide(&coalesced));
         frames[0..3].fill([Tile::default(); CELLS]);
         assert!(!decide(&frames));
+    }
+
+    #[test]
+    fn require_separate_locks_with_the_same_hypothesis() {
+        use std::collections::BTreeMap;
+        let map = [2, 3, 5, 6, 8, 9, 11];
+        let mut hits = BTreeMap::from([((6, 3), 3)]);
+        assert!(!sustained(&hits, map, 3));
+        hits.insert((8, 4), 1);
+        hits.insert((9, 5), 2);
+        assert!(!sustained(&hits, map, 3));
+        hits.insert((4, 1), 1);
+        assert!(!sustained(&hits, map, 3));
+        hits.insert((3, 1), 5);
+        assert!(!sustained(&hits, map, 3));
+        hits.insert((11, 6), 1);
+        assert!(sustained(&hits, map, 3));
+        hits.remove(&(3, 1));
+        assert!(!sustained(&hits, map, 3));
+        hits.insert((2, 0), 2);
+        hits.insert((5, 2), 6);
+        assert!(sustained(&hits, map, 3));
     }
 }
