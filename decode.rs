@@ -139,6 +139,12 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         "-threads:v",
         "1",
     ]);
+    if regional {
+        // A fractional start can round two distinct PTS to one wrapped
+        // packet at the nominal frame rate. Keep the microsecond clock
+        // through the private Y4M pipe. showinfo remains authoritative.
+        cmd.args(["-enc_time_base:v", "1:1000000"]);
+    }
     if let Some(n) = opts.frames {
         cmd.args(["-frames:v", &n.to_string()]);
     }
