@@ -4,6 +4,24 @@ Christi Kennedy · [Ensomnia Labs](https://ensomnia.net/lab/)
 
 Preliminary Rust library and command-line tool for locating corresponding pictures across video edits. The matcher can withhold ambiguous pictures. A skipped picture alone cannot establish a deletion or a blend. Check coverage before comparing quality scores.
 
+## Conditional file recovery
+
+Build this checkout with `cargo build --release --locked`. The registry command below installs the earlier bridge.12 profile. For two completed local files run
+
+```sh
+target/release/framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
+  --texture --blend-guard --context --guard-replays --guard-chroma \
+  --file-recovery reference.mkv candidate.mp4
+```
+
+This opt-in mode requires `--sadd` and excludes `--relock`, `--global`, stdin, URLs and common playlist extensions. Omit both recovery options to keep ordinary tracking. Use only on completed regular files. The CLI cannot detect an ongoing write. The Rust entry point `align_file_frames` takes decoded file samples and `Options { relock: false, ..Options::enhanced() }`. Calling it declares both files complete. Existing `align_frames` options are unchanged.
+
+Tracking runs first. A gap needs four unmatched pictures on each side, or a shorter shared interval with one side extending beyond the search radius. The optional second pass builds the reciprocal sequence index once on existing descriptors. It does not reopen the media. The JSON field `file_recovery` reports `local` for no retry, `unchanged` for an identical map, `withheld` for a rejected retry and `recovered` for accepted additions.
+
+* A short sequence can recenter a search with a reciprocal identical pooled grid. Added pairs must also agree on the 8 × 8 colors and a compact signature of the 32 × 32 gray, Cb and Cr planes. Agreement on thumbnails cannot prove pixel identity.
+* A previously locked run of eight pairs with differences across all quadrants of all three planes permits the existing four-picture sequence search. A new nonidentical run needs eight consecutive pairs with distributed differences. The guard withholds new pairs whose largest luma discrepancy exceeds twice the median peak on their contiguous run. It leaves existing pairs alone. These tests can miss edits or withhold good pictures.
+* The extra thumbnail buffer is capped at 4,096 pictures per input (12 MiB each). Larger comparisons only use the stricter descriptor check. File retries must preserve each previous match and distance. There is no exhaustive all-pairs search. An incorrect continuous track can leave no trigger. Unrelated content can trigger a fruitless retry.
+
 ## Command line
 
 Install FFmpeg and ffprobe on PATH for file decoding. The library operates on decoded data without an FFmpeg runtime dependency.

@@ -1,6 +1,8 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research build 0.3.0-alpha.9-bridge.11
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research build 0.3.0-alpha.9-bridge.13
+
+[Conditional recovery for completed files](CRATE.md#conditional-file-recovery)
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 

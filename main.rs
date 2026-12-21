@@ -60,6 +60,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --context           Check motion before and after a pair (temporal, check-mixes)
   --blend-guard       Review persistent fractional offsets (requires --check-mixes)
   --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
+  --file-recovery     Retry distant gaps on two local files with --sadd (off by default)
   --relock            Seek distant matching sequences and report timed steps
   --guard-chroma      Withhold persistent color timing conflicts (experimental)
   --guard-replays     Withhold pairs with competing runs in either input
@@ -106,6 +107,7 @@ struct Options {
     refine: bool,
     global: bool,
     relock: bool,
+    file_recovery: bool,
     texture: bool,
     blend_guard: bool,
     context: bool,
@@ -151,6 +153,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut refine = true;
     let mut global = false;
     let mut relock = false;
+    let mut file_recovery = false;
     let mut texture = false;
     let mut blend_guard = false;
     let mut context = false;
@@ -213,6 +216,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--file-recovery") => file_recovery = true,
             Some("--relock") => relock = true,
             Some("--texture") => texture = true,
             Some("--context") => context = true,
@@ -350,6 +354,27 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     if blend_guard && !check_mixes {
         return Err("--blend-guard requires --check-mixes".into());
     }
+    if file_recovery {
+        if global || relock || single || !sadd {
+            return Err(
+                "--file-recovery requires two local files and --sadd, without --relock or --global"
+                    .into(),
+            );
+        }
+        for (kind, path) in kinds.iter().zip(&files) {
+            if *kind != source::Kind::File
+                || !path.is_file()
+                || path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
+                    matches!(
+                        s.to_ascii_lowercase().as_str(),
+                        "m3u8" | "m3u" | "mpd" | "sdp" | "ffconcat"
+                    )
+                })
+            {
+                return Err("--file-recovery is for completed regular files only".into());
+            }
+        }
+    }
     if global && relock {
         return Err("--relock requires tracking mode".into());
     }
@@ -378,6 +403,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         refine,
         global,
         relock,
+        file_recovery,
         texture,
         blend_guard,
         context,
@@ -447,15 +473,18 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         radius: opts.radius,
         search: opts.search,
     };
-    let engine::Outcome {
-        map: a,
-        context,
-        detail,
-        recovered,
-        picked,
-        overlay,
-        review,
-    } = engine::compare_prepared(&left, &right, &tuning)?;
+    let (
+        engine::Outcome {
+            map: a,
+            context,
+            detail,
+            recovered,
+            picked,
+            overlay,
+            review,
+        },
+        recovery,
+    ) = engine::compare_prepared(&left, &right, &tuning, opts.file_recovery)?;
     let hints = opts.trace_gaps.then(|| {
         trace::review(
             &left,
@@ -509,7 +538,11 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             ",\n  \"texture_recovered_left\": {detail:?}\n}}\n"
         ));
     }
-    if opts.relock {
+    if opts.file_recovery {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"file_recovery\": \"{recovery}\"\n}}\n"));
+    }
+    if opts.relock || opts.file_recovery {
         let steps = cadence::observe(
             &a.pairs,
             lclock.monotonic_pts(first.hashes.len()).unwrap_or_default(),
@@ -701,6 +734,11 @@ mod tests {
             "--blend-guard a b",
             "--texture --check-mixes a b",
             "--texture --phash mean64 a b",
+            "--file-recovery --sadd --relock a b",
+            "--file-recovery --sadd - a",
+            "--file-recovery --sadd udp://example.org:4200 a",
+            "--file-recovery --global a b",
+            "--file-recovery a b",
             "--relock --global a b",
             "--relock --hash-only a b",
             "--temporal --hash-only a b",

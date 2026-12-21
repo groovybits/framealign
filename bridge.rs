@@ -7,9 +7,9 @@
 #![allow(dead_code)]
 pub mod adaptive;
 mod align;
-pub mod audio;
 mod api;
-pub use api::{align_frames, Options, FRAME_BYTES, MAX_FRAMES};
+pub mod audio;
+pub use api::{align_file_frames, align_frames, Options, FRAME_BYTES, MAX_FRAMES};
 mod cadence;
 mod chroma;
 mod consensus;
@@ -95,8 +95,9 @@ fn compare(
         context: flags & 8 != 0,
         guard_chroma: flags & 32 != 0,
     };
-    let left = features::prepare(a, LIMIT, config)?;
-    let right = features::prepare(b, LIMIT, config)?;
+    let file_recovery = flags & 64 != 0;
+    let left = features::prepare_batch(a, LIMIT, config, false, file_recovery)?;
+    let right = features::prepare_batch(b, LIMIT, config, false, file_recovery)?;
     // Same profile as --phash mean64 --temporal --sadd --check-mixes --recover-overlays.
     let tuning = engine::Tuning {
         distance: 8,
@@ -115,7 +116,7 @@ fn compare(
         check_mixes: true,
         recover_overlays: true,
     };
-    let result = engine::compare_prepared(&left, &right, &tuning)?;
+    let (result, _) = engine::compare_prepared(&left, &right, &tuning, file_recovery)?;
     let n = result.map.pairs.len();
     if n > out.len() {
         return Err("pair buffer too small".to_owned());
@@ -156,7 +157,8 @@ fn compare(
 /// Return the pair count or a negative error. An empty map is valid.
 /// Flags are bit 0 for distant recovery, bit 1 for texture and bit 2 for
 /// the additional blend guard. Bit 3 enables before/after checks. Bit 4 screens replayed runs.
-/// Bit 5 screens persistent motion conflicts in chroma.
+/// Bit 5 screens persistent motion conflicts in chroma. Bit 6 requests
+/// conditional recovery on completed files only and conflicts with bit 0.
 ///
 /// # Safety
 /// Each non-null input points to count * 3072 initialized bytes. Frames contain
@@ -260,7 +262,8 @@ pub unsafe extern "C" fn framealign_batch_v3(
         || out.is_null()
         || apos.is_null()
         || bpos.is_null()
-        || flags > 63
+        || flags > 127
+        || flags & 65 == 65
         || na == 0
         || nb == 0
         || na > LIMIT
@@ -306,7 +309,18 @@ mod bridge_tests {
         let buf = [128; STRIDE];
         let pts = [0];
         let mut pair = Pair::default();
-        for (flags, expected) in [(0, 0), (31, 0), (32, 0), (63, 0), (64, -1), (u32::MAX, -1)] {
+        for (flags, expected) in [
+            (0, 0),
+            (31, 0),
+            (32, 0),
+            (63, 0),
+            (64, 0),
+            (65, -1),
+            (126, 0),
+            (127, -1),
+            (128, -1),
+            (u32::MAX, -1),
+        ] {
             // SAFETY: Both inputs are initialized single-picture buffers.
             let count = unsafe {
                 framealign_batch_v1(
