@@ -313,6 +313,124 @@ fn sustained(
     center & left & right & (two_left | two_right) != 0
 }
 
+// Block prediction can carry the edge of an occasional mixed exposure
+// into otherwise clean pictures. Look only at newly revealed edges: the
+// *other* temporal neighbor must agree with the original center. A true
+// whole-picture blend tends to leave a similar fraction on those edges in
+// both luma and color. A patchy echo inside two such pulses may leave much
+// weaker, less consistent luma. This exception never proposes a new lock.
+#[derive(Default, Clone, Copy)]
+struct Edge {
+    count: i64,
+    consistent: i64,
+    dot: i64,
+    energy: i64,
+}
+
+impl Edge {
+    fn rate(self) -> i64 {
+        self.dot * 1000 / self.energy.max(1)
+    }
+}
+
+fn edges(frames: [&[u8]; 4]) -> [Edge; 2] {
+    let [still, center, donor, other] = frames;
+    let mut planes = [Edge::default(); 2];
+    let area = center.len() / 3 * 2;
+    for k in 0..center.len() {
+        if still[k].abs_diff(center[k]) > 8 || donor[k].abs_diff(center[k]) < 48 {
+            continue;
+        }
+        let motion = i64::from(donor[k]) - i64::from(center[k]);
+        let diff = i64::from(other[k]) - i64::from(center[k]);
+        let e = &mut planes[usize::from(k >= area)];
+        e.count += 1;
+        e.consistent += i64::from(16 * diff * motion >= motion * motion);
+        e.dot += diff * motion;
+        e.energy += motion * motion;
+    }
+    planes
+}
+
+fn pulse([y, c]: [Edge; 2]) -> bool {
+    y.count >= 128
+        && c.count >= 64
+        && [y, c]
+            .iter()
+            .all(|e| 4 * e.consistent >= 3 * e.count && (90..=220).contains(&e.rate()))
+        && y.rate().abs_diff(c.rate()) <= 40
+}
+
+fn echo(
+    raw: [&[u8]; 2],
+    times: [&[i64]; 2],
+    stride: usize,
+    (i, j): (usize, usize),
+    locks: &[(usize, usize)],
+) -> bool {
+    const R: usize = 3;
+    let (mut shortest, mut longest) = (u64::MAX, 0u64);
+    for (pts, n) in times.into_iter().zip([i, j]) {
+        if n <= R || n + R + 1 >= pts.len() {
+            return false;
+        }
+        for t in pts[n - R - 1..=n + R + 1].windows(2) {
+            let dt = t[1].abs_diff(t[0]);
+            shortest = shortest.min(dt);
+            longest = longest.max(dt);
+        }
+    }
+    if shortest < 8000 || longest - shortest > 1500 {
+        return false;
+    }
+    // Do not infer an offset across an edit or a missing stretch.
+    let start = locks.partition_point(|&(x, y)| x < i - R && y < j - R);
+    let mut count = 0;
+    for &(x, y) in &locks[start..] {
+        if x > i + R && y > j + R {
+            break;
+        }
+        if x + j != i + y {
+            return false;
+        }
+        count += 1;
+    }
+    if count < 2 * R {
+        return false;
+    }
+    let pic = |a: usize, k: usize| &raw[a][k * stride..(k + 1) * stride];
+    for (a, p, q) in [(0, i, j), (1, j, i)] {
+        for donor in [0, 2] {
+            let measure = |k: usize| {
+                let n = p - R + k;
+                edges([
+                    pic(a, n + 1 - donor),
+                    pic(a, n),
+                    pic(a, n + donor - 1),
+                    pic(1 - a, q - R + k),
+                ])
+            };
+            let [y, c] = measure(R);
+            if y.count < 128
+                || c.count < 64
+                || 5 * y.consistent > 3 * y.count
+                || !(0..=75).contains(&y.rate())
+                || !(0..=110).contains(&c.rate())
+            {
+                continue;
+            }
+            let strong = |k| {
+                let row = measure(k);
+                pulse(row) && 3 * y.rate() < 2 * row[0].rate() && c.rate() < row[1].rate()
+            };
+            if (0..R).any(strong) && (R + 1..=2 * R).any(strong) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 // Dimensions, sorted clocks, one-to-one locks and buffer sizes were
 // validated by the caller. Cache by actual source and delivery indices.
 pub(super) fn evaluate(
@@ -364,6 +482,7 @@ pub(super) fn evaluate(
             rejected.push(pair);
         }
     }
+    rejected.retain(|&pair| !echo(raw, times, stride, pair, locks));
     rejected
 }
 
@@ -434,5 +553,48 @@ mod tests {
         hits.insert((2, 0), 2);
         hits.insert((5, 2), 6);
         assert!(sustained(&hits, map, 3));
+    }
+
+    #[test]
+    fn protect_patchy_centers_only_between_strong_exposures() {
+        let stride = 96 * 64 * 3 / 2;
+        let src = (0..11 * stride)
+            .map(|k| {
+                if ((k / stride + k % stride) / 2) % 2 == 0 {
+                    40u8
+                } else {
+                    140u8
+                }
+            })
+            .collect::<Vec<_>>();
+        let mut dst = src.clone();
+        let locks: Vec<_> = (0..11).map(|i| (i, i)).collect();
+        let clock: Vec<i64> = (0..11).map(|i| 40_000 * i).collect();
+        let test = |dst: &[u8], pts: &[i64]| {
+            let check = echo([&src, dst], [&clock, pts], stride, (5, 5), &locks);
+            assert_eq!(
+                check,
+                echo([dst, &src], [pts, &clock], stride, (5, 5), &locks)
+            );
+            check
+        };
+        let expose = |dst: &mut [u8], t: usize, partial: bool| {
+            for k in t * stride..(t + 1) * stride {
+                if !partial || k % 4 < 2 {
+                    dst[k] =
+                        ((88 * u16::from(src[k]) + 12 * u16::from(src[k + stride])) / 100) as u8;
+                }
+            }
+        };
+        expose(&mut dst, 3, false);
+        expose(&mut dst, 5, true);
+        assert!(!test(&dst, &clock));
+        expose(&mut dst, 7, false);
+        assert!(test(&dst, &clock));
+        let mut changed = clock.clone();
+        changed[7] += 3000;
+        assert!(!test(&dst, &changed));
+        expose(&mut dst, 5, false);
+        assert!(!test(&dst, &clock));
     }
 }
