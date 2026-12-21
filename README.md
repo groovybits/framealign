@@ -178,4 +178,4 @@ I used AI to write and test the Rust matcher, the report viewer and the sample c
 
 ## License
 
-Copyright (c) 2026 Christi Kennedy. This preview has no project license.
+Copyright (c) 2026 Christi Kennedy. The FrameAlign Rust library and CLI are available under [LGPL-2.1-or-later](LICENSE).

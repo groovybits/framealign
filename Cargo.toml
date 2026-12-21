@@ -3,8 +3,57 @@ name = "framealign"
 version = "0.3.0-alpha.9-bridge.10"
 edition = "2021"
 rust-version = "1.75"
-description = "Find defensible frame correspondences between two short videos"
-publish = false
+description = "Match corresponding video frames and report alignment gaps with a Rust library and CLI"
+authors = ["Christi Kennedy"]
+license = "LGPL-2.1-or-later"
+repository = "https://github.com/groovybits/framealign"
+homepage = "https://ensomnia.net/lab/"
+readme = "CRATE.md"
+keywords = ["video", "ffmpeg", "alignment", "phash", "broadcast"]
+categories = ["multimedia::video", "command-line-utilities"]
+include = [
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/CRATE.md",
+    "/LICENSE",
+    "/main.rs",
+    "/bridge.rs",
+    "/api.rs",
+    "/align.rs",
+    "/cadence.rs",
+    "/chroma.rs",
+    "/consensus.rs",
+    "/context.rs",
+    "/decode.rs",
+    "/engine.rs",
+    "/excursion.rs",
+    "/exposure.rs",
+    "/features.rs",
+    "/hash.rs",
+    "/hls.rs",
+    "/holds.rs",
+    "/input.rs",
+    "/mean64.rs",
+    "/mixture.rs",
+    "/overlay.rs",
+    "/recovery.rs",
+    "/refine.rs",
+    "/replay.rs",
+    "/report.rs",
+    "/sadd.rs",
+    "/scenes.rs",
+    "/sequence.rs",
+    "/source.rs",
+    "/sparse.rs",
+    "/temporal.rs",
+    "/texture.rs",
+    "/timing.rs",
+    "/window.rs",
+]
+
+[lib]
+path = "bridge.rs"
+crate-type = ["rlib", "staticlib"]
 
 [profile.release]
 lto = "thin"

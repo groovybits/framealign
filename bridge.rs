@@ -1,7 +1,13 @@
-//! In-process prototype for bounded, decoded inputs. No subprocess or file I/O.
-//! Only the matching part of the CLI is linked into the C adapter.
+//! Match bounded sequences of decoded thumbnails in memory.
+//!
+//! [`align_frames`] offers a safe Rust interface to the same comparison used by
+//! the FFmpeg adapter. The standalone CLI handles demuxing and decoding via FFmpeg.
+//! A returned pair is a proposal for the same picture. Repeated content, mixed
+//! exposures and compression can produce missed or incorrect correspondences.
 #![allow(dead_code)]
 mod align;
+mod api;
+pub use api::{align_frames, Options, FRAME_BYTES, MAX_FRAMES};
 mod cadence;
 mod chroma;
 mod consensus;
