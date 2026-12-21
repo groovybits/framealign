@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Combining whole frames, regions and YUV differences
+
+[Study and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/REGION-FUSION.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/4d8515864ef739c074c7f9066bf50973ac3336e2/region_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/test_region_fusion.py) · [Votes and maps](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/region-fusion.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/verify_region_fusion.py)
+
+Adding whole-frame and motion-selected distances proposed 326 correct, 585 wrong and two repeated pairs across 102 comparisons. A separate color test found 202 correct and nine wrong proposals using whole-picture YUV differences where Y alone found no correct pairs. The probe makes no changes to scoring.
+
 ### Testing regional fingerprints on ambiguous frames
 
 [Study and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/REGIONS.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/6e242b4b6c9d9c277009b563738a4117262a961d/region_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/test_regions.py) · [Votes and maps](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/regions.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/verify_regions.py)
