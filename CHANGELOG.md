@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Testing regional fingerprints on ambiguous frames
+
+[Study and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/REGIONS.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/6e242b4b6c9d9c277009b563738a4117262a961d/region_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/test_regions.py) · [Votes and maps](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/regions.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/bd441a6b7c2097da49b62cae27e4f8afe9b2ea43/verify_regions.py)
+
+On 102 generated comparisons, choosing small regions by motion proposed 274 correct pairs the matcher had left unresolved. A wider whole-frame fingerprint found 193. After checking nearby motion and a matching offset, 51 correct and 36 wrong proposals remained. All 36 errors involved blends. The experiment stays outside scoring.
+
 ### Testing recovery at the end of a clip
 
 [Experiment and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/TAIL-PROBE.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/7cc1d8e0787a41df809ddee0bb23630a57433065/tail_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/test_tail_probe.py) · [Frame maps](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/tail-probe.json) · [Decoded evidence](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/tail-visibility.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/verify_tail_probe.py)
