@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Checking color motion independently of brightness
+
+[Study and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/CHROMA-MOTION.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/52783355dc7aedee23a2734f37d8cbb44c342a91/chroma_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/test_chroma_motion.py) · [Votes and maps](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/chroma-motion.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/e0005e706e9bdb49bdd5c361481d5164d4a293be/verify_chroma_motion.py)
+
+The diagnostic flagged 248 of 256 wrong opposite-tick pairs when both chroma planes moved under steady luma. It flagged none of 253 when only one plane moved. A separate recovery test proposed 302 wrong pairs on 5% mixtures. No scoring changes.
+
 ### Combining whole frames, regions and YUV differences
 
 [Study and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/REGION-FUSION.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/4d8515864ef739c074c7f9066bf50973ac3336e2/region_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/test_region_fusion.py) · [Votes and maps](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/region-fusion.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/0b504e6e889093eed9f0797b8b59fafce6bc93af/verify_region_fusion.py)
