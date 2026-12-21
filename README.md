@@ -10,6 +10,8 @@ I check the pairs before comparing two encodes. In the demo, both videos have 12
 
 [Research log](RESEARCH.md) · [Open experiments](https://github.com/groovybits/framealign/pulls)
 
+[FrameAlign 0.3.0-alpha.9-bridge.10](https://github.com/groovybits/framealign/blob/f10a966443c61954730ba9eaac0fd1299277be08/CRATE.md) packages the CLI and bounded Rust library. [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test).
+
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
 
 For the shared Rust matcher, use the [bridge.10 source tag](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.10) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
@@ -178,4 +180,4 @@ I used AI to write and test the Rust matcher, the report viewer and the sample c
 
 ## License
 
-Copyright (c) 2026 Christi Kennedy. This preview has no project license.
+Copyright (c) 2026 Christi Kennedy. The alpha.8 baseline on this branch has no project license. The packaged bridge.10 Rust library and CLI use [LGPL-2.1-or-later](https://github.com/groovybits/framealign/blob/f10a966443c61954730ba9eaac0fd1299277be08/LICENSE).

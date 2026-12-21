@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Preliminary Rust packages
+
+[FrameAlign 0.3.0-alpha.9-bridge.10](https://github.com/groovybits/framealign/blob/f10a966443c61954730ba9eaac0fd1299277be08/CRATE.md) packages the standalone CLI and a Rust library under LGPL-2.1-or-later. The library accepts decoded thumbnails and timestamps for up to 2,048 pictures per input. [ffmpeg-phalign 0.1.0-alpha.2](https://github.com/groovybits/ffmpeg-phalign/blob/ef7ade0374f5eaa40db005c3d20a4abaebd1a085/CRATE.md) builds filter graphs and reads the resulting pairs.
+
+[Run the package comparison](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test). On one generated edit the CLI, Rust library and both filters recovered all 119 shared pictures in either input order. Both filters preserved the original timestamps in their pair logs across all 12 SSIM, PSNR and VMAF runs. The matching rules are unchanged.
+
 ### Measuring blended frames and repeated brightness
 
 [Generated comparisons and commands](https://github.com/groovybits/ffmpeg-phalign/blob/677ea58acb6068491419aa83124c48af045d7cce/BLEND-METRICS.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/b5b31b7db8786d3609ee67b77a1dd3e0415867d7/repeated_detail.rs)
