@@ -3,6 +3,7 @@
 //! one guess. It cannot bypass the reciprocal picture or replay tests.
 mod guard;
 mod half_rate;
+mod initial;
 mod retained;
 mod search;
 mod steady;
@@ -26,6 +27,8 @@ pub struct Source<'a> {
 
 #[derive(Debug, Default)]
 pub struct Review {
+    /// First-pass pairs with local evidence of partial exposure.
+    pub initial_withheld: Vec<(usize, usize)>,
     /// Additional pairs and their whole-picture Hamming distances.
     pub added: Vec<(usize, usize, u32)>,
     /// Proposals withheld for a competing take.
@@ -207,8 +210,8 @@ fn phase_conflict(raw: [&[u8]; 2], pixels: usize, i: usize, j: usize) -> bool {
     (values[(n - 1) / 2] + values[n / 2]).abs() >= 50_000
 }
 
-/// Return additions only. Keep the original map unmodified, including existing
-/// uncertainties. Supply the original unscored gap hints and sorted locked pairs.
+/// Report additions and first-pass pairs to withhold. Search uses the intact
+/// initial map. Supply the original unscored gap hints and sorted locked pairs.
 /// Set shared_clock only when the clips share an origin and the second
 /// proposal should use their timestamps instead of acoustic anchors.
 /// The caller must not treat the withheld rows as picture correspondences.
@@ -262,6 +265,9 @@ pub fn recover(
         hints,
         (!shared_clock).then_some(sound.as_slice()),
     )?;
+    report.initial_withheld =
+        initial::evaluate(raw, sources.map(|s| s.times), (width, height), fixed, true);
+    report.initial_withheld.sort_unstable();
     if proposed.is_empty() {
         return Ok(report);
     }
@@ -342,7 +348,7 @@ pub(crate) struct Pass<'a> {
     pub width: usize,
     pub height: usize,
     pub shared: bool,
-    pub stats: &'a mut [u32; 7],
+    pub stats: &'a mut [u32; 8],
 }
 
 /// Apply the enhanced comparison and its optional regional pass in one call.
@@ -367,6 +373,57 @@ pub unsafe extern "C" fn framealign_regional_v1(
     right: *mut SceneMark,
     hints: *mut GapHint,
     stats: *mut [u32; 7],
+    shared_clock: u32,
+) -> i32 {
+    if stats.is_null() {
+        return -1;
+    }
+    let mut counters = [0; 8];
+    let n = unsafe {
+        framealign_regional_v2(
+            decks,
+            width,
+            height,
+            flags,
+            output,
+            capacity,
+            left,
+            right,
+            hints,
+            &mut counters,
+            shared_clock,
+        )
+    };
+    if n >= 0 {
+        unsafe {
+            (*stats).copy_from_slice(&counters[..7]);
+        }
+    }
+    n
+}
+
+/// Apply the enhanced comparison and its optional regional pass in one call.
+/// A successful result includes final step lengths and refreshed hint metadata.
+///
+/// # Safety
+/// Supply two aligned descriptors with count full pictures, count*3072 thumbnail
+/// bytes, count timestamps and optional samples f32 values. Pointers must be
+/// valid throughout this call. All output spans must be initialized, aligned,
+/// writable and disjoint from all other spans. Provide capacity pair entries,
+/// optionally capacity hints, optionally count scene marks for both inputs and
+/// exactly eight counters. The eighth counts initial exclusions. Capacity is the smaller input count.
+#[no_mangle]
+pub unsafe extern "C" fn framealign_regional_v2(
+    decks: *const Deck,
+    width: usize,
+    height: usize,
+    flags: u32,
+    output: *mut Pair,
+    capacity: usize,
+    left: *mut SceneMark,
+    right: *mut SceneMark,
+    hints: *mut GapHint,
+    stats: *mut [u32; 8],
     shared_clock: u32,
 ) -> i32 {
     use std::slice::{from_raw_parts, from_raw_parts_mut};

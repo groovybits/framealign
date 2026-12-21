@@ -136,6 +136,7 @@ fn compare(
             pass.shared,
         )?;
         let added = result.map.merge_regional(&review.added).len();
+        result.map.withhold_initial(&review.initial_withheld);
         *pass.stats = [
             added as u32,
             review.repeats.len() as u32,
@@ -144,6 +145,7 @@ fn compare(
             (review.added.len() - added) as u32,
             review.unsupported.len() as u32,
             review.phase_conflicts.len() as u32,
+            review.initial_withheld.len() as u32,
         ];
     }
     let n = result.map.pairs.len();

@@ -6,7 +6,7 @@ Preliminary Rust library and command-line tool for locating corresponding pictur
 
 ## Regional recovery · bridge.14 research
 
-Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/RETAINED.md).
+Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/INITIAL.md).
 
 ```sh
 cargo build --release --locked
@@ -27,7 +27,11 @@ When a delivery alternates two source ticks with one, a retained neighbor can le
 
 On the 16 cadence controls this removed six modified assisted additions while preserving all 80 correct additions. Fifteen modified additions and one ambiguous occurrence remain, in addition to errors already present in the first pass. These are development cases. Inspect the actual pairs before scoring. The internal regional decoder keeps microsecond timestamps to handle fractional start offsets without rounding distinct packets to the same nominal frame tick.
 
-The JSON `regional` object lists the accepted additions as zero-based index pairs, along with the mode, acoustic anchor count and replay, motion support, detail, temporal phase and prior veto counts. Final pairs, distances, step sizes and gaps describe the resulting map. A high count of accepted pairs does not establish accuracy. The pass preserves the first-pass map, including any errors in it. Inspect repeats and modifications before using scores.
+The last stage reviews pairs that were already matched before regional recovery. The original pairs stay in place while searching so their removal cannot introduce a replacement. On locally steady clocks, the review compares motion at three spatial scales in a compact region. Strong color evidence needs a seven-picture window. A faint luma and color signal needs thirteen pictures, with votes on both sides and local noise checks on each vote. The method can miss dispersed motion, cadence changes, luma-only edits and weak mixtures. It remains experimental.
+
+An excluded pair appears in `regional.initial_withheld` as two zero-based indices. The original distance and `regional_motion` reason appear in `possible_mixtures`, with `possible_mix` gaps on both sides. The Rust library returns the exclusions separately in `regional::Review::initial_withheld`. Callers should apply them after merging any accepted additions.
+
+The JSON `regional` object lists the accepted additions as zero-based index pairs, along with the mode, acoustic anchor count and replay, motion support, detail, temporal phase and prior veto counts. Final pairs, distances, step sizes and gaps describe the resulting map. A high count of accepted pairs does not establish accuracy. Errors may survive both passes. Inspect repeats and modifications before using scores.
 
 Use two constant-size, equal, even, limited-range 8-bit YUV420p inputs with strictly increasing timestamps. Each dimension must be at least 32. Each input is limited to 2,048 pictures and 134,217,728 decoded pixels, whichever comes first. Use separate short excerpts at HD resolutions. The CLI decodes full pictures and thumbnails together using FFmpeg's Y4M and stacking filters. Set `FRAMEALIGN_FFMPEG` to the paired build as needed. Decoded frames remain in memory for this pass. It is unsuitable for live streams, playlists and pipes.
 

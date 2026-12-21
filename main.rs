@@ -538,12 +538,12 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     let (
         engine::Outcome {
             map: mut a,
-            context,
-            detail,
-            recovered,
-            picked,
+            mut context,
+            mut detail,
+            mut recovered,
+            mut picked,
             overlay,
-            review,
+            review: mut mixtures,
         },
         recovery,
     ) = engine::compare_prepared(&left, &right, &tuning, opts.file_recovery)?;
@@ -596,7 +596,16 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         let review = recover(sources, w, h, &fixed, &gaps, opts.regional_clock)?;
         let added = a.merge_regional(&review.added);
         let vetoes = review.added.len() - added.len();
-        if opts.trace_gaps && !added.is_empty() {
+        if let Some(summary) = mixtures.as_mut() {
+            summary.record_initial(&a, &review.initial_withheld);
+        }
+        a.withhold_initial(&review.initial_withheld);
+        if !review.initial_withheld.is_empty() {
+            for ids in [&mut context, &mut detail, &mut recovered, &mut picked] {
+                ids.retain(|&i| a.left[i] == align::Reason::Matched);
+            }
+        }
+        if opts.trace_gaps && (!added.is_empty() || !review.initial_withheld.is_empty()) {
             hints = Some(trace::review(
                 &left,
                 &right,
@@ -613,9 +622,14 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             "picture"
         };
         extra = Some(format!(
-            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
             review.unsupported.len(),
             review.phase_conflicts.len(),
+            review
+                .initial_withheld
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
             review.repeats.len(),
             review.conflicts.len(),
             review.anchors
@@ -647,7 +661,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     if let Some(v) = overlay {
         v.append(&mut data, &a);
     }
-    if let Some(r) = review {
+    if let Some(r) = mixtures {
         r.append(&mut data);
     }
     if opts.context {

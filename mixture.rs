@@ -169,6 +169,20 @@ impl Review {
         }
     }
 
+    // Keep the mixture list consistent with the final gap reasons. Capture
+    // the original distance before the regional review removes the pair.
+    pub(crate) fn record_initial(&mut self, map: &Alignment, excluded: &[(usize, usize)]) {
+        if excluded.is_empty() {
+            return;
+        }
+        for &(i, j, bits) in &map.pairs {
+            if excluded.binary_search(&(i, j)).is_ok() {
+                self.withheld.push((i, j, bits, "regional_motion"));
+            }
+        }
+        self.withheld.sort_unstable_by_key(|p| (p.0, p.1));
+    }
+
     pub fn append(&self, out: &mut String) {
         out.truncate(out.trim_end().len() - 1);
         out.push_str(",\n  \"possible_mixtures\": [");

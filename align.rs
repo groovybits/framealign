@@ -35,6 +35,24 @@ pub struct Alignment {
 }
 
 impl Alignment {
+    // Preserve the original locks throughout candidate selection. Only filter
+    // the final map, and expose both sides of a suspected mixture as gaps.
+    pub(crate) fn withhold_initial(&mut self, withheld: &[(usize, usize)]) {
+        if withheld.is_empty() {
+            return;
+        }
+        self.pairs.retain(|&(i, j, _)| {
+            if withheld.binary_search(&(i, j)).is_err() {
+                return true;
+            }
+            self.left[i] = Reason::PossibleMix;
+            self.right[j] = Reason::PossibleMix;
+            false
+        });
+        self.resolved_left
+            .retain(|&i| self.left[i] == Reason::Matched);
+    }
+
     // Revisit a possible replay using the full-resolution evidence, never an
     // explicit blend or a persistent conflicting color trajectory.
     pub(crate) fn merge_regional(&mut self, additions: &[(usize, usize, u32)]) -> Vec<[usize; 2]> {
@@ -182,6 +200,22 @@ mod tests {
             .windows(2)
             .all(|p| p[0].0 < p[1].0 && p[0].1 < p[1].1));
         result
+    }
+
+    #[test]
+    fn initial_review_preserves_other_distances_and_leaves_two_gaps() {
+        let mut map = Alignment {
+            pairs: vec![(0, 0, 3), (1, 2, 6), (2, 3, 9)],
+            resolved_left: vec![0, 1, 2],
+            left: vec![Matched; 3],
+            right: vec![Matched, Ambiguous, Matched, Matched],
+        };
+        map.withhold_initial(&[(1, 2)]);
+        assert_eq!(map.pairs, [(0, 0, 3), (2, 3, 9)]);
+        assert_eq!(map.resolved_left, [0, 2]);
+        assert_eq!(map.left, [Matched, PossibleMix, Matched]);
+        assert_eq!(map.right, [Matched, Ambiguous, PossibleMix, Matched]);
+        assert!(map.merge_regional(&[(1, 2, 0)]).is_empty());
     }
 
     #[test]
