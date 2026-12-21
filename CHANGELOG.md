@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Testing recovery at the end of a clip
+
+[Experiment and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/TAIL-PROBE.md) · [Rust diagnostic](https://github.com/groovybits/framealign/blob/7cc1d8e0787a41df809ddee0bb23630a57433065/tail_probe.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/test_tail_probe.py) · [Frame maps](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/tail-probe.json) · [Decoded evidence](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/tail-visibility.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/40134d477c20a09a864c03676de7d8aac42e10c2/verify_tail_probe.py)
+
+A bounded motion check proposed two correct pairs and no errors in the first 68 generated comparisons. A targeted test then exposed 14 false proposals, six on clips that decoded identically to a clean transcode. The probe stays separate from the shared frame map. No scoring or default changes.
+
 ### Predicting local shifts from neighboring frames
 
 [Experiment and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/blob/017585e2346387c7a0eb0691ea671c30fceae502/LOCAL-DELAY.md) · [Rust probe](https://github.com/groovybits/ffmpeg-phalign/blob/017585e2346387c7a0eb0691ea671c30fceae502/local_delay.rs) · [Generator](https://github.com/groovybits/ffmpeg-phalign/blob/017585e2346387c7a0eb0691ea671c30fceae502/test_local_delay.py) · [Frame maps](https://github.com/groovybits/ffmpeg-phalign/blob/017585e2346387c7a0eb0691ea671c30fceae502/local-delay.json) · [Recount](https://github.com/groovybits/ffmpeg-phalign/blob/017585e2346387c7a0eb0691ea671c30fceae502/verify_local_delay.py)
