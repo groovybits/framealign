@@ -227,7 +227,9 @@ pub(super) fn independent(data: &Data<'_>, m: &Model, i: usize, j: usize) -> boo
     // The wider neighborhood must explain the apparent trace in *both*
     // fits. Retain the original test and cap the size of a retry.
     (within(a, 0.005, 0.008) && within(b, 0.005, 0.008))
-        || (balanced_halo(a) && balanced_halo(b) && wide(data, m, (i, j), Context::Continuous))
+        || (balanced_halo(a)
+            && balanced_halo(b)
+            && wide(data, m, (i, j), Context::Continuous) == Evidence::Clean)
 }
 
 // A broad spatial halo should resemble both neighbors to a similar
@@ -250,17 +252,39 @@ enum Context {
     // The other retained endpoint. One deck also has an unpaired
     // immediate neighbor facing the cut.
     Across(Pair),
+    Locked(Pair),
 }
 
-fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
+#[derive(PartialEq)]
+enum Evidence {
+    Uncertain,
+    Clean,
+    Mixed,
+}
+
+// Require the same positive contributor in the full interior, on detail,
+// and in two independent regions spanning both rows and both columns.
+fn direction(v: [f64; 3]) -> Option<usize> {
+    (0..3).find(|&k| {
+        v[k] > 0.005 && v[k] > 2. * v[(k + 1) % 3].abs() && v[k] > 2. * v[(k + 2) % 3].abs()
+    })
+}
+
+fn corroborated(votes: [Option<usize>; 4], k: usize) -> bool {
+    let yes = votes.map(|v| v == Some(k));
+    (yes[0] && yes[3]) || (yes[1] && yes[2])
+}
+
+fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> Evidence {
     let (w, h) = (data.w, data.h);
     if !enough(w, h) {
-        return false;
+        return Evidence::Uncertain;
     }
+    let locked = matches!(context, Context::Locked(_));
     let (i, j) = center;
     let (other, step, extra) = match context {
         Context::Continuous => ((i + 1, j + 1), (i - 1, j - 1), None),
-        Context::Across((u, v)) => {
+        Context::Across((u, v)) | Context::Locked((u, v)) => {
             let step = if i < u {
                 (i - 1, j - 1)
             } else {
@@ -280,6 +304,7 @@ fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
     let mut support = [[0usize; 2]; 4];
     let mut continuous = [Fit::<12>::default(), Fit::default()];
     let mut boundary = [Fit::<13>::default(), Fit::default()];
+    let mut regions: [Fit<13>; 4] = std::array::from_fn(|_| Fit::default());
     for line in 0..h {
         for x in 0..w {
             rows[(line % 5) * w + x] = sum(0, x, line);
@@ -296,7 +321,8 @@ fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
             let xx = at(x + 1, y) + at(x - 1, y) - 2 * c;
             let lap = xx + at(x, y + 1) + at(x, y - 1) - 2 * c;
             let detail = usize::from(dx.abs() + dy.abs() + 2 * lap.abs() >= 96);
-            support[(y * 2 / h) * 2 + x * 2 / w][detail] += 1;
+            let tile = (y * 2 / h) * 2 + x * 2 / w;
+            support[tile][detail] += 1;
             let sample = [
                 1.,
                 c as f64,
@@ -318,6 +344,9 @@ fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
                 // Subtracting just its own deck would inject one-sided noise.
                 row[11] = (2 * i32::from(p.get(x, y, m.crop[*k], w)) - c) as f64;
                 row[12] = sample[11];
+                if locked {
+                    regions[tile].add(row);
+                }
                 for fit in &mut boundary[..=detail] {
                     fit.add(row)
                 }
@@ -328,10 +357,26 @@ fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
             }
         }
     }
-    if !support.iter().flatten().all(|&n| n >= SUPPORT) {
-        return false;
+    if locked {
+        // Pool support only for vetoes. A quiet corner cannot certify a
+        // pair, nor should it prevent a review of a previously locked pair.
+        if (0..2).any(|k| support.iter().map(|q| q[k]).sum::<usize>() < SUPPORT) {
+            return Evidence::Uncertain;
+        }
+        let [whole, detail] = boundary.map(|fit| fit.temporal::<3>().and_then(direction));
+        if let Some(k) = whole {
+            if detail == whole
+                && corroborated(regions.map(|r| r.temporal::<3>().and_then(direction)), k)
+            {
+                return Evidence::Mixed;
+            }
+        }
+        return Evidence::Uncertain;
     }
-    if extra.is_some() {
+    if !support.iter().flatten().all(|&n| n >= SUPPORT) {
+        return Evidence::Uncertain;
+    }
+    let clean = if extra.is_some() {
         // Whole picture estimates have more support. Require a tighter
         // bound there so that several small contributions cannot accumulate.
         let [all, detail] = boundary;
@@ -344,17 +389,41 @@ fn wide(data: &Data<'_>, m: &Model, center: Pair, context: Context) -> bool {
             fit.temporal::<2>()
                 .is_some_and(|v| within(v, 0.0015, 0.002))
         })
+    };
+    if clean {
+        Evidence::Clean
+    } else {
+        Evidence::Uncertain
     }
 }
 
+pub(super) fn mixed(data: &Data<'_>, model: &Model, center: Pair, other: Pair) -> bool {
+    wide(data, model, center, Context::Locked(other)) == Evidence::Mixed
+}
+
 pub(super) fn endpoints(data: &Data<'_>, model: &Model, ends: [Pair; 2]) -> bool {
-    wide(data, model, ends[0], Context::Across(ends[1]))
-        && wide(data, model, ends[1], Context::Across(ends[0]))
+    wide(data, model, ends[0], Context::Across(ends[1])) == Evidence::Clean
+        && wide(data, model, ends[1], Context::Across(ends[0])) == Evidence::Clean
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn locked_votes_must_be_positive_dominant_and_distributed() {
+        assert_eq!(direction([0.005, 0., 0.]), None);
+        assert_eq!(direction([-0.02, 0., 0.]), None);
+        assert_eq!(direction([0.009, -0.005, 0.]), None);
+        assert_eq!(direction([0., 0.009, 0.001]), Some(1));
+        assert_eq!(direction([0., 0.001, 0.009]), Some(2));
+        let yes = Some(0);
+        assert!(corroborated([yes, None, None, yes], 0));
+        assert!(corroborated([None, yes, yes, None], 0));
+        assert!(!corroborated([None, None, yes, yes], 0));
+        assert!(!corroborated([yes, None, yes, None], 0));
+        assert!(!corroborated([yes, None, None, Some(1)], 0));
+    }
 
     #[test]
     fn preferential_leakage_cannot_trigger_a_wider_fit() {

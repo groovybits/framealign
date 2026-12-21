@@ -127,7 +127,7 @@ fn compare(
             .iter()
             .map(|g| (g.reference as usize, g.candidate as usize))
             .collect();
-        let review = regional::recover(
+        let mut review = regional::recover(
             pass.sources,
             pass.width,
             pass.height,
@@ -138,7 +138,9 @@ fn compare(
         if let Some(summary) = result.review.as_mut() {
             summary.recheck_aperture(&mut result.map, &review.aperture_checked);
         }
-        let added = result.map.merge_regional(&review.added).len();
+        let merged = result.map.merge_regional(&review.added);
+        review.screen_splice(pass.sources, (pass.width, pass.height), &fixed, &merged);
+        let added = merged.len();
         result.map.withhold_initial(&review.initial_withheld);
         *pass.stats = [
             added as u32,

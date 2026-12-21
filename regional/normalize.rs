@@ -3,6 +3,7 @@
 //! border graphics. Only comparison samples change. Both output pictures,
 //! timestamps and reported whole-picture distances use the original decks.
 mod field;
+pub(super) mod locked;
 use super::Source;
 type Pair = (usize, usize);
 const COLS: usize = 24;

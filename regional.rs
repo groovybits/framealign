@@ -48,6 +48,33 @@ pub struct Review {
     pub anchors: usize,
 }
 
+impl Review {
+    /// After merging regional proposals, check the accepted path for a
+    /// single deletion. Only original locks can be marked as possible mixes.
+    /// Pass the same sources and fixed map as recover, and only accepted additions.
+    pub fn screen_splice(
+        &mut self,
+        sources: [Source<'_>; 2],
+        size: (usize, usize),
+        fixed: &[(usize, usize)],
+        added: &[[usize; 2]],
+    ) {
+        let (w, h) = size;
+        if sources
+            .iter()
+            .any(|s| dimensions(w, h, s.times.len()) != Some(s.pictures.len()))
+        {
+            return;
+        }
+        let found = normalize::locked::screen(sources, w, h, fixed, added, &self.initial_withheld);
+        if !found.is_empty() {
+            self.initial_withheld.extend(found);
+            self.initial_withheld.sort_unstable();
+            self.initial_withheld.dedup();
+        }
+    }
+}
+
 fn dimensions(width: usize, height: usize, count: usize) -> Option<usize> {
     if width < 32
         || height < 32
