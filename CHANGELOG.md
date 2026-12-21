@@ -8,6 +8,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## December 20, 2026
 
+### Bridge.12 adds optional audio alignment and relative A/V timing
+
+[CLI and repeat research](https://github.com/groovybits/framealign/blob/43bd22f5d0003c923c0f7919eaceef6b473cfd98/AUDIO.md) · [FFmpeg graphs](https://github.com/groovybits/ffmpeg-phalign/blob/0c3cae55c67f82d3e70e29184126ca17e893f970/AUDIO.md) · [Fingerprint matching](https://github.com/groovybits/framealign/blob/43bd22f5d0003c923c0f7919eaceef6b473cfd98/fingerprints.rs) · [Generated audio tests](https://github.com/groovybits/ffmpeg-phalign/blob/0c3cae55c67f82d3e70e29184126ca17e893f970/test_audioalign.py) · [Fresh blend controls](https://github.com/groovybits/ffmpeg-phalign/blob/0c3cae55c67f82d3e70e29184126ca17e893f970/test_phase_motion.py) · [Previous changelog](https://github.com/groovybits/framealign/commit/f695a69fe6722b02a7357de3b03ed16a73d64b32)
+
+The research builds add `audioalign` and `avalign`. Timing uses at most 12 seconds of mono audio. Six AAC delays and 32 PCM delays were recovered in both directions. After a 200 ms deletion, acoustic anchors located the two offsets and the constant-delay check withheld its result. Picture scoring remains independent. [Additional motion tests](https://github.com/groovybits/ffmpeg-phalign/blob/0c3cae55c67f82d3e70e29184126ca17e893f970/NEIGHBOR-PHASE.md#follow-up-on-other-motion) exposed a limitation of the offline blend warning. It missed all 59 modified pictures admitted on those fixtures. The initial crates.io releases are unchanged.
+
 ### Checking where a half-rate blend ends
 
 [Study and instructions](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/NEIGHBOR-PHASE.md) · [Rust probe](https://github.com/groovybits/framealign/blob/3aa4dcce401bdff5cda999c20793aca1d8ae1190/neighbor_phase.rs) · [Generated comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/test_neighbor_phase.py) · [Measurements](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/neighbor-phase.json) · [Independent recount](https://github.com/groovybits/ffmpeg-phalign/blob/4ba7b14c503e8a83dd1d5c4ebdbdb2be5018da22/verify_neighbor_phase.py) · [Previous changelog](https://github.com/groovybits/framealign/commit/57f08f8c2a9736bfba9c4ec043451cedc03e0519)
