@@ -5,6 +5,7 @@ mod guard;
 mod half_rate;
 mod initial;
 mod multi;
+mod normalize;
 mod retained;
 mod search;
 mod steady;
@@ -276,7 +277,8 @@ pub fn recover(
     ));
     report.initial_withheld.sort_unstable();
     report.initial_withheld.dedup();
-    if proposed.is_empty() {
+    let normalized = normalize::proposals(sources, width, height, fixed);
+    if proposed.is_empty() && normalized.is_empty() {
         return Ok(report);
     }
     let [Some(a), Some(b)] = raw.map(|x| guard::replay_mask(x, width, height)) else {
@@ -336,6 +338,18 @@ pub fn recover(
         report
             .added
             .push((i, j, (hash(0, i) ^ hash(1, j)).count_ones()));
+    }
+    if !normalized.is_empty() {
+        let mut locked = fixed.to_vec();
+        locked.extend(report.added.iter().map(|&(i, j, _)| (i, j)));
+        for (i, j) in search::noncrossing(normalized, &locked) {
+            if !a[i] && !b[j] {
+                report
+                    .added
+                    .push((i, j, (hash(0, i) ^ hash(1, j)).count_ones()));
+            }
+        }
+        report.added.sort_unstable();
     }
     Ok(report)
 }

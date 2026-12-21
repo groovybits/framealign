@@ -298,7 +298,7 @@ fn ordered((i, j): Pair, (p, q): Pair) -> bool {
 }
 
 // Do not resolve a conflict by traversal order. Reject both endpoints.
-fn noncrossing(mut pool: Vec<Pair>, locked: &[Pair]) -> Vec<Pair> {
+pub(super) fn noncrossing(mut pool: Vec<Pair>, locked: &[Pair]) -> Vec<Pair> {
     pool.retain(|&a| locked.iter().all(|&b| ordered(a, b)));
     pool.iter()
         .copied()
