@@ -6,6 +6,14 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 21, 2026
+
+### Both audio-enabled crates are available
+
+[FrameAlign 0.3.0-alpha.9-bridge.12](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.12) · [FFmpeg PHAlign 0.1.0-alpha.5](https://crates.io/crates/ffmpeg-phalign/0.1.0-alpha.5) · [CLI sources](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/CRATE.md) · [Filter sources](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/CRATE.md) · [Previous changelog](https://github.com/groovybits/framealign/commit/62405b229a916382bb806ee3d1582edbc6457669)
+
+Both registry checksums matched the verified packages. A fresh Cargo install and a separate Rust consumer recovered all 119 pairs of the generated edit in both orders. Native PHAlign and the Rust adapter passed all 12 combinations of filter, metric and direction. [Audio checks](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py) also passed with the registry CLI. Cargo leaves FFmpeg unchanged. Build the patched executable separately for the filters.
+
 ## December 20, 2026
 
 ### Bridge.12 adds optional audio alignment and relative A/V timing

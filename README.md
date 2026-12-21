@@ -4,17 +4,21 @@ By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#frameali
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/)
 
+**AudioAlign and AVAlign source** · [Rust audio matcher](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/audio.rs) · [Fingerprints](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/fingerprints.rs) · [CLI](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/audio_cli.rs) · [FFmpeg AudioAlign](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/af_audioalign.c) · [FFmpeg AVAlign](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/vf_framealign.c#L459-L551) · [Build and run](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) · [Tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py)
+
+The audio-enabled code lives on [FrameAlign research/ffmpeg-bridge](https://github.com/groovybits/framealign/tree/research/ffmpeg-bridge) and [FFmpeg PHAlign research/rust-bridge](https://github.com/groovybits/ffmpeg-phalign/tree/research/rust-bridge). The source links above pin the versions published to crates.io.
+
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
 I check the pairs before comparing two encodes. In the demo, both videos have 120 frames. One dropped frame and a later black insert throw the middle of the sequence out of sync even though the counts agree.
 
 [Research log](RESEARCH.md) · [Open experiments](https://github.com/groovybits/framealign/pulls)
 
-[FrameAlign 0.3.0-alpha.9-bridge.10](https://github.com/groovybits/framealign/blob/f10a966443c61954730ba9eaac0fd1299277be08/CRATE.md) packages the CLI and bounded Rust library. [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test).
+[FrameAlign 0.3.0-alpha.9-bridge.12](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/CRATE.md) packages the CLI and bounded Rust library. [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test).
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
 
-For the shared Rust matcher, use the [bridge.10 source tag](https://github.com/groovybits/framealign/tree/v0.3.0-alpha.9-bridge.10) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
+For the shared Rust matcher, use the [bridge.12 sources](https://github.com/groovybits/framealign/tree/7d5d48b832463943b547c349255408aec2ddcd09) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
 
 [Color timing study and test commands](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/CHROMA-GUARD.md) · The optional guard withheld 831 wrong pairs while keeping all 3,707 correct pairs on 198 generated stress comparisons.
 
@@ -22,19 +26,21 @@ For the shared Rust matcher, use the [bridge.10 source tag](https://github.com/g
 
 ## Cargo and the VMAF demo
 
-Install the standalone CLI from [framealign 0.3.0-alpha.9-bridge.10](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.10). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
+The [audio-enabled release](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) pairs the standalone CLI with the custom FFmpeg build. Picture alignment still works without audio. Use `framealign --audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to measure how the sync changed between two copies. Audio inputs are limited to 12 seconds per side. The [tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py) check both input orders and the aligned samples.
+
+Install the standalone CLI from [framealign 0.3.0-alpha.9-bridge.12](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.12). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
 
 ```sh
-cargo install framealign --version '=0.3.0-alpha.9-bridge.10' --locked --root ./demo-tools
+cargo install framealign --version '=0.3.0-alpha.9-bridge.12' --locked --root ./demo-tools
 ```
 
 ```toml
 [dependencies]
-framealign = "=0.3.0-alpha.9-bridge.10"
-ffmpeg-phalign = "=0.1.0-alpha.2"
+framealign = "=0.3.0-alpha.9-bridge.12"
+ffmpeg-phalign = "=0.1.0-alpha.5"
 ```
 
-[ffmpeg-phalign 0.1.0-alpha.2](https://crates.io/crates/ffmpeg-phalign/0.1.0-alpha.2) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
+[ffmpeg-phalign 0.1.0-alpha.5](https://crates.io/crates/ffmpeg-phalign/0.1.0-alpha.5) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
 
 ## Run the five-second demo
 
@@ -196,4 +202,4 @@ I used AI to write and test the Rust matcher, the report viewer and the sample c
 
 ## License
 
-Copyright (c) 2026 Christi Kennedy. The alpha.8 baseline on this branch has no project license. The packaged bridge.10 Rust library and CLI use [LGPL-2.1-or-later](https://github.com/groovybits/framealign/blob/f10a966443c61954730ba9eaac0fd1299277be08/LICENSE).
+Copyright (c) 2026 Christi Kennedy. The alpha.8 baseline on this branch has no project license. The packaged bridge.12 Rust library and CLI use [LGPL-2.1-or-later](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/LICENSE).
