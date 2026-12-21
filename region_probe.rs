@@ -1,4 +1,5 @@
 //! Offline comparison of whole-picture and regional fingerprints.
+//! Pass --combine to also rank joint fingerprints and regional YUV differences.
 //! Region decisions are proposals only. Compile this file separately.
 #![allow(dead_code)]
 mod align;
@@ -142,6 +143,71 @@ impl Basis {
     }
 }
 
+// Include both the standard 8x8 color summary and 8x8 patches sampled
+// directly from the three thumbnail planes, before global reduction.
+struct Samples {
+    global: Color,
+    local: [Color; 16],
+}
+
+impl Samples {
+    fn new(raw: &[u8], global: Color) -> Self {
+        let local = std::array::from_fn(|k| {
+            let (x, y, _, _) = tile(k);
+            std::array::from_fn(|c| {
+                std::array::from_fn(|t| raw[c * 1024 + (y + t / 8) * 32 + x + t % 8])
+            })
+        });
+        Self { global, local }
+    }
+}
+
+// Return comparable sums over 64 samples per channel. A factor of 12
+// keeps averaging one, two, three or four selected regions exact.
+fn differences(a: &Samples, b: &Samples, mask: u16) -> [u32; 6] {
+    let cost = |x: &Color, y: &Color| {
+        let [l, u, v, ..] = sadd::delta(x, y);
+        [l as u32, (2 * l + u + v) as u32]
+    };
+    let [l, c] = cost(&a.global, &b.global);
+    let n = mask.count_ones();
+    if n == 0 {
+        return [l, c, u32::MAX, u32::MAX, u32::MAX, u32::MAX];
+    }
+    let (mut r, mut s) = (0, 0);
+    for k in 0..16 {
+        if mask & (1 << k) != 0 {
+            let [y, z] = cost(&a.local[k], &b.local[k]);
+            r += y;
+            s += z;
+        }
+    }
+    r = r * 12 / n;
+    s = s * 12 / n;
+    [l, c, r, s, l * 12 + r, c * 12 + s]
+}
+
+const MAX_COST: [u32; 18] = [
+    96,
+    96,
+    96,
+    96,
+    96,
+    96,
+    u32::MAX,
+    192,
+    192,
+    192,
+    192,
+    128,
+    512,
+    128 * 12,
+    512 * 12,
+    128 * 24,
+    512 * 24,
+    192,
+];
+
 struct Print {
     wide: [u64; 4],
     half: [Tile; 4],
@@ -223,8 +289,9 @@ fn picks(
     x: &[Option<Print>],
     y: &[Option<Print>],
     reasons: &[Reason],
-) -> Vec<[Best; 7]> {
-    let mut out = vec![[Best::EMPTY; 7]; x.len()];
+    samples: Option<(&[Samples], &[Samples])>,
+) -> Vec<[Best; 18]> {
+    let mut out = vec![[Best::EMPTY; 18]; x.len()];
     for (i, p) in x.iter().enumerate() {
         if reasons[i] != Reason::Ambiguous {
             continue;
@@ -256,6 +323,19 @@ fn picks(
             {
                 winner.consider(cost, j)
             }
+            if let Some((first, second)) = samples {
+                let extra = [wide + quad, wide + tv, wide + motion, 12 * d + motion];
+                for (winner, cost) in out[i][7..11].iter_mut().zip(extra) {
+                    winner.consider(cost, j);
+                }
+                for (winner, cost) in out[i][11..17]
+                    .iter_mut()
+                    .zip(differences(&first[i], &second[j], p.active))
+                {
+                    winner.consider(cost, j);
+                }
+                out[i][17].consider(wide + half, j);
+            }
         }
     }
     out
@@ -266,11 +346,19 @@ fn evidence(
     x: &[Plane],
     y: &[Plane],
     base: &Alignment,
-) -> Vec<(usize, usize, u16)> {
+    samples: Option<(&[Samples], &[Samples])>,
+) -> Vec<(usize, usize, u32)> {
     let left = describe(x, a);
     let right = describe(y, b);
-    let f = picks(a, b, &left, &right, &base.left);
-    let r = picks(b, a, &right, &left, &base.right);
+    let f = picks(a, b, &left, &right, &base.left, samples);
+    let r = picks(
+        b,
+        a,
+        &right,
+        &left,
+        &base.right,
+        samples.map(|(a, b)| (b, a)),
+    );
     let mut out = Vec::new();
     for (i, row) in f.iter().enumerate() {
         let gap = base.pairs.partition_point(|v| v.0 < i);
@@ -278,16 +366,19 @@ fn evidence(
         for (k, item) in row.iter().enumerate() {
             let Some(j) = item.index else { continue };
             let other = r[j][k];
-            if other.index != Some(i) || (k != 6 && item.cost.max(other.cost) > 96) {
+            if other.index != Some(i) || item.cost.max(other.cost) > MAX_COST[k] {
                 continue;
             }
-            if k == 5 && left[i].as_ref().unwrap().active & right[j].as_ref().unwrap().active == 0 {
+            if matches!(k, 5 | 9 | 10 | 13..=16)
+                && left[i].as_ref().unwrap().active & right[j].as_ref().unwrap().active == 0
+            {
                 continue;
             }
             if base.pairs.partition_point(|v| v.1 < j) != gap {
                 continue;
             }
-            *votes.entry(j).or_insert(0u16) |= 1 << k;
+            // Keep the two temporal flags and all prior results bit-compatible.
+            *votes.entry(j).or_insert(0u32) |= 1 << if k < 7 { k } else { k + 2 };
         }
         out.extend(votes.into_iter().map(|(j, v)| (i, j, v)));
     }
@@ -336,7 +427,7 @@ fn phase(x: &[Plane], y: &[Plane], i: usize, j: usize) -> bool {
     true
 }
 
-fn check_runs(out: &mut [(usize, usize, u16)], x: &[Plane], y: &[Plane], base: &Alignment) {
+fn check_runs(out: &mut [(usize, usize, u32)], x: &[Plane], y: &[Plane], base: &Alignment) {
     let moving: std::collections::BTreeSet<_> = out
         .iter()
         .filter(|p| p.2 & 32 != 0)
@@ -367,7 +458,13 @@ fn check_runs(out: &mut [(usize, usize, u16)], x: &[Plane], y: &[Plane], base: &
     }
 }
 
-fn load(input: &mut impl Read, n: usize) -> Result<(Clip, Vec<Color>, Vec<Plane>), String> {
+struct Input {
+    clip: Clip,
+    colors: Vec<Color>,
+    luma: Vec<Plane>,
+    samples: Vec<Samples>,
+}
+fn load(input: &mut impl Read, n: usize, combine: bool) -> Result<Input, String> {
     if !(1..=2048).contains(&n) {
         return Err("Invalid clip length".into());
     }
@@ -378,9 +475,27 @@ fn load(input: &mut impl Read, n: usize) -> Result<(Clip, Vec<Color>, Vec<Plane>
         .chunks_exact(3072)
         .map(|p| p[..1024].try_into().unwrap())
         .collect();
-    Ok((a, b, planes))
+    let samples = if combine {
+        data.chunks_exact(3072)
+            .zip(&b)
+            .map(|(p, c)| Samples::new(p, *c))
+            .collect()
+    } else {
+        vec![]
+    };
+    Ok(Input {
+        clip: a,
+        colors: b,
+        luma: planes,
+        samples,
+    })
 }
 fn main() -> Result<(), String> {
+    let combine = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [flag] if flag == "--combine" => true,
+        _ => return Err("Usage: region-probe [--combine]".into()),
+    };
     let mut input = io::stdin().lock();
     let mut out = io::stdout().lock();
     let setup = engine::Tuning {
@@ -408,16 +523,19 @@ fn main() -> Result<(), String> {
         input
             .read_exact(&mut head[1..])
             .map_err(|e| e.to_string())?;
-        let (a, x, left) = load(
+        let a = load(
             &mut input,
             usize::from(u16::from_le_bytes([head[0], head[1]])),
+            combine,
         )?;
-        let (b, y, right) = load(
+        let b = load(
             &mut input,
             usize::from(u16::from_le_bytes([head[2], head[3]])),
+            combine,
         )?;
-        let base = engine::compare(&a, &b, &x, &y, &setup)?.map;
-        let proposed = evidence(&a, &b, &left, &right, &base);
+        let base = engine::compare(&a.clip, &b.clip, &a.colors, &b.colors, &setup)?.map;
+        let samples = combine.then_some((a.samples.as_slice(), b.samples.as_slice()));
+        let proposed = evidence(&a.clip, &b.clip, &a.luma, &b.luma, &base, samples);
         writeln!(out, "{:?}|{:?}", base.pairs, proposed).map_err(|e| e.to_string())?;
     }
 }
@@ -496,5 +614,27 @@ mod run_tests {
         assert!(!phase(&b, &a, 1, 1));
         assert!(!phase(&a, &a, 0, 0));
         assert!(!phase(&[still; 3], &[still; 3], 1, 1));
+    }
+}
+
+#[cfg(test)]
+mod color_tests {
+    use super::*;
+    #[test]
+    fn local_chroma_only() {
+        let a = Samples::new(&[90; 3072], [[90; 64]; 3]);
+        let mut b = Samples::new(&[90; 3072], [[90; 64]; 3]);
+        b.local[2][1] = [95; 64];
+        assert_eq!(differences(&a, &b, 1), [0; 6]);
+        assert_eq!(differences(&a, &b, 4), [0, 0, 0, 320 * 12, 0, 320 * 12]);
+        assert_eq!(differences(&a, &b, 7), [0, 0, 0, 320 * 4, 0, 320 * 4]);
+        assert_eq!(differences(&a, &b, 0)[2], u32::MAX);
+    }
+    #[test]
+    fn uniform_change_scales_equally() {
+        let a = Samples::new(&[90; 3072], [[90; 64]; 3]);
+        let b = Samples::new(&[92; 3072], [[92; 64]; 3]);
+        assert_eq!(differences(&a, &b, 15), MAX_COST[11..17]);
+        assert_eq!(differences(&b, &a, 1), MAX_COST[11..17]);
     }
 }
