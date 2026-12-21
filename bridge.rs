@@ -28,6 +28,7 @@ pub use trace::GapHint;
 mod overlay;
 mod recovery;
 mod refine;
+pub mod regional;
 mod replay;
 mod sadd;
 mod scenes;
@@ -76,6 +77,7 @@ fn mark(shots: &[scenes::Shot], out: &mut [SceneMark]) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compare(
     a: &[u8],
     b: &[u8],
@@ -84,6 +86,7 @@ fn compare(
     out: &mut [Pair],
     annotations: Option<[&mut [SceneMark]; 2]>,
     hints: Option<&mut [GapHint]>,
+    regional: Option<regional::Pass<'_>>,
 ) -> Result<usize, String> {
     let texture = flags & 2 != 0;
     let relock = flags & 1 != 0;
@@ -116,7 +119,33 @@ fn compare(
         check_mixes: true,
         recover_overlays: true,
     };
-    let (result, _) = engine::compare_prepared(&left, &right, &tuning, file_recovery)?;
+    let (mut result, _) = engine::compare_prepared(&left, &right, &tuning, file_recovery)?;
+    if let Some(pass) = regional {
+        let first = trace::review(&left, &right, [a, b], &result.map, clocks);
+        let fixed: Vec<_> = result.map.pairs.iter().map(|&(i, j, _)| (i, j)).collect();
+        let gaps: Vec<_> = first
+            .iter()
+            .map(|g| (g.reference as usize, g.candidate as usize))
+            .collect();
+        let review = regional::recover(
+            pass.sources,
+            pass.width,
+            pass.height,
+            &fixed,
+            &gaps,
+            pass.shared,
+        )?;
+        let added = result.map.merge_regional(&review.added).len();
+        *pass.stats = [
+            added as u32,
+            review.repeats.len() as u32,
+            review.conflicts.len() as u32,
+            review.anchors as u32,
+            (review.added.len() - added) as u32,
+            review.unsupported.len() as u32,
+            review.phase_conflicts.len() as u32,
+        ];
+    }
     let n = result.map.pairs.len();
     if n > out.len() {
         return Err("pair buffer too small".to_owned());
@@ -292,7 +321,7 @@ pub unsafe extern "C" fn framealign_batch_v3(
         // SAFETY: when supplied, capacity is validated and the caller owns this buffer.
         let hints =
             (!hints.is_null()).then(|| unsafe { std::slice::from_raw_parts_mut(hints, capacity) });
-        compare(left, right, [ca, cb], flags, pairs, marks, hints)
+        compare(left, right, [ca, cb], flags, pairs, marks, hints, None)
     });
     match call {
         Ok(Ok(n)) => n as i32,

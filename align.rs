@@ -34,6 +34,31 @@ pub struct Alignment {
     pub right: Vec<Reason>,
 }
 
+impl Alignment {
+    // Revisit a possible replay using the full-resolution evidence, never an
+    // explicit blend or a persistent conflicting color trajectory.
+    pub(crate) fn merge_regional(&mut self, additions: &[(usize, usize, u32)]) -> Vec<[usize; 2]> {
+        let mut accepted = Vec::new();
+        let veto = |r| {
+            matches!(
+                r,
+                Reason::PossibleMix | Reason::ChromaConflict | Reason::Matched
+            )
+        };
+        for &(i, j, d) in additions {
+            if veto(self.left[i]) || veto(self.right[j]) {
+                continue;
+            }
+            self.left[i] = Reason::Matched;
+            self.right[j] = Reason::Matched;
+            self.pairs.push((i, j, d));
+            accepted.push([i, j]);
+        }
+        self.pairs.sort_unstable();
+        accepted
+    }
+}
+
 const ABSENT: u32 = u64::BITS + 1;
 
 #[derive(Clone, Copy)]
@@ -159,6 +184,24 @@ mod tests {
         result
     }
 
+    #[test]
+    fn regional_cannot_override_a_mixture_or_color_conflict() {
+        let mut map = Alignment {
+            pairs: vec![],
+            resolved_left: vec![],
+            left: vec![
+                Reason::PossibleMix,
+                Reason::Ambiguous,
+                Reason::PossibleReplay,
+            ],
+            right: vec![Reason::Ambiguous, Reason::ChromaConflict, Reason::Ambiguous],
+        };
+        assert_eq!(
+            map.merge_regional(&[(0, 0, 1), (1, 1, 1), (2, 2, 3)]),
+            [[2, 2]]
+        );
+        assert_eq!(map.pairs, [(2, 2, 3)]);
+    }
     #[test]
     fn empty_or_flat_inputs_leave_no_candidates() {
         let a = [Some(0), None];

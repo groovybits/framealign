@@ -14,6 +14,7 @@ pub(crate) struct Prepared {
     // three planes even when the CLI does not retain trace thumbnails.
     pub signatures: Vec<u64>,
     pub thumbnails: Vec<u8>,
+    pub pictures: Vec<u8>,
     pub colors: Vec<crate::sadd::Color>,
     pub track: Option<crate::chroma::Track>,
 }
@@ -169,6 +170,7 @@ pub(crate) fn prepare_batch(
     Ok(Prepared {
         signatures,
         thumbnails,
+        pictures: vec![],
         clip: Clip {
             hashes,
             grids,

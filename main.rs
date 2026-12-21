@@ -19,6 +19,7 @@ mod neighborhood;
 mod overlay;
 mod recovery;
 mod refine;
+mod regional_decode;
 mod replay;
 mod report;
 mod sadd;
@@ -64,6 +65,9 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --relock            Seek distant matching sequences and report timed steps
   --guard-chroma      Withhold persistent color timing conflicts (experimental)
   --guard-replays     Withhold pairs with competing runs in either input
+  --regional-recovery Try extra reciprocal picture matches on two local YUV420p files
+  --regional-clock    Second guess from shared presentation times (common origin only)
+  --regional-audio    Use the first audio track for the second guess (up to 12s)
   --trace-gaps        Report unscored timing hints (mean64, SADD, up to 2048 frames)
   --scenes            Report hard cuts and repeat candidates without changing pairs
   --sadd              Measure luma and chroma changes and test color ties
@@ -117,6 +121,9 @@ struct Options {
     guard_replays: bool,
     guard_chroma: bool,
     trace_gaps: bool,
+    regional: bool,
+    regional_audio: bool,
+    regional_clock: bool,
     single: bool,
     mean64: bool,
     check_mixes: bool,
@@ -163,6 +170,10 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut guard_replays = false;
     let mut guard_chroma = false;
     let mut trace_gaps = false;
+    let mut regional = false;
+    let mut regional_audio = false;
+    let mut regional_clock = false;
+    let mut explicit_median = false;
     let mut mean64 = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
@@ -226,12 +237,23 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--sadd") => sadd = true,
             Some("--guard-chroma") => guard_chroma = true,
             Some("--trace-gaps") => trace_gaps = true,
+            Some(flag @ ("--regional-recovery" | "--regional-audio" | "--regional-clock")) => {
+                if regional {
+                    return Err("choose one regional recovery mode".into());
+                }
+                regional = true;
+                regional_audio = flag == "--regional-audio";
+                regional_clock = flag == "--regional-clock";
+            }
             Some("--guard-replays") => guard_replays = true,
             Some("--scenes") => scenes = true,
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
                     Some("mean64") => true,
-                    Some("median63") => false,
+                    Some("median63") => {
+                        explicit_median = true;
+                        false
+                    }
                     _ => return Err("--phash requires median63 or mean64".into()),
                 }
             }
@@ -327,6 +349,43 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         }
         timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
     }
+    if regional {
+        if single
+            || !refine
+            || global
+            || explicit_median
+            || distance != 8
+            || margin != 4
+            || radius.is_some()
+            || search.is_some()
+            || frames.is_some_and(|n| n > trace::MAX)
+            || raw.iter().any(Option::is_some)
+            || ranges.iter().any(Option::is_some)
+            || kinds.iter().zip(&files).any(|(k, f)| {
+                *k != source::Kind::File
+                    || !f.is_file()
+                    || f.extension().and_then(|s| s.to_str()).is_some_and(|s| {
+                        matches!(
+                            s.to_ascii_lowercase().as_str(),
+                            "m3u8" | "m3u" | "mpd" | "sdp" | "ffconcat"
+                        )
+                    })
+            })
+        {
+            return Err("regional recovery requires two local files, default enhanced tracking, and at most 2048 frames".into());
+        }
+        mean64 = true;
+        temporal = true;
+        sadd = true;
+        check_mixes = true;
+        recover_overlays = true;
+        texture = true;
+        blend_guard = true;
+        context = true;
+        guard_replays = true;
+        guard_chroma = true;
+        relock |= !file_recovery;
+    }
     if trace_gaps
         && (single || !refine || !sadd || !mean64 || frames.is_some_and(|n| n > trace::MAX))
     {
@@ -413,6 +472,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         guard_replays,
         guard_chroma,
         trace_gaps,
+        regional,
+        regional_audio,
+        regional_clock,
         single,
         mean64,
         check_mixes,
@@ -475,7 +537,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     };
     let (
         engine::Outcome {
-            map: a,
+            map: mut a,
             context,
             detail,
             recovered,
@@ -485,7 +547,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         },
         recovery,
     ) = engine::compare_prepared(&left, &right, &tuning, opts.file_recovery)?;
-    let hints = opts.trace_gaps.then(|| {
+    let mut hints = (opts.trace_gaps || opts.regional).then(|| {
         trace::review(
             &left,
             &right,
@@ -497,6 +559,68 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             ],
         )
     });
+    let mut extra = None;
+    if opts.regional {
+        use framealign::regional::{recover, Source};
+        let (w, h) = lclock
+            .regional_size()
+            .ok_or("unsupported regional picture layout")?;
+        if rclock.regional_size() != Some((w, h)) {
+            return Err("regional recovery requires equal picture sizes".into());
+        }
+        let sound = if opts.regional_audio {
+            [
+                Some(audio_cli::pcm(opts.files[0].as_os_str())?),
+                Some(audio_cli::pcm(opts.files[1].as_os_str())?),
+            ]
+        } else {
+            [None, None]
+        };
+        let sources = [0, 1].map(|k| {
+            let f = [&left, &right][k];
+            Source {
+                pictures: &f.pictures,
+                thumbnails: &f.thumbnails,
+                times: [&lclock, &rclock][k]
+                    .monotonic_pts(f.clip.hashes.len())
+                    .unwrap_or_default(),
+                sound: sound[k].as_ref().map(|(pcm, t)| (pcm.as_slice(), *t)),
+            }
+        });
+        let fixed: Vec<_> = a.pairs.iter().map(|&(i, j, _)| (i, j)).collect();
+        let gaps: Vec<_> = hints
+            .iter()
+            .flatten()
+            .map(|r| (r.reference as usize, r.candidate as usize))
+            .collect();
+        let review = recover(sources, w, h, &fixed, &gaps, opts.regional_clock)?;
+        let added = a.merge_regional(&review.added);
+        let vetoes = review.added.len() - added.len();
+        if opts.trace_gaps && !added.is_empty() {
+            hints = Some(trace::review(
+                &left,
+                &right,
+                [&left.thumbnails, &right.thumbnails],
+                &a,
+                sources.map(|s| s.times),
+            ));
+        }
+        let mode = if opts.regional_clock {
+            "shared_clock"
+        } else if opts.regional_audio {
+            "audio"
+        } else {
+            "picture"
+        };
+        extra = Some(format!(
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            review.unsupported.len(),
+            review.phase_conflicts.len(),
+            review.repeats.len(),
+            review.conflicts.len(),
+            review.anchors
+        ));
+    }
     let features::Prepared {
         clip: first,
         colors: lc,
@@ -552,7 +676,11 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         );
         cadence::append(&mut data, &steps);
     }
-    if let Some(h) = hints {
+    if let Some(result) = extra {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  {result}\n}}\n"));
+    }
+    if let Some(h) = hints.filter(|_| opts.trace_gaps) {
         trace::append(&mut data, &h);
     }
     if opts.scenes {

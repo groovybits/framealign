@@ -129,6 +129,7 @@ fn run(
         &mut out,
         None,
         None,
+        None,
     )?;
     out.truncate(count);
     Ok(out)

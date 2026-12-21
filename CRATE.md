@@ -4,6 +4,27 @@ Christi Kennedy · [Ensomnia Labs](https://ensomnia.net/lab/)
 
 Preliminary Rust library and command-line tool for locating corresponding pictures across video edits. The matcher can withhold ambiguous pictures. A skipped picture alone cannot establish a deletion or a blend. Check coverage before comparing quality scores.
 
+## Regional recovery · bridge.14 research
+
+Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/REGIONAL-RC.md).
+
+```sh
+cargo build --release --locked
+target/release/framealign --regional-recovery --file-recovery --trace-gaps a.mkv b.mkv
+target/release/framealign --regional-audio --trace-gaps a.mkv b.mkv
+target/release/framealign --regional-clock --trace-gaps a.mkv b.mkv
+```
+
+Choose one regional option. All three turn on the enhanced mean64, temporal, SADD, texture, blend, context, overlay, replay and chroma checks. They include relock unless you select conditional file recovery. Use `--regional-recovery` for pictures alone. With `--regional-audio`, both files need a first audio track of at most 12 seconds, decoded to 48 kHz mono. Local audio anchors can change the second guess. With `--regional-clock`, you assert that the effective presentation timestamps share a common origin. Equal frame numbers or equal nominal frame rates do not establish this.
+
+Each undecided position has at most two guesses within 64 pictures. Both directions must agree, with no crossing or replacement of an existing pair. A moving patch must match better than the neighboring pictures on both sides. The replay check compares regional luma and chroma over four pictures, looking back up to 96 frames for another occurrence. A persistent local mark can distinguish two takes. A separate check withholds one-sided changes in small overlapping regions. Prior blend and color conflicts remain excluded. New pairs can have whole-picture distances above eight. Eight applies only to the first pass.
+
+The regional pass needs three nearby transitions on the locked path. Each transition needs coherent rising and falling luma in all four quadrants or strong changes in both color planes at the same locations. A second veto projects the difference between pictures onto their common temporal derivative. It checks the current picture and the median of up to five neighboring positions. The thresholds are experimental. They can reject useful matches under exposure shifts and mixed cadence. A clip with too little motion or no reliable initial path receives no additions.
+
+The JSON `regional` object lists the accepted additions as zero-based index pairs, along with the mode, acoustic anchor count and replay, motion support, detail, temporal phase and prior veto counts. Final pairs, distances, step sizes and gaps describe the resulting map. A high count of accepted pairs does not establish accuracy. The pass deliberately preserves all previous matches, including any prior errors. Inspect repeats and modifications before using scores.
+
+Use two constant-size, equal, even, limited-range 8-bit YUV420p inputs with strictly increasing timestamps. Each dimension must be at least 32. Each input is limited to 2,048 pictures and 134,217,728 decoded pixels, whichever comes first. Use separate short excerpts at HD resolutions. The CLI decodes full pictures and thumbnails together using FFmpeg's Y4M and stacking filters. Set `FRAMEALIGN_FFMPEG` to the paired build as needed. Decoded frames remain in memory for this pass. It is unsuitable for live streams, playlists and pipes.
+
 ## Conditional file recovery
 
 Build this checkout with `cargo build --release --locked`. The registry command below installs the earlier bridge.12 profile. For two completed local files run
