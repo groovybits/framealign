@@ -2,7 +2,9 @@
 //! Optional second pass for completed, bounded files. Audio can redirect
 //! one guess. It cannot bypass the reciprocal picture or replay tests.
 mod guard;
+mod half_rate;
 mod search;
+mod steady;
 use crate::{audio, fingerprints, mean64::Mean64, GapHint, Pair, SceneMark, LIMIT, STRIDE};
 
 /// Maximum decoded pixels per deck. The adapter and the CLI share this bound.
@@ -275,18 +277,23 @@ pub fn recover(
         )
     };
     let anchors = support(raw, width, height, fixed);
+    let times = sources.map(|s| s.times);
+    let half = half_rate::HalfRate::prepare(raw, times, width * height, fixed);
     let projected = search::projected_repeats(raw, width, height, fixed, &proposed);
     for ((i, j), rival) in proposed.into_iter().zip(projected) {
         if a[i] || b[j] || rival {
             report.repeats.push((i, j));
             continue;
         }
-        if anchors
+        let supported = anchors
             .iter()
             .filter(|&&(p, q)| p.abs_diff(i) <= 64 && q.abs_diff(j) <= 64)
             .nth(2)
-            .is_none()
-        {
+            .is_some();
+        // A 64-picture radius on the slower clock spans 128 fast pictures.
+        // Only the verified 2:1 path can use this extension.
+        let half_ok = || half.as_ref().is_some_and(|h| h.rescue(i, j, &anchors));
+        if !supported && !half_ok() {
             report.unsupported.push((i, j));
             continue;
         }
@@ -299,7 +306,11 @@ pub fn recover(
             report.conflicts.push((i, j));
             continue;
         }
-        if phase_conflict(raw, width * height, i, j) {
+        if supported
+            && phase_conflict(raw, width * height, i, j)
+            && !half_ok()
+            && !steady::corroborated(raw, times, (width, height), fixed, i, j)
+        {
             report.phase_conflicts.push((i, j));
             continue;
         }
