@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Independent program time under two different moving lower strips.
 //! The edit locates candidates only. Each half must beat every rival.
+mod step;
 use super::{aperture_rows, field, Data, Model, Pair, Source};
 use crate::regional::{ticker, STRIDE};
 
@@ -286,7 +287,8 @@ pub(in crate::regional) fn proposals(mut decks: [Source<'_>; 2], w: usize, h: us
             (support[j]
                 && near.iter().filter(|&&v| v).count() >= 3
                 && motion(&a, &b, &map, j)
-                && consistent(&data, &model, strip, (i, j)))
+                && consistent(&data, &model, strip, (i, j))
+                && !step::suspect(&data, &model, (i, j), &map))
             .then_some(if flip { (j, i) } else { (i, j) })
         })
         .collect()

@@ -105,7 +105,7 @@ fn thumb(s: Source<'_>, n: usize) -> &[u8] {
 // Compare the decoded residual with the actual integer perturbation that a
 // one-percent blend would produce before encoding. Sub-LSB changes cannot
 // vote. Test both signs so offsets and global fades cannot supply support.
-fn projection(center: &[u8], candidate: &[u8], neighbor: &[u8]) -> Option<i64> {
+fn projection(center: &[u8], candidate: &[u8], neighbor: &[u8]) -> Option<(i64, usize)> {
     let (mut motion, mut dot) = (0i64, 0i64);
     let mut signs = [0usize; 2];
     for ((&a, &b), &other) in center.iter().zip(candidate).zip(neighbor) {
@@ -120,7 +120,8 @@ fn projection(center: &[u8], candidate: &[u8], neighbor: &[u8]) -> Option<i64> {
     }
     // Thousandths of a one-percent change. No score if too few pixels
     // survive rounding or the change is nearly all in one direction.
-    (signs[0].min(signs[1]) >= 8 && signs[0] + signs[1] >= 24).then(|| 1000 * dot / motion)
+    (signs[0].min(signs[1]) >= 8 && signs[0] + signs[1] >= 24)
+        .then(|| (1000 * dot / motion, signs[0].min(signs[1])))
 }
 
 // A consistent blend can survive a single-frame test at the most favorable
@@ -136,6 +137,42 @@ fn balanced(deltas: &mut [i64]) -> bool {
     let negative = deltas.iter().filter(|&&d| d < 0).count();
     let positive = deltas.iter().filter(|&&d| d > 0).count();
     median_twice.abs() < 1000 && 4 * negative.max(positive) < 3 * n
+}
+
+// At higher compression the smallest moving edges are often dominated by
+// quantization noise. Aggregate the direction using independent support in
+// both signs and both neighbors. Limit the influence of any single picture.
+fn supported(deltas: &[(i64, usize)]) -> bool {
+    let mut sum = 0;
+    let mut total = 0;
+    let mut strong = 0;
+    for &(d, support) in deltas {
+        let weight = support.min(128) as i64;
+        sum += d * weight;
+        total += weight;
+        strong += usize::from(support >= 64);
+    }
+    deltas.len() >= 8
+        && strong >= 3
+        && sum.abs() < 250 * total
+        && [-1, 1].into_iter().all(|sign| {
+            4 * deltas.iter().filter(|&&(d, _)| d * sign > 0).count() < 3 * deltas.len()
+        })
+}
+
+// Require a margin over both adjacent times on the complete YUV picture.
+// This verifies timing only. Existing blend, residual and color tests still apply.
+fn distinct(a: Source<'_>, b: Source<'_>, i: usize, j: usize) -> bool {
+    let candidate = picture(b, j);
+    let error = |k| {
+        picture(a, k)
+            .iter()
+            .zip(candidate)
+            .map(|(&x, &y)| u64::from(x.abs_diff(y)).pow(2))
+            .sum::<u64>()
+    };
+    let current = error(i);
+    i > 0 && i + 1 < a.times.len() && 4 * current < 3 * error(i - 1).min(error(i + 1))
 }
 
 // Luma can match even when chroma comes from an adjacent time. Look
@@ -247,6 +284,8 @@ pub(crate) fn recover(
     };
     let mut proposals = vec![];
     let mut deltas = vec![];
+    let mut weighted = vec![];
+    let mut alternate = vec![];
     let mut hints = vec![];
     for i in 1..groups.len() - 1 {
         let (Some(&l), Some(&j), Some(&r)) = (
@@ -285,7 +324,7 @@ pub(crate) fn recover(
             evidence,
         });
         let n = picture(a, i).len() * 2 / 3;
-        let [Some(before), Some(after)] = [i - 1, i + 1].map(|k| {
+        let [Some((before, left)), Some((after, right))] = [i - 1, i + 1].map(|k| {
             projection(
                 &picture(a, i)[..n],
                 &picture(b, j)[..n],
@@ -295,22 +334,40 @@ pub(crate) fn recover(
             continue;
         };
         deltas.push(after - before);
+        weighted.push((after - before, left.min(right)));
         // Each residual must favor the exact original over either signed
         // perturbation. Require the same visual phase on five originals.
         if before.abs().max(after.abs()) < 500
             && i >= 2
             && i + 2 < groups.len()
-            && (i - 2..=i + 2).all(agrees)
             // One altered copy can disappear under compression. Without any
             // earlier matches, admit single-delivery anchors only.
             && groups[i].len() == 1
             && confirms(a, b, i, j)
         {
-            proposals.push((u, v, d));
+            let span = i - 2..=i + 2;
+            if span.clone().all(agrees) {
+                proposals.push((u, v, d));
+            }
+            if left.min(right) >= 64
+                && before.abs().max(after.abs()) < 400
+                && (i - 1..=i + 1).all(agrees)
+                && span.clone().filter(|&k| agrees(k)).count() >= 4
+                && span.clone().all(|k| {
+                    !groups[k].is_empty()
+                        && groups[k]
+                            .iter()
+                            .all(|&slot| votes[slot].index == k && distinct(a, b, k, slot))
+                })
+            {
+                alternate.push((u, v, d));
+            }
         }
     }
     let accepted = if !proposals.is_empty() && balanced(&mut deltas) {
         screen(inputs, map, &proposals)
+    } else if !alternate.is_empty() && supported(&weighted) {
+        screen(inputs, map, &alternate)
     } else {
         Vec::new()
     };
@@ -389,13 +446,64 @@ mod tests {
         let center = [120; 32];
         let other = std::array::from_fn::<_, 32, _>(|p| if p % 2 == 0 { 180 } else { 60 });
         let mix = std::array::from_fn::<_, 32, _>(|p| if p % 2 == 0 { 121 } else { 119 });
-        assert_eq!(projection(&center, &center, &other), Some(0));
-        assert_eq!(projection(&center, &mix, &other), Some(1000));
+        assert_eq!(projection(&center, &center, &other), Some((0, 16)));
+        assert_eq!(projection(&center, &mix, &other), Some((1000, 16)));
         assert_eq!(projection(&center, &mix, &[121; 32]), None);
         assert_eq!(projection(&center, &mix, &[200; 32]), None);
         assert!(color(&center, &center, &other));
         assert!(!color(&center, &other, &other));
         assert!(!color(&center, &center, &center));
+    }
+
+    #[test]
+    fn broad_motion_needs_both_directions_and_several_frames() {
+        let mut rows = [
+            (50, 100),
+            (50, 100),
+            (-25, 100),
+            (-50, 100),
+            (800, 8),
+            (800, 8),
+            (800, 8),
+            (800, 8),
+        ];
+        assert!(!supported(&rows));
+        rows[1].0 = -25;
+        assert!(supported(&rows));
+        assert!(!supported(&rows[..7]));
+        rows[2].1 = 8;
+        rows[3].1 = 8;
+        assert!(!supported(&rows));
+        // One very active picture must not erase a consistent residual.
+        assert!(!supported(&[
+            (900, 100),
+            (900, 100),
+            (900, 100),
+            (900, 100),
+            (900, 100),
+            (-100, 100),
+            (-100, 100),
+            (-100, 10000)
+        ]));
+    }
+
+    #[test]
+    fn full_pixel_vote_requires_a_lead_on_both_neighbors() {
+        let source = Source {
+            pictures: &[20, 40, 45],
+            thumbnails: &[],
+            times: &[0, 1, 2],
+            sound: None,
+        };
+        let candidate = Source {
+            pictures: &[30, 39, 43],
+            ..source
+        };
+        assert!(distinct(source, candidate, 1, 1));
+        assert!(!distinct(source, candidate, 1, 0));
+        assert!(!distinct(source, candidate, 1, 2));
+        assert!(!distinct(source, candidate, 0, 1));
+        assert!(!distinct(source, candidate, 2, 1));
     }
 
     #[test]
