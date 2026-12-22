@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 21, 2026 · When a ticker keeps scrolling
+
+* The [Rust matcher](https://github.com/groovybits/framealign/tree/c7681b27d58f5b841b46bc97d592c9e5202987de) and [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/04effcd94cf01e1faeea01a8b1c116f6bbaf7e97) now use program motion above a moving strip to check existing matches. On two titles, the opt-in research build withheld 111 wrong pairs while retaining all 1,112 correct program times. Only 103 of 344 positions matched when text, color, speed and direction differed. [Both input orders, controls and reproduction steps](https://github.com/groovybits/ffmpeg-phalign/tree/abc9766e43d2e2bf9e7846bc3c95518a543ae264/benchmark/experiments/ticker/) separate timing from full-picture fidelity. Beta 2 remains unchanged.
+
 ## December 21, 2026 · Checking accepted frames at a deletion
 
 * The [Rust research branch](https://github.com/groovybits/framealign/tree/7aed69bedfb1dadb0d930bfd1f3624b8c7aa4966) now checks original matches beside a single deletion after merging regional additions. The whole picture, detailed pixels and opposite quadrants must agree on the contributing neighbor. [Paired results and tests](https://github.com/groovybits/ffmpeg-phalign/tree/b45126ead8b724d55dc955d89d841cf19bf1cda9/benchmark/experiments/locked/) show 17 of 20 earlier errors withheld and 3 of 6 in new comparisons, with all correct positions retained. Beta 2 is unchanged.
@@ -453,3 +457,24 @@ For future tests, report missing matches alongside wrong identities and ambiguou
 - [`6cfc87d`](https://github.com/groovybits/framealign/commit/6cfc87da79573af7f4fb55d5186007b37f5d40e0) Link the two-edit timing study and its generated controls
 - [`0458d37`](https://github.com/groovybits/framealign/commit/0458d3726526ec1f3bab57dc3081a607596c0ccb) Index the bridge.8 scene tests and document the alternating-frame control
 - [`f3f4ddf`](https://github.com/groovybits/framealign/commit/f3f4ddfefcaad31c474a160298f42a1f44caf737) Record cut location findings and alignment regressions
+
+<details>
+<summary>Additional research and documentation commits through December 21, 2026</summary>
+
+* [a7ce244](https://github.com/groovybits/framealign/commit/a7ce24435712adf1c4f3027be37a71c63fc41856) · Link two-way splice evidence and document the limits of the research check
+* [966bc43](https://github.com/groovybits/framealign/commit/966bc437f373718edfd17f86714fcb9ffcaf7547) · Document the shared crop and deletion endpoint results
+* [b42ec50](https://github.com/groovybits/framealign/commit/b42ec501c9af31d2646c19bc57bef2e984259f40) · Link the shared broadcast geometry study and matching adapter
+* [bc6e19f](https://github.com/groovybits/framealign/commit/bc6e19feb3560e73fa85d53db760030ab596652a) · Link the shared regional normalization evidence and blend regression
+* [ff822f8](https://github.com/groovybits/framealign/commit/ff822f83f15e9cc282c01b95f6c9a6c48beb269d) · Link the Beta 1 native sources, measured coverage and reproduction steps
+* [78dfd00](https://github.com/groovybits/framealign/commit/78dfd00a6041f7fcd6e7a92d3d7640131187e681) · Link published audio sources and pin both crates to the tested bridge.12 pair
+* [96b78f5](https://github.com/groovybits/framealign/commit/96b78f5d0cb0825c139d2de99fd76942ff47ea1d) · Retain clean motion between independently verified blended exposures
+* [bf1836d](https://github.com/groovybits/framealign/commit/bf1836d051a37999611fb9af6cfc54f02fc61812) · Require a majority of locked centers after clean transcode and restoration regressions
+* [a772105](https://github.com/groovybits/framealign/commit/a77210520a3f6bd250872fc99d82cb6aa789b011) · Screen first-pass pairs with independent motion tracks and timestamp-aligned source neighbors
+* [4395436](https://github.com/groovybits/framealign/commit/43954363be0936f36767cc2115b3414027d4edc0) · Screen initial pairs for local temporal mixtures after regional search
+* [ea9bc7a](https://github.com/groovybits/framealign/commit/ea9bc7a2554d136e731d3229bd2f2c1be6ded9a7) · Screen retained neighbors in 3:2 cadence with local color motion and seven-picture checks
+* [b233147](https://github.com/groovybits/framealign/commit/b233147e83f9d74f009f22f118a1d56526970d64) · Keep distinct microsecond timestamps on the internal regional decode pipe
+* [2c3f716](https://github.com/groovybits/framealign/commit/2c3f71642492e4df8b54116d199ccf6f3492c711) · Check neighboring motion and 2:1 cadence before restoring regional pairs
+* [af41b18](https://github.com/groovybits/framealign/commit/af41b18e48963e41108c8b245c71f23645575429) · Add opt-in reciprocal regional recovery with motion, chroma and fractional timing checks
+* [48cda30](https://github.com/groovybits/framealign/commit/48cda30e3268074264cd409f2d78fef244dfbad4) · Retry distant gaps on completed files without re-decoding or displacing local pairs
+
+</details>
