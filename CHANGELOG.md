@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 21, 2026 · One source picture, two deliveries
+
+* [Rust](https://github.com/groovybits/framealign/tree/56032d0f55d0a1dcc35945d7aad9c1332ad9b05a) and the [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/1df1aca82ea2b79b64243b72ae66907bdc01d99e) gained opt-in 4:5 repeat recovery on their research branches. The [two-second target](https://github.com/groovybits/ffmpeg-phalign/tree/77243b61e4371fe8062936e3b3c2295ce765cfe7/benchmark/experiments/cadence-repeat/) improved from 36 to 48 of 48 originals. The 21 generated cases improved from 663 to 730 of 825. Four clean Crew and Akiyo encodes improved from 63 to 64 of 192. No incorrect or lost pairs on these checks. Earlier ticker errors remain open. Defaults and release tags are unchanged.
+
 ## December 21, 2026 · Matching the program above different tickers
 
 * The [shared Rust matcher](https://github.com/groovybits/framealign/tree/22b1b516103a872769d83b7c5095f06e668775e7) and [FFmpeg integration](https://github.com/groovybits/ffmpeg-phalign/tree/7d1df0898d85b2de97f2e106eacaa2ef9e0f5f8a) recovered 96 of 241 missing program times when the text differed and 27 more when the ticker clock shifted. All 1,112 previous correct times survived. Both input orders agreed with zero wrong matches in [136 ticker comparisons](https://github.com/groovybits/ffmpeg-phalign/tree/31d2458939078f5ac1cce34b8705a0de318274ce/benchmark/experiments/program/). Quality filters still see the graphics. The [earlier record](https://github.com/groovybits/framealign/blob/20dd59c16a188b3457a8e34b9f54bd449a9b8a28/CHANGELOG.md) remains available. This is opt-in file research ahead of RC1. Beta 2 is unchanged.
