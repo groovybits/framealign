@@ -58,10 +58,11 @@ impl Moments {
 // Project the center's excess residual onto a time direction independent
 // of both center pictures. Static differences and linear drifts cancel.
 // Swapping inputs changes the slope's sign but cannot change its magnitude.
-fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence>; 2] {
+fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence>; 3] {
     let stride = width * height * 3 / 2;
     let mut whole = Moments::default();
     let mut moving = Moments::default();
+    let mut coarse = Moments::default();
     let mut active = 0;
     let (mut bend_motion, mut bend_center, mut texture) = (0., 0., 0_i64);
     for top in (0..height).step_by(TILE) {
@@ -69,6 +70,9 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
         for left in (0..width).step_by(TILE) {
             let right = (left + TILE).min(width);
             let mut tile = Moments::default();
+            // Horizontal pairs of cells on the first two rows of a 4x4 block.
+            // Tiles begin at multiples of four. Partial blocks are never read.
+            let mut pending = [[0.; 3]; TILE / 4];
             for y in (top..bottom).step_by(2) {
                 for x in (left..right).step_by(2) {
                     let pos = y * width + x;
@@ -101,6 +105,23 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
                             - total * total
                     };
                     texture += i64::from(detail(a, a1) - detail(b, b1));
+                    // Pool four 2x2 observations before computing products.
+                    // This can cancel high-frequency residuals from the encoder.
+                    let group = &mut pending[(x - left) / 4];
+                    if y % 4 == 0 && x % 4 == 0 {
+                        *group = [motion, residual, center];
+                    } else {
+                        group[0] += motion;
+                        group[1] += residual;
+                        group[2] += center;
+                        if y % 4 == 2 && x % 4 == 2 {
+                            let [dx, dy, dc] = *group;
+                            coarse.xx += dx * dx;
+                            coarse.xy += dx * dy;
+                            coarse.yy += dy * dy;
+                            coarse.direct += dx * dc;
+                        }
+                    }
                     tile.direct += motion * center;
                     tile.xx += motion * motion;
                     tile.xy += motion * residual;
@@ -128,16 +149,23 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     // Both signs reverse on input swap. Ties supply no counterevidence.
     let curvature = bend_center * whole.xx - bend_motion * whole.direct;
     global.conflicting = curvature * (texture as f64) < 0.;
-    let detail = (active >= 5 * CELLS && active * 32 >= cells).then(|| {
-        let (mut selected, _) = moving.estimate(active);
+    let corroborate = |mut selected: Evidence| {
         // Restricting the field can recover correlation diluted by background
         // noise. It must not create motion or a donor from an unsupported
         // center, or reverse the direction measured across the full picture.
         selected.conflicting = global.conflicting;
         selected.strong &= supported && selected.slope * global.slope > 0.;
         selected
+    };
+    let detail = (active >= 5 * CELLS && active * 32 >= cells)
+        .then(|| corroborate(moving.estimate(active).0));
+    let blocks = (width / 4) * (height / 4);
+    let pooled = (blocks >= 16).then(|| {
+        // Sums are four times the scale used by estimate(). Account for
+        // that factor squared in the RMS floor. Other tests are ratios.
+        corroborate(coarse.estimate(16 * blocks).0)
     });
-    [Some(global), detail]
+    [Some(global), detail, pooled]
 }
 
 // The envelope covers at most 85 centers. Require quiet intervening
@@ -439,8 +467,9 @@ mod tests {
                 }
             }
         }
-        let [whole, moving] = evidence(&a, &b, W, H);
+        let [whole, moving, _] = evidence(&a, &b, W, H);
         assert_eq!(moving.unwrap().slope, 0.0625);
+        assert_eq!(evidence(&a, &b, W, H)[2].unwrap().slope, 0.0625);
         assert!(whole.unwrap().slope < 0.0625);
         // Remove one complete tile. The partial edges cannot replace it.
         for y in 0..16 {
@@ -475,7 +504,7 @@ mod tests {
                 }
             }
         }
-        let [whole, moving] = evidence(&a[..3 * SIZE], &b[..3 * SIZE], W, H);
+        let [whole, moving, _] = evidence(&a[..3 * SIZE], &b[..3 * SIZE], W, H);
         assert!(!whole.unwrap().strong);
         assert!(moving.unwrap().strong);
         let times = (0..n).map(|k| k as i64 * 33_367).collect::<Vec<_>>();
@@ -491,6 +520,51 @@ mod tests {
         ] {
             assert_eq!(find(decks, (W, H), &map), expected);
         }
+    }
+
+    #[test]
+    fn pooling_can_reveal_a_blend_under_fine_residual_noise() {
+        let a = frames(0);
+        let mut b = frames(3);
+        for frame in b.chunks_exact_mut(STRIDE).skip(1).step_by(4) {
+            for (k, value) in frame[..SIDE * SIDE].iter_mut().enumerate() {
+                *value = if k % 4 < 2 { *value + 24 } else { *value - 24 };
+            }
+        }
+        let times = clock();
+        for (left, right) in [(&a, &b), (&b, &a)] {
+            let [all, tiles, pooled] = evidence(left, right, SIDE, SIDE);
+            assert!(!all.unwrap().strong && tiles.is_none());
+            let e = pooled.unwrap();
+            assert!(e.strong);
+            assert_eq!(e.slope.abs(), 1. / 16.);
+            assert_eq!(
+                find(
+                    [deck(left, &times), deck(right, &times)],
+                    (SIDE, SIDE),
+                    &pairs()
+                ),
+                targets()
+            );
+        }
+    }
+
+    #[test]
+    fn coarse_motion_must_clear_its_own_floor_and_agree_with_the_full_picture() {
+        let mut a = vec![100; STRIDE * 3];
+        let mut b = a.clone();
+        for pos in 0..SIDE * SIDE {
+            // Cell changes of +40 and -8 leave 16 levels when pooled.
+            let high = pos % 4 < 2;
+            a[2 * STRIDE + pos] = if high { 140 } else { 92 };
+            b[2 * STRIDE + pos] = a[2 * STRIDE + pos];
+            b[STRIDE + pos] = if high { 98 } else { 104 };
+        }
+        let [all, _, pooled] = evidence(&a, &b, SIDE, SIDE);
+        assert!(all.unwrap().strong && all.unwrap().slope < 0.);
+        assert_eq!(pooled.unwrap().slope, 1. / 16.);
+        assert!(!pooled.unwrap().strong);
+        assert!(evidence(&[100; 72], &[100; 72], 4, 4)[2].is_none());
     }
 
     #[test]
@@ -529,7 +603,7 @@ mod tests {
         }
         for _ in 0..2 {
             for (left, right) in [(&a, &b), (&b, &a)] {
-                let [whole, _] = evidence(left, right, SIDE, SIDE);
+                let [whole, _, _] = evidence(left, right, SIDE, SIDE);
                 let sample = whole.unwrap();
                 assert!(sample.strong && sample.conflicting);
             }
@@ -559,7 +633,7 @@ mod tests {
                 b[SIZE + k] = 101;
             }
         }
-        let [whole, detail] = evidence(&a, &b, W, H);
+        let [whole, detail, _] = evidence(&a, &b, W, H);
         assert!(!whole.unwrap().strong);
         let tile = detail.unwrap();
         assert_eq!(tile.slope, 1. / 12.);
