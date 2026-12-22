@@ -12,6 +12,7 @@ struct Evidence {
     slope: f64,
     strong: bool,
     rising: bool,
+    distributed: bool,
     conflicting: bool,
 }
 
@@ -56,6 +57,29 @@ impl Moments {
     }
 }
 
+// Count distinct full tiles, requiring support across multiple rows and
+// columns. Track the directions separately to avoid combining opposite votes.
+#[derive(Default)]
+struct Coverage {
+    origin: Option<(usize, usize)>,
+    count: usize,
+    rows: bool,
+    columns: bool,
+}
+
+impl Coverage {
+    fn add(&mut self, top: usize, left: usize) {
+        let (y, x) = *self.origin.get_or_insert((top, left));
+        self.rows |= top != y;
+        self.columns |= left != x;
+        self.count += 1;
+    }
+
+    fn spread(&self) -> bool {
+        self.count >= 3 && self.rows && self.columns
+    }
+}
+
 // Project the center's excess residual onto a time direction independent
 // of both center pictures. Static differences and linear drifts cancel.
 // Swapping inputs changes the slope's sign but cannot change its magnitude.
@@ -64,6 +88,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     let mut whole = Moments::default();
     let mut moving = Moments::default();
     let mut coarse = Moments::default();
+    let mut coverage = [Coverage::default(), Coverage::default()];
     let mut active = 0;
     let mut bend_power = 0.;
     let (mut bend_motion, mut bend_center, mut texture) = (0., 0., 0_i64);
@@ -138,6 +163,12 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
                 && right - left == TILE
                 && tile.xx >= CELLS as f64 * (8. * 8.) * (8. * 8.)
             {
+                if tile.direct * tile.xy > 0.
+                    && tile.direct.abs() >= 0.06 * tile.xx
+                    && tile.xy.abs() >= 0.40 * (tile.xx * tile.yy).sqrt()
+                {
+                    coverage[usize::from(tile.xy > 0.)].add(top, left);
+                }
                 moving.add(&tile);
                 active += CELLS;
             }
@@ -152,7 +183,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     // Both signs reverse on input swap. Ties supply no counterevidence.
     let curvature = bend_center * whole.xx - bend_motion * whole.direct;
     global.conflicting = curvature * (texture as f64) < 0.;
-    // A quiet lead-in can establish cadence but cannot veto a center.
+    // A quiet lead-in alone supplies timing, never a veto.
     // With forward and incoming changes F and P, motion = F + P and
     // bend = F - P. This tests ||F||² >= 2 ||P||² without another pass.
     // The opposite pattern (lag) also occurs on clean predicted frames.
@@ -162,6 +193,15 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
         && whole.direct * global.slope.signum() >= 0.02 * whole.xx
         && whole.xy.abs() >= 0.15 * (whole.xx * whole.yy).sqrt()
         && global.slope * texture as f64 > 0.;
+    // In a quiet picture the motion may be concentrated in a small area.
+    // These centers can be withheld only inside an already confirmed rising
+    // sequence. Never let them substitute for its two strong anchors.
+    global.distributed = global.rising
+        && whole.xx < cells as f64 * (8. * 4.) * (8. * 4.)
+        && global.slope.abs() <= 0.11
+        && !global.conflicting
+        && whole.xy.abs() >= 0.30 * (whole.xx * whole.yy).sqrt()
+        && coverage[usize::from(global.slope > 0.)].spread();
     let corroborate = |mut selected: Evidence| {
         // Restricting the field can recover correlation diluted by background
         // noise. It must not create motion or a donor from an unsupported
@@ -190,6 +230,10 @@ enum Pattern {
 }
 
 impl Pattern {
+    fn excludes(self, e: Evidence) -> bool {
+        self.supports(e) && (e.strong || matches!(self, Self::Rising) && e.distributed)
+    }
+
     fn supports(self, e: Evidence) -> bool {
         match self {
             Self::Regular => e.strong,
@@ -318,7 +362,7 @@ pub(super) fn find(
                         }
                         if supports(&window[..=end], step, pattern) {
                             for k in (0..=end).step_by(step) {
-                                if window[k].is_some_and(|e| e.strong && pattern.supports(e)) {
+                                if window[k].is_some_and(|e| pattern.excludes(e)) {
                                     rejected[i + k] = true;
                                 }
                             }
@@ -611,6 +655,61 @@ mod tests {
         assert_eq!(pooled.unwrap().slope, 1. / 16.);
         assert!(!pooled.unwrap().strong);
         assert!(evidence(&[100; 72], &[100; 72], 4, 4)[2].is_none());
+    }
+
+    #[test]
+    fn distributed_votes_never_supply_the_strong_anchors() {
+        let quiet = Evidence {
+            slope: 0.08,
+            rising: true,
+            distributed: true,
+            ..Evidence::default()
+        };
+        let mut window = [Some(Evidence::default()); 19];
+        for item in window.iter_mut().step_by(3) {
+            *item = Some(quiet);
+        }
+        assert!(Pattern::Rising.excludes(quiet));
+        assert!(!Pattern::Regular.excludes(quiet));
+        assert!(!supports(&window, 3, Pattern::Rising));
+        window[0].as_mut().unwrap().strong = true;
+        assert!(!supports(&window, 3, Pattern::Rising));
+        window[18].as_mut().unwrap().strong = true;
+        assert!(supports(&window, 3, Pattern::Rising));
+        assert!(!Pattern::Rising.excludes(Evidence {
+            rising: false,
+            ..quiet
+        }));
+    }
+
+    #[test]
+    fn three_moving_tiles_must_span_rows_and_columns_in_either_order() {
+        const W: usize = 128;
+        const S: usize = W * W * 3 / 2;
+        for (origins, expected) in [
+            ([(0, 0), (0, 16), (0, 32)], false),
+            ([(0, 0), (16, 0), (32, 0)], false),
+            ([(0, 0), (0, 16), (16, 0)], true),
+        ] {
+            let mut a = vec![96; 3 * S];
+            let mut b = a.clone();
+            for (top, left) in origins {
+                for dy in 0..16 {
+                    for dx in 0..16 {
+                        let p = (top + dy) * W + left + dx;
+                        a[2 * S + p] = 112;
+                        b[2 * S + p] = 112;
+                        a[S + p] = if dx % 2 == 0 { 100 } else { 92 };
+                        b[S + p] = if dx % 2 == 0 { 98 } else { 97 };
+                    }
+                }
+            }
+            for (first, second) in [(&a, &b), (&b, &a)] {
+                let e = evidence(first, second, W, W)[0].unwrap();
+                assert!(e.rising && !e.strong);
+                assert_eq!(e.distributed, expected);
+            }
+        }
     }
 
     #[test]
