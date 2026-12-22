@@ -515,7 +515,7 @@ pub unsafe extern "C" fn framealign_regional_v2(
         || output.is_null()
         || stats.is_null()
         || left.is_null() != right.is_null()
-        || !matches!(flags, 63 | 126)
+        || !matches!(flags, 63 | 126 | 191 | 254)
         || shared_clock > 1
         || !(1..=LIMIT).contains(&capacity)
     {

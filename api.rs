@@ -108,6 +108,27 @@ pub fn align_file_frames(
     )
 }
 
+/// Compare completed inputs with enhanced tracking and experimental recovery
+/// of visually confirmed 4:5 repeats. Returns one pair per accepted source
+/// instant, using the first of two validated copies. Do not use for live input.
+///
+/// # Errors
+/// The same input checks apply as in [align_frames].
+pub fn align_cadence_frames(
+    reference: &[u8],
+    reference_us: &[i64],
+    candidate: &[u8],
+    candidate_us: &[i64],
+) -> Result<Vec<Pair>, String> {
+    run(
+        reference,
+        reference_us,
+        candidate,
+        candidate_us,
+        Options::enhanced().flags() | 128,
+    )
+}
+
 fn run(
     reference: &[u8],
     reference_us: &[i64],

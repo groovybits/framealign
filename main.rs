@@ -17,6 +17,7 @@ pub mod mean64;
 mod mixture;
 mod neighborhood;
 mod overlay;
+mod rate_repeat;
 mod recovery;
 mod refine;
 mod regional_decode;
@@ -65,6 +66,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --relock            Seek distant matching sequences and report timed steps
   --guard-chroma      Withhold persistent color timing conflicts (experimental)
   --guard-replays     Withhold pairs with competing runs in either input
+  --cadence-recovery Verify ambiguous 4:5 repeat holes in two short local files
   --regional-recovery Try extra reciprocal picture matches on two local YUV420p files
   --regional-clock    Second guess from shared presentation times (common origin only)
   --regional-audio    Use the first audio track for the second guess (up to 12s)
@@ -121,6 +123,7 @@ struct Options {
     guard_replays: bool,
     guard_chroma: bool,
     trace_gaps: bool,
+    cadence_recovery: bool,
     regional: bool,
     regional_audio: bool,
     regional_clock: bool,
@@ -170,6 +173,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut guard_replays = false;
     let mut guard_chroma = false;
     let mut trace_gaps = false;
+    let mut cadence_recovery = false;
     let mut regional = false;
     let mut regional_audio = false;
     let mut regional_clock = false;
@@ -236,6 +240,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
             Some("--guard-chroma") => guard_chroma = true,
+            Some("--cadence-recovery") => cadence_recovery = true,
             Some("--trace-gaps") => trace_gaps = true,
             Some(flag @ ("--regional-recovery" | "--regional-audio" | "--regional-clock")) => {
                 if regional {
@@ -349,7 +354,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         }
         timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
     }
-    if regional {
+    if regional || cadence_recovery {
         if single
             || !refine
             || global
@@ -372,6 +377,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                     })
             })
         {
+            if cadence_recovery {
+                return Err("cadence recovery requires two local files, default enhanced tracking, and at most 2048 frames".into());
+            }
             return Err("regional recovery requires two local files, default enhanced tracking, and at most 2048 frames".into());
         }
         mean64 = true;
@@ -472,6 +480,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         guard_replays,
         guard_chroma,
         trace_gaps,
+        cadence_recovery,
         regional,
         regional_audio,
         regional_clock,
@@ -649,6 +658,23 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             review.anchors
         ));
     }
+    let cadence_added = opts.cadence_recovery.then(|| {
+        let clocks = [
+            lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
+            rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
+        ];
+        let screens = [&left.thumbnails[..], &right.thumbnails[..]];
+        let added = rate_repeat::recover(
+            &mut a,
+            [&left.clip.hashes, &right.clip.hashes],
+            screens,
+            clocks,
+        );
+        if opts.trace_gaps && !added.is_empty() {
+            hints = Some(trace::review(&left, &right, screens, &a, clocks));
+        }
+        added
+    });
     let features::Prepared {
         clip: first,
         colors: lc,
@@ -703,6 +729,10 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 .unwrap_or_default(),
         );
         cadence::append(&mut data, &steps);
+    }
+    if let Some(added) = cadence_added {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"cadence_added\": {added:?}\n}}\n"));
     }
     if let Some(result) = extra {
         data.truncate(data.trim_end().len() - 1);

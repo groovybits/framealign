@@ -9,7 +9,9 @@ pub mod adaptive;
 mod align;
 mod api;
 pub mod audio;
-pub use api::{align_file_frames, align_frames, Options, FRAME_BYTES, MAX_FRAMES};
+pub use api::{
+    align_cadence_frames, align_file_frames, align_frames, Options, FRAME_BYTES, MAX_FRAMES,
+};
 mod cadence;
 mod chroma;
 mod consensus;
@@ -26,6 +28,7 @@ mod neighborhood;
 mod trace;
 pub use trace::GapHint;
 mod overlay;
+mod rate_repeat;
 mod recovery;
 mod refine;
 pub mod regional;
@@ -154,6 +157,14 @@ fn compare(
             review.initial_withheld.len() as u32,
         ];
     }
+    if flags & 128 != 0 {
+        rate_repeat::recover(
+            &mut result.map,
+            [&left.clip.hashes, &right.clip.hashes],
+            [a, b],
+            clocks,
+        );
+    }
     let n = result.map.pairs.len();
     if n > out.len() {
         return Err("pair buffer too small".to_owned());
@@ -196,6 +207,8 @@ fn compare(
 /// the additional blend guard. Bit 3 enables before/after checks. Bit 4 screens replayed runs.
 /// Bit 5 screens persistent motion conflicts in chroma. Bit 6 requests
 /// conditional recovery on completed files only and conflicts with bit 0.
+/// Bit 7 requests 4:5 cadence recovery on completed inputs. It requires all
+/// safeguards (bits 1 through 5) and exactly one of bits 0 or 6.
 ///
 /// # Safety
 /// Each non-null input points to count * 3072 initialized bytes. Frames contain
@@ -299,7 +312,8 @@ pub unsafe extern "C" fn framealign_batch_v3(
         || out.is_null()
         || apos.is_null()
         || bpos.is_null()
-        || flags > 127
+        || flags > 255
+        || (flags & 128 != 0 && !matches!(flags, 191 | 254))
         || flags & 65 == 65
         || na == 0
         || nb == 0
@@ -356,6 +370,11 @@ mod bridge_tests {
             (126, 0),
             (127, -1),
             (128, -1),
+            (190, -1),
+            (191, 0),
+            (254, 0),
+            (255, -1),
+            (256, -1),
             (u32::MAX, -1),
         ] {
             // SAFETY: Both inputs are initialized single-picture buffers.

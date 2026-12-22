@@ -176,7 +176,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         context,
         guard_chroma: opts.guard_chroma,
     };
-    let trace = opts.trace_gaps || regional;
+    let trace = opts.trace_gaps || regional || opts.cadence_recovery;
     let file_recovery = opts.file_recovery;
     let limit = if trace { crate::trace::MAX } else { MAX_FRAMES };
     let worker = std::thread::spawn(move || {

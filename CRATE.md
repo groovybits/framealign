@@ -139,3 +139,11 @@ Call `framealign::align_frames` with each input’s packed thumbnails and presen
 [Audio API and limits](https://github.com/groovybits/framealign/blob/43bd22f5d0003c923c0f7919eaceef6b473cfd98/AUDIO.md) · [CLI and examples](https://github.com/groovybits/framealign/blob/43bd22f5d0003c923c0f7919eaceef6b473cfd98/README.md#run-the-five-second-demo) · [FFmpeg integration](https://github.com/groovybits/ffmpeg-phalign/blob/0c3cae55c67f82d3e70e29184126ca17e893f970/BRIDGE.md) · [Research limits](https://github.com/groovybits/ffmpeg-phalign/blob/0c3cae55c67f82d3e70e29184126ca17e893f970/BLEND-METRICS.md)
 
 Copyright (c) 2026 Christi Kennedy. LGPL-2.1-or-later.
+
+## Recovering one picture from two repeated deliveries
+
+On this research branch, try `framealign --cadence-recovery --file-recovery a.mp4 b.mp4` on two completed local files with up to 2,048 frames per side. The library entry point `align_cadence_frames` uses enhanced tracking with eager relock, equivalent to omitting `--file-recovery`. The option is off by default. Pair the CLI with an FFmpeg build from the same research revision.
+
+A 24 to 30 fps conversion can give one original picture two plausible destinations. The matcher looks for three holes spaced four pictures apart on one side and five on the other, with regular presentation times and uninterrupted matches between holes. Either input order works. The timing test only locates a candidate. Both copies must pass perceptual hash and Y/Cb/Cr similarity checks. The residual of each copy must have a small projection along motion toward **both** neighboring originals. A weak blend can look close while still pointing at one neighbor.
+
+Only ambiguous positions qualify. Other warnings and all earlier matches stay in place. Accepted copies cannot become evidence for more matches in this pass. The JSON field `cadence_added` lists zero-based pairs. It selects the first of two qualifying deliveries to represent one original. The extra copy remains a gap and receives no quality score. Adjacent pictures with little motion, heavy compression and missing timing can leave genuine repeats unmatched. A successful match cannot establish which of two indistinguishable copies was created first by an encoder.
