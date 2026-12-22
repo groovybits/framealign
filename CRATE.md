@@ -8,6 +8,8 @@ Preliminary Rust library and command-line tool for locating corresponding pictur
 
 Build both tools from the matching research branches. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/research/regional-rc) uses this Rust implementation. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/MULTI.md).
 
+The field-order check looks for alternating motion at field rates around 50 or 60 pictures per second. It can withhold three to seven isolated matches within seven picture times when motion across two steps still agrees. A full 25-picture window and regular timestamps are required. A rejection leaves a gap. No picture is reordered or substituted. Use the exact pair map to see which pictures reach downstream metrics.
+
 ```sh
 cargo build --release --locked
 target/release/framealign --regional-recovery --file-recovery --trace-gaps a.mkv b.mkv

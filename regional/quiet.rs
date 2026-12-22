@@ -75,10 +75,11 @@ fn vote(sources: [Source<'_>; 2], y: usize, (i, j): Lock) -> Option<usize> {
 // An independent lock within reach of any vote protects the entire run.
 pub(super) fn conflicts(
     sources: [Source<'_>; 2],
-    y: usize,
+    size: (usize, usize),
     locks: &[Lock],
     added: &[[usize; 2]],
 ) -> Vec<Lock> {
+    let y = size.0 * size.1;
     let mut out = Vec::new();
     let mut start = 0;
     while start < locks.len() {
@@ -86,7 +87,10 @@ pub(super) fn conflicts(
         while end < locks.len() {
             let (a, b) = locks[end - 1];
             let (c, d) = locks[end];
-            if c.checked_sub(a) != Some(1) || d.checked_sub(b) != Some(1) {
+            // A missing lock inside a field-order pattern need not break its phase.
+            // Treat adjacent locks on a different offset as independent evidence.
+            let advance = c.checked_sub(a);
+            if !matches!(advance, Some(1..=4)) || d.checked_sub(b) != advance {
                 break;
             }
             end += 1;
@@ -99,14 +103,22 @@ pub(super) fn conflicts(
                 || (j.saturating_sub(4)..=v.saturating_add(4)).contains(&b)
         };
         let isolated = (3..=7).contains(&run.len())
+            && u - i < 7
             && (start == 0 || !nearby(locks[start - 1]))
             && (end == locks.len() || !nearby(locks[end]))
             && !added.iter().any(|&[a, b]| nearby((a, b)));
         if isolated {
-            if let Some(d) = vote(sources, y, run[0]) {
-                if run[1..].iter().all(|&p| vote(sources, y, p) == Some(d)) {
-                    out.extend_from_slice(run);
-                }
+            let timing = u - i + 1 == run.len()
+                && vote(sources, y, run[0])
+                    .is_some_and(|d| run[1..].iter().all(|&p| vote(sources, y, p) == Some(d)));
+            if timing
+                || super::field_order::reversed(
+                    sources,
+                    size,
+                    (i + (u - i).div_ceil(2), j + (v - j).div_ceil(2)),
+                )
+            {
+                out.extend_from_slice(run);
             }
         }
         start = end;
@@ -148,24 +160,24 @@ mod tests {
         let shifted: Vec<_> = t.iter().map(|v| v + 2_000_000).collect();
         let left = source(&a, &t);
         let both = [left, source(&a, &shifted)];
-        assert_eq!(conflicts(both, Y, &RUN, &[]), RUN);
+        assert_eq!(conflicts(both, (32, 32), &RUN, &[]), RUN);
         let reverse = RUN.map(|(i, j)| (j, i));
-        assert_eq!(conflicts([both[1], left], Y, &reverse, &[]), reverse);
-        assert!(conflicts([left, source(&b, &shifted)], Y, &RUN, &[]).is_empty());
-        assert!(conflicts([left, left], Y, &[(7, 7), (8, 8), (9, 9)], &[]).is_empty());
+        assert_eq!(conflicts([both[1], left], (32, 32), &reverse, &[]), reverse);
+        assert!(conflicts([left, source(&b, &shifted)], (32, 32), &RUN, &[]).is_empty());
+        assert!(conflicts([left, left], (32, 32), &[(7, 7), (8, 8), (9, 9)], &[]).is_empty());
     }
 
     #[test]
     fn require_isolation_and_three_complete_votes() {
         let (a, t) = fixture();
         let s = [source(&a, &t); 2];
-        assert!(conflicts(s, Y, &RUN[..2], &[]).is_empty());
-        assert!(conflicts(s, Y, &RUN, &[[12, 15]]).is_empty());
-        assert!(conflicts(s, Y, &[(4, 5), RUN[0], RUN[1], RUN[2]], &[]).is_empty());
-        assert!(conflicts(s, Y, &[(3, 4), (4, 5), (5, 6)], &[]).is_empty());
-        assert!(conflicts(s, Y, &[(7, 8), (8, 9), (10, 11)], &[]).is_empty());
+        assert!(conflicts(s, (32, 32), &RUN[..2], &[]).is_empty());
+        assert!(conflicts(s, (32, 32), &RUN, &[[12, 15]]).is_empty());
+        assert!(conflicts(s, (32, 32), &[(4, 5), RUN[0], RUN[1], RUN[2]], &[]).is_empty());
+        assert!(conflicts(s, (32, 32), &[(3, 4), (4, 5), (5, 6)], &[]).is_empty());
+        assert!(conflicts(s, (32, 32), &[(7, 8), (8, 9), (10, 11)], &[]).is_empty());
         let flat = vec![128; a.len()];
-        assert!(conflicts([source(&flat, &t); 2], Y, &RUN, &[]).is_empty());
+        assert!(conflicts([source(&flat, &t); 2], (32, 32), &RUN, &[]).is_empty());
     }
 
     #[test]
@@ -178,14 +190,14 @@ mod tests {
                 .copy_from_slice(&a[(i - 1) * stride + Y..i * stride]);
         }
         let left = source(&a, &t);
-        assert!(conflicts([left, source(&b, &t)], Y, &RUN, &[]).is_empty());
+        assert!(conflicts([left, source(&b, &t)], (32, 32), &RUN, &[]).is_empty());
         let mut u = t.clone();
         for v in &mut u[14..] {
             *v += 1000;
         }
-        assert_eq!(conflicts([left, source(&a, &u)], Y, &RUN, &[]), RUN);
+        assert_eq!(conflicts([left, source(&a, &u)], (32, 32), &RUN, &[]), RUN);
         u[14] += 1;
-        assert!(conflicts([left, source(&a, &u)], Y, &RUN, &[]).is_empty());
+        assert!(conflicts([left, source(&a, &u)], (32, 32), &RUN, &[]).is_empty());
         u[13] = i64::MIN + 1;
         u[14] = i64::MAX;
         assert!(!regular([left, source(&a, &u)], RUN[2]));

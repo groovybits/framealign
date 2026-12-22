@@ -60,6 +60,7 @@ include = [
     "/regional/normalize/program/track.rs",
     "/regional/ticker.rs",
     "/regional/quiet.rs",
+    "/regional/field_order.rs",
     "/regional/repeat_gap.rs",
     "/regional/temporal_mix.rs",
     "/regional/half_rate.rs",

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Optional second pass for completed, bounded files. Audio can redirect
 //! one guess. It cannot bypass the reciprocal picture or replay tests.
+mod field_order;
 mod guard;
 mod half_rate;
 mod initial;
@@ -122,7 +123,7 @@ impl Review {
                     && self.ticker_conflicts.binary_search(p).is_err()
             })
             .collect();
-        self.time_conflicts = quiet::conflicts(sources, w * h, &remaining, added);
+        self.time_conflicts = quiet::conflicts(sources, size, &remaining, added);
     }
 }
 
