@@ -97,6 +97,8 @@ The [implementation](regional/temporal_mix.rs) looks for seven consistent observ
 
 A second measurement uses complete 16×16 tiles with at least eight luma levels of RMS motion. It requires at least five such tiles covering at least 1/32 of the picture. This helps when background noise hides a blend in a moving subject. The whole picture, including partial edge tiles, still needs four levels of RMS motion, a projected excess of 3% to 11% of the motion and a center projection of at least 2% in the same direction. Each view must establish its own recurring pattern before it can exclude any pairs. The two views share the pixel pass and the time limit.
 
+A prediction cycle can make a clean frame look like a repeated blend. Both views check the second temporal difference after subtracting its projection along the motion. They compare the direction of the remaining change to the difference in fine detail within 2×2 cells. If these signs disagree on two thirds or more of the supporting observations, that window cannot exclude any pairs. This is a consistency check. A strong prediction artifact can still hide a blend or cost a clean frame.
+
 The CLI reports the excluded zero-based pairs in `regional.temporal_mixes`. Both endpoints become `possible_mix`. These are a subset of initial or phase vetoes, depending on how the pair entered the map. Count each once. Both FFmpeg outputs omit these pairs. A surviving match can still contain a blend.
 
 #### When a moving ticker disagrees with the program

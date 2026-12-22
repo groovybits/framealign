@@ -11,6 +11,7 @@ const RANGE: usize = SUPPORT * MAX_STEP;
 struct Evidence {
     slope: f64,
     strong: bool,
+    conflicting: bool,
 }
 
 const TILE: usize = 16;
@@ -43,7 +44,14 @@ impl Moments {
             && self.direct * slope.signum() >= 0.02 * self.xx
             && (0.03..=0.11).contains(&slope.abs());
         let strong = supported && self.xy.abs() >= 0.15 * (self.xx * self.yy).sqrt();
-        (Evidence { slope, strong }, supported)
+        (
+            Evidence {
+                slope,
+                strong,
+                conflicting: false,
+            },
+            supported,
+        )
     }
 }
 
@@ -55,6 +63,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     let mut whole = Moments::default();
     let mut moving = Moments::default();
     let mut active = 0;
+    let (mut bend_motion, mut bend_center, mut texture) = (0., 0., 0_i64);
     for top in (0..height).step_by(TILE) {
         let bottom = (top + TILE).min(height);
         for left in (0..width).step_by(TILE) {
@@ -75,7 +84,24 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
                     // Both signals have scale 8: a four-pixel sum and a factor of two.
                     let motion = f64::from(a2 + b2 - a0 - b0);
                     let residual = f64::from(2 * (b1 - a1) - (b0 - a0) - (b2 - a2));
-                    tile.direct += motion * f64::from(2 * (b1 - a1));
+                    let center = f64::from(2 * (b1 - a1));
+                    // The even (second difference) component of a mixture is
+                    // independent of whether the donor precedes or follows it.
+                    let bend = f64::from(a0 + b0 + a2 + b2 - 2 * (a1 + b1));
+                    bend_motion += bend * motion;
+                    bend_center += bend * center;
+                    // Four times the within-cell sum of squared deviations.
+                    let detail = |plane: &[u8], total: i32| {
+                        let u = pos + stride;
+                        let square = |v: u8| i32::from(v) * i32::from(v);
+                        4 * (square(plane[u])
+                            + square(plane[u + 1])
+                            + square(plane[u + width])
+                            + square(plane[u + width + 1]))
+                            - total * total
+                    };
+                    texture += i64::from(detail(a, a1) - detail(b, b1));
+                    tile.direct += motion * center;
                     tile.xx += motion * motion;
                     tile.xy += motion * residual;
                     tile.yy += residual * residual;
@@ -96,12 +122,18 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     let cells = width * height / 4;
     // Abstain on sparse motion. A missing regional measurement cannot
     // contribute a zero to the intervening noise calculation.
-    let (global, supported) = whole.estimate(cells);
+    let (mut global, supported) = whole.estimate(cells);
+    // Remove the directional component first. A repeated shift from
+    // prediction can resemble a donor without smoothing the center.
+    // Both signs reverse on input swap. Ties supply no counterevidence.
+    let curvature = bend_center * whole.xx - bend_motion * whole.direct;
+    global.conflicting = curvature * (texture as f64) < 0.;
     let detail = (active >= 5 * CELLS && active * 32 >= cells).then(|| {
         let (mut selected, _) = moving.estimate(active);
         // Restricting the field can recover correlation diluted by background
         // noise. It must not create motion or a donor from an unsupported
         // center, or reverse the direction measured across the full picture.
+        selected.conflicting = global.conflicting;
         selected.strong &= supported && selected.slope * global.slope > 0.;
         selected
     });
@@ -113,6 +145,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
 fn supports(window: &[Option<Evidence>], step: usize) -> bool {
     let mut sum = 0_f64;
     let (mut hits, mut noise, mut count) = (0, 0., 0);
+    let mut conflicts = 0;
     for (k, sample) in window.iter().enumerate() {
         if k % step == 0 {
             if let Some(e) = sample.filter(|e| e.strong) {
@@ -121,6 +154,7 @@ fn supports(window: &[Option<Evidence>], step: usize) -> bool {
                 }
                 sum += e.slope;
                 hits += 1;
+                conflicts += usize::from(e.conflicting);
             } else if k == 0 || k + 1 == window.len() {
                 return false;
             }
@@ -131,6 +165,7 @@ fn supports(window: &[Option<Evidence>], step: usize) -> bool {
     }
     let between = (window.len() - 1) / step * (step - 1);
     hits >= SUPPORT
+        && conflicts * 3 < hits * 2
         && sum.abs() >= 0.04 * hits as f64
         && count * 10 >= 7 * between
         && noise * hits as f64 <= 0.6 * sum.abs() * count as f64
@@ -455,6 +490,53 @@ mod tests {
             [deck(&b, &times), deck(&a, &times)],
         ] {
             assert_eq!(find(decks, (W, H), &map), expected);
+        }
+    }
+
+    #[test]
+    fn a_pattern_of_opposing_curvature_protects_the_sequence() {
+        let mut window = [Some(Evidence::default()); 13];
+        for (i, slot) in window.iter_mut().step_by(2).enumerate() {
+            *slot = Some(Evidence {
+                slope: 0.05,
+                strong: true,
+                conflicting: i < 5,
+            });
+        }
+        assert!(!supports(&window, 2));
+        window[0].as_mut().unwrap().conflicting = false;
+        assert!(supports(&window, 2));
+    }
+
+    #[test]
+    fn disagreement_is_invariant_to_order_and_donor_direction() {
+        // Motion lives in one half and curvature in the other. One
+        // center loses fine detail. Its mean shifts away from the midpoint.
+        let mut a = vec![120; 3 * STRIDE];
+        let mut b = a.clone();
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let p = y * SIDE + x;
+                let prefix = 96;
+                let suffix = if y < SIDE / 2 { 144 } else { 96 };
+                a[p] = prefix;
+                b[p] = prefix;
+                a[2 * STRIDE + p] = suffix;
+                b[2 * STRIDE + p] = suffix;
+                a[STRIDE + p] = if x % 2 == 0 { 125 } else { 115 };
+                b[STRIDE + p] = 123;
+            }
+        }
+        for _ in 0..2 {
+            for (left, right) in [(&a, &b), (&b, &a)] {
+                let [whole, _] = evidence(left, right, SIDE, SIDE);
+                let sample = whole.unwrap();
+                assert!(sample.strong && sample.conflicting);
+            }
+            for p in 0..STRIDE {
+                a.swap(p, 2 * STRIDE + p);
+                b.swap(p, 2 * STRIDE + p);
+            }
         }
     }
 
