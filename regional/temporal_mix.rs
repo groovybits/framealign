@@ -13,6 +13,7 @@ struct Evidence {
     strong: bool,
     rising: bool,
     distributed: bool,
+    bracketed: bool,
     conflicting: bool,
 }
 
@@ -25,6 +26,7 @@ struct Moments {
     xy: f64,
     yy: f64,
     direct: f64,
+    previous: f64,
 }
 
 impl Moments {
@@ -33,6 +35,16 @@ impl Moments {
         self.xy += tile.xy;
         self.yy += tile.yy;
         self.direct += tile.direct;
+        self.previous += tile.previous;
+    }
+
+    // Test the actual center twice, once without each neighboring
+    // residual. Both projections must still point the same way.
+    fn survives_either_side(&self, minimum: f64) -> bool {
+        let sign = self.xy.signum();
+        self.xx > 0.
+            && (self.direct - self.previous) * sign >= minimum * self.xx
+            && (self.xy + self.previous) * sign >= minimum * self.xx
     }
 
     fn estimate(&self, cells: usize) -> (Evidence, bool) {
@@ -89,6 +101,8 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     let mut moving = Moments::default();
     let mut coarse = Moments::default();
     let mut coverage = [Coverage::default(), Coverage::default()];
+    let mut band = [Coverage::default(), Coverage::default()];
+    let mut bilateral = [Coverage::default(), Coverage::default()];
     let mut active = 0;
     let mut bend_power = 0.;
     let (mut bend_motion, mut bend_center, mut texture) = (0., 0., 0_i64);
@@ -150,6 +164,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
                             coarse.direct += dx * dc;
                         }
                     }
+                    tile.previous += motion * f64::from(b0 - a0);
                     tile.direct += motion * center;
                     tile.xx += motion * motion;
                     tile.xy += motion * residual;
@@ -157,20 +172,35 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
                 }
             }
             whole.add(&tile);
-            // Pick complete tiles on motion only, never on residual fit.
-            // Eight luma levels RMS, with the same scale factor of eight.
+            // Only complete 16x16 tiles. A lower-motion tile can confirm
+            // the spatial spread but never enter the eight-level motion pool.
             if bottom - top == TILE
                 && right - left == TILE
-                && tile.xx >= CELLS as f64 * (8. * 8.) * (8. * 8.)
+                && tile.xx >= CELLS as f64 * (8. * 6.) * (8. * 6.)
             {
+                let active_tile = tile.xx >= CELLS as f64 * (8. * 8.) * (8. * 8.);
                 if tile.direct * tile.xy > 0.
                     && tile.direct.abs() >= 0.06 * tile.xx
                     && tile.xy.abs() >= 0.40 * (tile.xx * tile.yy).sqrt()
                 {
-                    coverage[usize::from(tile.xy > 0.)].add(top, left);
+                    let sign = usize::from(tile.xy > 0.);
+                    if active_tile {
+                        coverage[sign].add(top, left);
+                    }
+                    if tile.direct.abs() <= 0.20 * tile.xx
+                        && tile.xy.abs() <= 0.20 * tile.xx
+                        && tile.survives_either_side(0.04)
+                    {
+                        band[sign].add(top, left);
+                        if active_tile && tile.xy.abs() <= 0.15 * tile.xx {
+                            bilateral[sign].add(top, left);
+                        }
+                    }
                 }
-                moving.add(&tile);
-                active += CELLS;
+                if active_tile {
+                    moving.add(&tile);
+                    active += CELLS;
+                }
             }
         }
     }
@@ -202,6 +232,27 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
         && !global.conflicting
         && whole.xy.abs() >= 0.30 * (whole.xx * whole.yy).sqrt()
         && coverage[usize::from(global.slope > 0.)].spread();
+    let independent = &bilateral[usize::from(global.slope > 0.)];
+    let agreement = !global.conflicting && global.slope * texture as f64 > 0.;
+    // Two strong tiles may share a row or column only when a third
+    // tile confirms both the direction and the spatial spread.
+    global.distributed |= global.rising
+        && agreement
+        && whole.xx < cells as f64 * (8. * 4.) * (8. * 4.)
+        && global.slope.abs() <= 0.12
+        && whole.xy.abs() >= 0.30 * (whole.xx * whole.yy).sqrt()
+        && whole.direct.abs() >= 0.06 * whole.xx
+        && whole.survives_either_side(0.05)
+        && independent.count >= 2
+        && band[usize::from(global.slope > 0.)].spread();
+    // A weak intermediate observation may never establish the period.
+    // It needs stronger center support and a spread of independent tiles.
+    global.bracketed = supported
+        && agreement
+        && whole.direct.abs() >= 0.03 * whole.xx
+        && whole.xy.abs() >= 0.10 * (whole.xx * whole.yy).sqrt()
+        && whole.survives_either_side(0.015)
+        && independent.spread();
     let corroborate = |mut selected: Evidence| {
         // Restricting the field can recover correlation diluted by background
         // noise. It must not create motion or a donor from an unsupported
@@ -240,6 +291,18 @@ impl Pattern {
             Self::Rising => e.rising,
         }
     }
+}
+
+// Only consider an interior slot in an already proven regular pattern.
+// The immediately preceding and following observations in this view must
+// both be strong and agree with the independent whole-picture direction.
+fn bracketed(window: &[Option<Evidence>], k: usize, step: usize, center: Evidence) -> bool {
+    center.bracketed
+        && k >= step
+        && k + step < window.len()
+        && [k - step, k + step]
+            .iter()
+            .all(|&n| window[n].is_some_and(|e| e.strong && e.slope * center.slope > 0.))
 }
 
 fn supports(window: &[Option<Evidence>], step: usize, pattern: Pattern) -> bool {
@@ -362,7 +425,11 @@ pub(super) fn find(
                         }
                         if supports(&window[..=end], step, pattern) {
                             for k in (0..=end).step_by(step) {
-                                if window[k].is_some_and(|e| pattern.excludes(e)) {
+                                let additional = matches!(pattern, Pattern::Regular)
+                                    && samples[i + k]
+                                        .and_then(|(_, _, x)| x[0])
+                                        .is_some_and(|e| bracketed(&window[..=end], k, step, e));
+                                if additional || window[k].is_some_and(|e| pattern.excludes(e)) {
                                     rejected[i + k] = true;
                                 }
                             }
@@ -655,6 +722,57 @@ mod tests {
         assert_eq!(pooled.unwrap().slope, 1. / 16.);
         assert!(!pooled.unwrap().strong);
         assert!(evidence(&[100; 72], &[100; 72], 4, 4)[2].is_none());
+    }
+
+    #[test]
+    fn both_one_sided_projections_must_agree_in_either_order() {
+        for sign in [-1., 1.] {
+            let mut sample = Moments {
+                xx: 100.,
+                xy: 9. * sign,
+                direct: 8. * sign,
+                previous: 2. * sign,
+                ..Moments::default()
+            };
+            assert!(sample.survives_either_side(0.05));
+            for prev in [4., -5.] {
+                sample.previous = prev * sign;
+                assert!(!sample.survives_either_side(0.05));
+            }
+        }
+        assert!(!Moments::default().survives_either_side(0.05));
+    }
+
+    #[test]
+    fn additional_exclusion_cannot_supply_support_or_cross_a_gap() {
+        let center = Evidence {
+            bracketed: true,
+            slope: 0.05,
+            ..Evidence::default()
+        };
+        let strong = Evidence {
+            strong: true,
+            slope: 0.06,
+            ..Evidence::default()
+        };
+        let mut window = [Some(Evidence::default()); 15];
+        for slot in window.iter_mut().step_by(2) {
+            *slot = Some(strong);
+        }
+        window[6] = Some(center);
+        assert!(supports(&window, 2, Pattern::Regular));
+        assert!(bracketed(&window, 6, 2, center));
+        assert!(!bracketed(&window, 6, 2, Evidence::default()));
+        assert!(!bracketed(&window, 0, 2, center));
+        assert!(!bracketed(&window, 14, 2, center));
+        window[4] = Some(Evidence {
+            slope: -0.06,
+            ..strong
+        });
+        assert!(!bracketed(&window, 6, 2, center));
+        window[4] = None;
+        assert!(!supports(&window, 2, Pattern::Regular));
+        assert!(!bracketed(&window, 6, 2, center));
     }
 
     #[test]
