@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research build [0.3.0-alpha.9-bridge.16](CRATE.md#regional-recovery--bridge16-research)
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research build [0.3.0-alpha.9-bridge.17](CRATE.md#regional-recovery--bridge17-research)
 
 [Conditional recovery for completed files](CRATE.md#conditional-file-recovery)
 
