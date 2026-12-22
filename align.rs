@@ -45,6 +45,10 @@ impl Alignment {
         self.withhold(withheld, Reason::Conflict);
     }
 
+    pub(crate) fn withhold_repeated(&mut self, withheld: &[(usize, usize)]) {
+        self.withhold(withheld, Reason::PossibleReplay);
+    }
+
     fn withhold(&mut self, withheld: &[(usize, usize)], reason: Reason) {
         if withheld.is_empty() {
             return;

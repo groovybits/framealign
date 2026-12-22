@@ -7,6 +7,7 @@ mod initial;
 mod multi;
 mod normalize;
 mod quiet;
+mod repeat_gap;
 mod retained;
 mod search;
 mod steady;
@@ -96,6 +97,28 @@ impl Review {
             .collect();
         self.time_conflicts = quiet::conflicts(sources, w * h, &remaining, added);
     }
+}
+
+/// Return admitted pairs with a second moving occurrence inside an unmatched
+/// interval. Supply the complete sorted map after merging the regional passes.
+/// This check neither adds nor redirects a pair. It may abstain on long clips.
+pub fn repeated_in_gaps(
+    sources: [Source<'_>; 2],
+    size: (usize, usize),
+    pairs: &[(usize, usize, u32)],
+) -> Vec<(usize, usize)> {
+    let (w, h) = size;
+    if pairs.is_empty()
+        || sources.iter().any(|s| {
+            s.times.len() > 256
+                || dimensions(w, h, s.times.len()) != Some(s.pictures.len())
+                || s.times.contains(&i64::MIN)
+                || s.times.windows(2).any(|t| t[1] <= t[0])
+        })
+    {
+        return Vec::new();
+    }
+    repeat_gap::find(sources, w, h, pairs)
 }
 
 fn dimensions(width: usize, height: usize, count: usize) -> Option<usize> {

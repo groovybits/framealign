@@ -81,6 +81,14 @@ For each pair, compare six consecutive changes in decoded luma with the changes 
 
 The CLI lists the withheld zero-based coordinates in `regional.time_conflicts`. Neither side is redirected. FFmpeg counts these conflicts in `detail_vetoes` and omits them from the output pictures. A comparison can be empty. Treat this as missing evidence, with no quality score for the interval. Equal hash values alone cannot resolve near-static scenes.
 
+#### When a gap contains a replay
+
+The opt-in regional pass checks whether a run that looked unique also appears inside a longer unmatched interval on the same input. It reviews the merged initial and regional map once, before optional cadence recovery. If one deck has at least six more unmatched frames than the other between locks or at an endpoint, six-picture sequences in that gap can challenge an existing match up to 96 positions away.
+
+The two occurrences must be disjoint. Their relative clocks can vary by at most two milliseconds. The comparison averages luma over a grid of at most 64 by 36 cells and checks that each pair of pictures agrees within four luma levels RMS. Five transitions must have mean cosine similarity of at least 0.70, including at least 0.40 at each end. Both sequences need motion. A nearby offset that explains the signal equally well protects the original match. The check skips inputs over 256 pictures. Shorter repeats, stills, altered occurrences and longer gaps may go undetected.
+
+Withheld coordinates appear under `regional.repeat_gaps` and count toward `replay_vetoes`. Both CLI and FFmpeg leave the conflicting matches unscored. This strict rule can discard a plausible time match because it has more than one occurrence. Neither neighboring clocks nor the length of a hole supply additional matches.
+
 #### When a moving ticker disagrees with the program
 
 In opt-in regional mode a scroll can identify the wrong picture after an edit. If motion is concentrated across the bottom quarter on both decks, the matcher tests whether the upper picture supports a single internal deletion. It subtracts the stationary image separately for each deck and compares the two possible diagonals. Both sides must support the cut with a clear margin. For each original lock the lower strip must favor that lock while the picture above favors the competing position. This check can only withhold an accepted pair. It never grants a match based on the upper picture alone.

@@ -149,12 +149,19 @@ fn compare(
         result.map.withhold_initial(&review.initial_withheld);
         result.map.withhold_conflicts(&review.ticker_conflicts);
         result.map.withhold_conflicts(&review.time_conflicts);
-        if flags & 128 != 0 && fixed.is_empty() {
+        let repeat_gaps =
+            regional::repeated_in_gaps(pass.sources, (pass.width, pass.height), &result.map.pairs);
+        result.map.withhold_repeated(&repeat_gaps);
+        let removed_additions = repeat_gaps
+            .iter()
+            .filter(|p| fixed.binary_search(p).is_err())
+            .count();
+        if flags & 128 != 0 && fixed.is_empty() && repeat_gaps.is_empty() {
             seed = seed::recover(&mut result.map, [&left, &right], pass.sources, &review);
         }
         *pass.stats = [
-            added as u32,
-            review.repeats.len() as u32,
+            (added - removed_additions) as u32,
+            (review.repeats.len() + repeat_gaps.len()) as u32,
             (review.conflicts.len() + review.ticker_conflicts.len() + review.time_conflicts.len())
                 as u32,
             review.anchors as u32,
