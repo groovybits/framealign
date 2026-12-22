@@ -142,10 +142,11 @@ fn compare(
         review.screen_splice(pass.sources, (pass.width, pass.height), &fixed, &merged);
         let added = merged.len();
         result.map.withhold_initial(&review.initial_withheld);
+        result.map.withhold_ticker(&review.ticker_conflicts);
         *pass.stats = [
             added as u32,
             review.repeats.len() as u32,
-            review.conflicts.len() as u32,
+            (review.conflicts.len() + review.ticker_conflicts.len()) as u32,
             review.anchors as u32,
             (review.added.len() - added) as u32,
             review.unsupported.len() as u32,

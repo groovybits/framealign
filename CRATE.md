@@ -73,6 +73,12 @@ The JSON `regional` object lists the accepted additions as zero-based index pair
 
 Use two constant-size, equal, even, limited-range 8-bit YUV420p inputs with strictly increasing timestamps. Each dimension must be at least 32. Each input is limited to 2,048 pictures and 134,217,728 decoded pixels, whichever comes first. Use separate short excerpts at HD resolutions. The CLI decodes full pictures and thumbnails together using FFmpeg's Y4M and stacking filters. Set `FRAMEALIGN_FFMPEG` to the paired build as needed. Decoded frames remain in memory for this pass. It is unsuitable for live streams, playlists and pipes.
 
+#### When a moving ticker disagrees with the program
+
+In opt-in regional mode a scroll can identify the wrong picture after an edit. If motion is concentrated across the bottom quarter on both decks, the matcher tests whether the upper picture supports a single internal deletion. It subtracts the stationary image separately for each deck and compares the two possible diagonals. Both sides must support the cut with a clear margin. For each original lock the lower strip must favor that lock while the picture above favors the competing position. This check can only withhold an accepted pair. It never grants a match based on the upper picture alone.
+
+The check uses the existing 32×32 luma thumbnails, at most 256 frames per deck, at least 16 on the shorter side, similar steady frame intervals and a length difference no larger than a quarter of the shorter file. It requires six or more pictures on each side of the proposed cut. Multiple edits, other overlay positions and equal-length offsets are outside this model. The CLI lists coordinates in `regional.ticker_conflicts` and marks both endpoints as `conflict`. They are separate from suspected mixtures. Matching program time still does not establish identical graphics for quality scoring.
+
 ## Conditional file recovery
 
 Build this checkout with `cargo build --release --locked`. The registry command below installs the earlier bridge.12 profile. For two completed local files run

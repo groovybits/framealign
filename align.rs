@@ -38,6 +38,14 @@ impl Alignment {
     // Preserve the original locks throughout candidate selection. Only filter
     // the final map, and expose both sides of a suspected mixture as gaps.
     pub(crate) fn withhold_initial(&mut self, withheld: &[(usize, usize)]) {
+        self.withhold(withheld, Reason::PossibleMix);
+    }
+
+    pub(crate) fn withhold_ticker(&mut self, withheld: &[(usize, usize)]) {
+        self.withhold(withheld, Reason::Conflict);
+    }
+
+    fn withhold(&mut self, withheld: &[(usize, usize)], reason: Reason) {
         if withheld.is_empty() {
             return;
         }
@@ -45,8 +53,8 @@ impl Alignment {
             if withheld.binary_search(&(i, j)).is_err() {
                 return true;
             }
-            self.left[i] = Reason::PossibleMix;
-            self.right[j] = Reason::PossibleMix;
+            self.left[i] = reason;
+            self.right[j] = reason;
             false
         });
         self.resolved_left

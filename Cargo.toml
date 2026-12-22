@@ -52,6 +52,7 @@ include = [
     "/regional/normalize.rs",
     "/regional/normalize/field.rs",
     "/regional/normalize/locked.rs",
+    "/regional/ticker.rs",
     "/regional/half_rate.rs",
     "/regional/search.rs",
     "/regional_decode.rs",

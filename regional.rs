@@ -9,6 +9,7 @@ mod normalize;
 mod retained;
 mod search;
 mod steady;
+mod ticker;
 use crate::{audio, fingerprints, mean64::Mean64, GapHint, Pair, SceneMark, LIMIT, STRIDE};
 
 /// Maximum decoded pixels per deck. The adapter and the CLI share this bound.
@@ -31,6 +32,8 @@ pub struct Source<'a> {
 pub struct Review {
     /// First-pass pairs with local evidence of partial exposure.
     pub initial_withheld: Vec<(usize, usize)>,
+    /// Initial locks contradicted by program motion above a moving strip.
+    pub ticker_conflicts: Vec<(usize, usize)>,
     /// Additional pairs and their whole-picture Hamming distances.
     pub added: Vec<(usize, usize, u32)>,
     /// Subset of additions independently screened on a common aperture.
@@ -72,6 +75,11 @@ impl Review {
             self.initial_withheld.sort_unstable();
             self.initial_withheld.dedup();
         }
+        self.ticker_conflicts = ticker::conflicts(sources, fixed);
+        self.ticker_conflicts.sort_unstable();
+        self.ticker_conflicts.dedup();
+        self.ticker_conflicts
+            .retain(|p| self.initial_withheld.binary_search(p).is_err());
     }
 }
 

@@ -604,12 +604,14 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             summary.record_initial(&a, &review.initial_withheld);
         }
         a.withhold_initial(&review.initial_withheld);
-        if !review.initial_withheld.is_empty() {
+        a.withhold_ticker(&review.ticker_conflicts);
+        let withheld = !review.initial_withheld.is_empty() || !review.ticker_conflicts.is_empty();
+        if withheld {
             for ids in [&mut context, &mut detail, &mut recovered, &mut picked] {
                 ids.retain(|&i| a.left[i] == align::Reason::Matched);
             }
         }
-        if opts.trace_gaps && (!added.is_empty() || !review.initial_withheld.is_empty()) {
+        if opts.trace_gaps && (!added.is_empty() || withheld) {
             hints = Some(trace::review(
                 &left,
                 &right,
@@ -626,11 +628,16 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             "picture"
         };
         extra = Some(format!(
-            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_conflicts":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
             review.unsupported.len(),
             review.phase_conflicts.len(),
             review
                 .initial_withheld
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
+            review
+                .ticker_conflicts
                 .iter()
                 .map(|&(i, j)| [i, j])
                 .collect::<Vec<_>>(),
