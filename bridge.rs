@@ -152,11 +152,26 @@ fn compare(
         let repeat_gaps =
             regional::repeated_in_gaps(pass.sources, (pass.width, pass.height), &result.map.pairs);
         result.map.withhold_repeated(&repeat_gaps);
+        let temporal_mixes = review.screen_temporal(
+            pass.sources,
+            (pass.width, pass.height),
+            &fixed,
+            &result.map.pairs,
+        );
+        if let Some(summary) = result.review.as_mut() {
+            summary.record_initial(&result.map, &temporal_mixes);
+        }
+        result.map.withhold_initial(&temporal_mixes);
         let removed_additions = repeat_gaps
             .iter()
+            .chain(&temporal_mixes)
             .filter(|p| fixed.binary_search(p).is_err())
             .count();
-        if flags & 128 != 0 && fixed.is_empty() && repeat_gaps.is_empty() {
+        if flags & 128 != 0
+            && fixed.is_empty()
+            && repeat_gaps.is_empty()
+            && temporal_mixes.is_empty()
+        {
             seed = seed::recover(&mut result.map, [&left, &right], pass.sources, &review);
         }
         *pass.stats = [

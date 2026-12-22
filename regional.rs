@@ -11,6 +11,7 @@ mod repeat_gap;
 mod retained;
 mod search;
 mod steady;
+mod temporal_mix;
 mod ticker;
 use crate::{audio, fingerprints, mean64::Mean64, GapHint, Pair, SceneMark, LIMIT, STRIDE};
 
@@ -59,6 +60,32 @@ pub struct Review {
 }
 
 impl Review {
+    /// Screen the final regional map after removing repeats. Return only new
+    /// exclusions. Keep the public counters split by original pair provenance.
+    pub fn screen_temporal(
+        &mut self,
+        sources: [Source<'_>; 2],
+        size: (usize, usize),
+        fixed: &[(usize, usize)],
+        pairs: &[(usize, usize, u32)],
+    ) -> Vec<(usize, usize)> {
+        let vetoes = temporal_mix::find(sources, size, pairs);
+        if !vetoes.is_empty() {
+            for &pair in &vetoes {
+                if fixed.binary_search(&pair).is_ok() {
+                    self.initial_withheld.push(pair);
+                } else {
+                    self.phase_conflicts.push(pair);
+                }
+            }
+            for ids in [&mut self.initial_withheld, &mut self.phase_conflicts] {
+                ids.sort_unstable();
+                ids.dedup();
+            }
+        }
+        vetoes
+    }
+
     /// After merging regional proposals, check the accepted path for a
     /// single deletion. Only original locks can be marked as possible mixes.
     /// Pass the same sources and fixed map as recover, and only accepted additions.

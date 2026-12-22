@@ -623,11 +623,17 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         a.withhold_conflicts(&review.time_conflicts);
         let repeat_gaps = framealign::regional::repeated_in_gaps(sources, (w, h), &a.pairs);
         a.withhold_repeated(&repeat_gaps);
-        if !repeat_gaps.is_empty() {
+        let temporal_mixes = review.screen_temporal(sources, (w, h), &fixed, &a.pairs);
+        if let Some(summary) = mixtures.as_mut() {
+            summary.record_initial(&a, &temporal_mixes);
+        }
+        a.withhold_initial(&temporal_mixes);
+        if !repeat_gaps.is_empty() || !temporal_mixes.is_empty() {
             added.retain(|&[i, _]| a.left[i] == align::Reason::Matched);
             ticker_added.retain(|&[i, _]| a.left[i] == align::Reason::Matched);
         }
         let withheld = !repeat_gaps.is_empty()
+            || !temporal_mixes.is_empty()
             || !review.initial_withheld.is_empty()
             || !review.ticker_conflicts.is_empty()
             || !review.time_conflicts.is_empty();
@@ -645,7 +651,11 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 sources.map(|s| s.times),
             ));
         }
-        if opts.cadence_recovery && fixed.is_empty() && repeat_gaps.is_empty() {
+        if opts.cadence_recovery
+            && fixed.is_empty()
+            && repeat_gaps.is_empty()
+            && temporal_mixes.is_empty()
+        {
             seed = seed::recover(&mut a, [&left, &right], sources, &review);
         }
         let mode = if opts.regional_clock {
@@ -656,7 +666,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             "picture"
         };
         extra = Some(format!(
-            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_added":{ticker_added:?},"ticker_conflicts":{:?},"time_conflicts":{:?},"repeat_gaps":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_added":{ticker_added:?},"ticker_conflicts":{:?},"time_conflicts":{:?},"repeat_gaps":{:?},"temporal_mixes":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
             review.unsupported.len(),
             review.phase_conflicts.len(),
             review
@@ -675,6 +685,10 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 .map(|&(i, j)| [i, j])
                 .collect::<Vec<_>>(),
             repeat_gaps.iter().map(|&(i, j)| [i, j]).collect::<Vec<_>>(),
+            temporal_mixes
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
             review.repeats.len() + repeat_gaps.len(),
             review.conflicts.len(),
             review.anchors

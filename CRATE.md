@@ -89,6 +89,14 @@ The two occurrences must be disjoint. Their relative clocks can vary by at most 
 
 Withheld coordinates appear under `regional.repeat_gaps` and count toward `replay_vetoes`. Both CLI and FFmpeg leave the conflicting matches unscored. This strict rule can discard a plausible time match because it has more than one occurrence. Neither neighboring clocks nor the length of a hole supply additional matches.
 
+#### When a blend recurs
+
+The opt-in regional pass reviews the admitted pairs after the replay check and before cadence recovery. It compares the residual between the two center pictures to the average residual one frame earlier and one later. This cancels a constant or linearly drifting difference. It then measures how much of that excess points along the change from the earlier picture to the later one, using both inputs and 2×2 luma averages. The center difference itself must point the same way. Differences in the two neighbors alone cannot disqualify identical centers.
+
+The [implementation](regional/temporal_mix.rs) looks for seven consistent observations spaced two to twelve pictures apart. It also permits one interruption between the first and last observations across eight slots. Each excluded picture has to pass its own test. Quiet intervening observations and a stable measured time offset are required. It examines at most 85 center positions per window, plus their immediate neighbors. This is a bounded file check. The first and last pictures lack two neighbors, and irregular, faint or heavily compressed blends can escape it.
+
+The CLI reports the excluded zero-based pairs in `regional.temporal_mixes`. Both endpoints become `possible_mix`. These are a subset of initial or phase vetoes, depending on how the pair entered the map. Count each once. Both FFmpeg outputs omit these pairs. A surviving match can still contain a blend.
+
 #### When a moving ticker disagrees with the program
 
 In opt-in regional mode a scroll can identify the wrong picture after an edit. If motion is concentrated across the bottom quarter on both decks, the matcher tests whether the upper picture supports a single internal deletion. It subtracts the stationary image separately for each deck and compares the two possible diagonals. Both sides must support the cut with a clear margin. For each original lock the lower strip must favor that lock while the picture above favors the competing position. This check can only withhold an accepted pair. It never grants a match based on the upper picture alone.
