@@ -11,6 +11,7 @@ const RANGE: usize = SUPPORT * MAX_STEP;
 struct Evidence {
     slope: f64,
     strong: bool,
+    rising: bool,
     conflicting: bool,
 }
 
@@ -48,7 +49,7 @@ impl Moments {
             Evidence {
                 slope,
                 strong,
-                conflicting: false,
+                ..Evidence::default()
             },
             supported,
         )
@@ -64,6 +65,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     let mut moving = Moments::default();
     let mut coarse = Moments::default();
     let mut active = 0;
+    let mut bend_power = 0.;
     let (mut bend_motion, mut bend_center, mut texture) = (0., 0., 0_i64);
     for top in (0..height).step_by(TILE) {
         let bottom = (top + TILE).min(height);
@@ -92,6 +94,7 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
                     // The even (second difference) component of a mixture is
                     // independent of whether the donor precedes or follows it.
                     let bend = f64::from(a0 + b0 + a2 + b2 - 2 * (a1 + b1));
+                    bend_power += bend * bend;
                     bend_motion += bend * motion;
                     bend_center += bend * center;
                     // Four times the within-cell sum of squared deviations.
@@ -149,6 +152,16 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
     // Both signs reverse on input swap. Ties supply no counterevidence.
     let curvature = bend_center * whole.xx - bend_motion * whole.direct;
     global.conflicting = curvature * (texture as f64) < 0.;
+    // A quiet lead-in can establish cadence but cannot veto a center.
+    // With forward and incoming changes F and P, motion = F + P and
+    // bend = F - P. This tests ||F||² >= 2 ||P||² without another pass.
+    // The opposite pattern (lag) also occurs on clean predicted frames.
+    global.rising = 6. * bend_motion >= whole.xx + bend_power
+        && whole.xx >= cells as f64 * (8. * 2.) * (8. * 2.)
+        && (0.03..=0.15).contains(&global.slope.abs())
+        && whole.direct * global.slope.signum() >= 0.02 * whole.xx
+        && whole.xy.abs() >= 0.15 * (whole.xx * whole.yy).sqrt()
+        && global.slope * texture as f64 > 0.;
     let corroborate = |mut selected: Evidence| {
         // Restricting the field can recover correlation diluted by background
         // noise. It must not create motion or a donor from an unsupported
@@ -170,18 +183,35 @@ fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence
 
 // The envelope covers at most 85 centers. Require quiet intervening
 // measurements, not merely a series of votes at a codec's prediction period.
-fn supports(window: &[Option<Evidence>], step: usize) -> bool {
+#[derive(Clone, Copy)]
+enum Pattern {
+    Regular,
+    Rising,
+}
+
+impl Pattern {
+    fn supports(self, e: Evidence) -> bool {
+        match self {
+            Self::Regular => e.strong,
+            Self::Rising => e.rising,
+        }
+    }
+}
+
+fn supports(window: &[Option<Evidence>], step: usize, pattern: Pattern) -> bool {
     let mut sum = 0_f64;
     let (mut hits, mut noise, mut count) = (0, 0., 0);
     let mut conflicts = 0;
+    let mut strong = 0;
     for (k, sample) in window.iter().enumerate() {
         if k % step == 0 {
-            if let Some(e) = sample.filter(|e| e.strong) {
+            if let Some(e) = sample.filter(|&e| pattern.supports(e)) {
                 if sum * e.slope < 0. {
                     return false;
                 }
                 sum += e.slope;
                 hits += 1;
+                strong += usize::from(e.strong);
                 conflicts += usize::from(e.conflicting);
             } else if k == 0 || k + 1 == window.len() {
                 return false;
@@ -192,9 +222,14 @@ fn supports(window: &[Option<Evidence>], step: usize) -> bool {
         }
     }
     let between = (window.len() - 1) / step * (step - 1);
+    let min_slope = match pattern {
+        Pattern::Regular => 0.04,
+        Pattern::Rising => 0.05,
+    };
     hits >= SUPPORT
+        && strong >= 2
         && conflicts * 3 < hits * 2
-        && sum.abs() >= 0.04 * hits as f64
+        && sum.abs() >= min_slope * hits as f64
         && count * 10 >= 7 * between
         && noise * hits as f64 <= 0.6 * sum.abs() * count as f64
 }
@@ -245,10 +280,10 @@ pub(super) fn find(
         let Some((_, delta, first)) = samples[i] else {
             continue;
         };
-        // Keep support independent across the two views. Combining
+        // Keep support independent across the views. Combining
         // individual votes would manufacture runs that neither view saw.
         for (view, start) in first.iter().enumerate() {
-            if !start.is_some_and(|e| e.strong) {
+            if !start.is_some_and(|e| e.strong || e.rising) {
                 continue;
             }
             let mut window = [None; RANGE + 1];
@@ -264,17 +299,28 @@ pub(super) fn find(
                 }
                 length += 1;
             }
-            for step in 2..=MAX_STEP {
-                // Allow a single interruption in eight slots. Missing and weak
-                // centers never inherit the decision from the surrounding run.
-                for end in [step * (SUPPORT - 1), step * SUPPORT] {
-                    if end >= length {
-                        break;
-                    }
-                    if supports(&window[..=end], step) {
-                        for k in (0..=end).step_by(step) {
-                            if window[k].is_some_and(|e| e.strong) {
-                                rejected[i + k] = true;
+            for pattern in [Pattern::Regular, Pattern::Rising] {
+                if !start.is_some_and(|e| pattern.supports(e)) {
+                    continue;
+                }
+                // Only whole-picture observations can support a rising pattern.
+                // Let the seven observations span up to ten slots, still within
+                // the same time bound. Never fill a hole from the pattern.
+                let (min_step, max_slots) = match pattern {
+                    Pattern::Regular => (2, SUPPORT + 1),
+                    Pattern::Rising => (3, SUPPORT + 3),
+                };
+                for step in min_step..=MAX_STEP {
+                    for slots in SUPPORT..=max_slots {
+                        let end = step * (slots - 1);
+                        if end >= length {
+                            break;
+                        }
+                        if supports(&window[..=end], step, pattern) {
+                            for k in (0..=end).step_by(step) {
+                                if window[k].is_some_and(|e| e.strong && pattern.supports(e)) {
+                                    rejected[i + k] = true;
+                                }
                             }
                         }
                     }
@@ -568,6 +614,63 @@ mod tests {
     }
 
     #[test]
+    fn rising_motion_needs_independent_strong_centers() {
+        let mut window = [Some(Evidence::default()); 28];
+        for i in [0, 3, 6, 15, 18, 24, 27] {
+            window[i] = Some(Evidence {
+                slope: 0.08,
+                rising: true,
+                strong: i == 24,
+                ..Evidence::default()
+            });
+        }
+        assert!(!supports(&window, 3, Pattern::Rising));
+        window[27].as_mut().unwrap().strong = true;
+        assert!(supports(&window, 3, Pattern::Rising));
+        assert!(!supports(&window, 3, Pattern::Regular));
+        window[6].as_mut().unwrap().slope = -0.08;
+        assert!(!supports(&window, 3, Pattern::Rising));
+        window[6] = None;
+        assert!(!supports(&window, 3, Pattern::Rising));
+    }
+
+    #[test]
+    fn quiet_lead_ins_supply_only_context_in_both_orders() {
+        let mut a = vec![96; N * STRIDE];
+        let mut b = a.clone();
+        // Keep the flanking transitions in motion so an isolated residual
+        // does not dominate an otherwise motionless off-phase measurement.
+        for i in (3..N).step_by(4) {
+            a[i * STRIDE..(i + 1) * STRIDE].fill(80);
+            b[i * STRIDE..(i + 1) * STRIDE].fill(80);
+        }
+        for (k, i) in (1..N).step_by(4).enumerate() {
+            let scale: u8 = if k < 5 { 1 } else { 4 };
+            for pos in 0..SIDE * SIDE {
+                let j = i * STRIDE + pos;
+                // One quarter of the picture moves. The first five centers
+                // have three RMS levels and the last two have twelve.
+                if pos < SIDE * SIDE / 4 {
+                    a[j + STRIDE] += 6 * scale;
+                    b[j + STRIDE] += 6 * scale;
+                    if pos % 2 == 0 {
+                        b[j] += scale;
+                    }
+                }
+                // More texture on the unblended deck, same 2x2 mean.
+                a[j] = if pos % 2 == 0 { 100 } else { 92 };
+            }
+        }
+        let times = clock();
+        for (l, r) in [(&a, &b), (&b, &a)] {
+            let x = evidence(l, r, SIDE, SIDE)[0].unwrap();
+            assert!(x.rising && !x.strong);
+            let found = find([deck(l, &times), deck(r, &times)], (SIDE, SIDE), &pairs());
+            assert_eq!(found, vec![(21, 21), (25, 25)]);
+        }
+    }
+
+    #[test]
     fn a_pattern_of_opposing_curvature_protects_the_sequence() {
         let mut window = [Some(Evidence::default()); 13];
         for (i, slot) in window.iter_mut().step_by(2).enumerate() {
@@ -575,11 +678,12 @@ mod tests {
                 slope: 0.05,
                 strong: true,
                 conflicting: i < 5,
+                ..Evidence::default()
             });
         }
-        assert!(!supports(&window, 2));
+        assert!(!supports(&window, 2, Pattern::Regular));
         window[0].as_mut().unwrap().conflicting = false;
-        assert!(supports(&window, 2));
+        assert!(supports(&window, 2, Pattern::Regular));
     }
 
     #[test]
