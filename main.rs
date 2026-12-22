@@ -25,6 +25,8 @@ mod replay;
 mod report;
 mod sadd;
 mod scenes;
+use framealign::regional;
+mod seed;
 mod sequence;
 mod source;
 mod sparse;
@@ -568,6 +570,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             ],
         )
     });
+    let mut seed = None;
     let mut extra = None;
     if opts.regional {
         use framealign::regional::{recover, Source};
@@ -632,6 +635,9 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 sources.map(|s| s.times),
             ));
         }
+        if opts.cadence_recovery && fixed.is_empty() {
+            seed = seed::recover(&mut a, [&left, &right], sources, &review);
+        }
         let mode = if opts.regional_clock {
             "shared_clock"
         } else if opts.regional_audio {
@@ -659,6 +665,10 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         ));
     }
     let cadence_added = opts.cadence_recovery.then(|| {
+        if let Some(seeded) = seed {
+            hints = Some(seeded.hints);
+            return seeded.added;
+        }
         let clocks = [
             lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
             rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),

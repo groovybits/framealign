@@ -35,6 +35,7 @@ pub mod regional;
 mod replay;
 mod sadd;
 mod scenes;
+mod seed;
 mod sequence;
 mod sparse;
 mod temporal;
@@ -123,6 +124,7 @@ fn compare(
         recover_overlays: true,
     };
     let (mut result, _) = engine::compare_prepared(&left, &right, &tuning, file_recovery)?;
+    let mut seed = None;
     if let Some(pass) = regional {
         let first = trace::review(&left, &right, [a, b], &result.map, clocks);
         let fixed: Vec<_> = result.map.pairs.iter().map(|&(i, j, _)| (i, j)).collect();
@@ -146,6 +148,9 @@ fn compare(
         let added = merged.len() + result.map.merge_program(&review.program).len();
         result.map.withhold_initial(&review.initial_withheld);
         result.map.withhold_ticker(&review.ticker_conflicts);
+        if flags & 128 != 0 && fixed.is_empty() {
+            seed = seed::recover(&mut result.map, [&left, &right], pass.sources, &review);
+        }
         *pass.stats = [
             added as u32,
             review.repeats.len() as u32,
@@ -157,7 +162,7 @@ fn compare(
             review.initial_withheld.len() as u32,
         ];
     }
-    if flags & 128 != 0 {
+    if flags & 128 != 0 && seed.is_none() {
         rate_repeat::recover(
             &mut result.map,
             [&left.clip.hashes, &right.clip.hashes],
@@ -170,7 +175,9 @@ fn compare(
         return Err("pair buffer too small".to_owned());
     }
     if let Some(rows) = hints {
-        let found = trace::review(&left, &right, [a, b], &result.map, clocks);
+        let found = seed
+            .map(|r| r.hints)
+            .unwrap_or_else(|| trace::review(&left, &right, [a, b], &result.map, clocks));
         rows.fill(GapHint::default());
         rows[..found.len()].copy_from_slice(&found);
     }

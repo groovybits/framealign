@@ -44,6 +44,7 @@ include = [
     "/overlay.rs",
     "/recovery.rs",
     "/rate_repeat.rs",
+    "/seed.rs",
     "/regional.rs",
     "/regional/guard.rs",
     "/regional/steady.rs",
