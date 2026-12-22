@@ -13,44 +13,99 @@ struct Evidence {
     strong: bool,
 }
 
+const TILE: usize = 16;
+const CELLS: usize = TILE * TILE / 4;
+
+#[derive(Default)]
+struct Moments {
+    xx: f64,
+    xy: f64,
+    yy: f64,
+    direct: f64,
+}
+
+impl Moments {
+    fn add(&mut self, tile: &Self) {
+        self.xx += tile.xx;
+        self.xy += tile.xy;
+        self.yy += tile.yy;
+        self.direct += tile.direct;
+    }
+
+    fn estimate(&self, cells: usize) -> (Evidence, bool) {
+        if self.xx == 0. || self.yy == 0. {
+            return (Evidence::default(), false);
+        }
+        let slope = self.xy / self.xx;
+        let supported = self.xx >= cells as f64 * (8. * 4.) * (8. * 4.)
+            // Neighbor differences can produce an apparent impulse even if
+            // the centers are identical. Require independent center support.
+            && self.direct * slope.signum() >= 0.02 * self.xx
+            && (0.03..=0.11).contains(&slope.abs());
+        let strong = supported && self.xy.abs() >= 0.15 * (self.xx * self.yy).sqrt();
+        (Evidence { slope, strong }, supported)
+    }
+}
+
 // Project the center's excess residual onto a time direction independent
 // of both center pictures. Static differences and linear drifts cancel.
 // Swapping inputs changes the slope's sign but cannot change its magnitude.
-fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> Evidence {
+fn evidence(a: &[u8], b: &[u8], width: usize, height: usize) -> [Option<Evidence>; 2] {
     let stride = width * height * 3 / 2;
-    let (mut xx, mut xy, mut yy, mut direct) = (0., 0., 0., 0.);
-    for y in (0..height).step_by(2) {
-        for x in (0..width).step_by(2) {
-            let pos = y * width + x;
-            let sum = |p: &[u8], k: usize| {
-                let u = pos + k * stride;
-                i32::from(p[u])
-                    + i32::from(p[u + 1])
-                    + i32::from(p[u + width])
-                    + i32::from(p[u + width + 1])
-            };
-            let (a0, a1, a2) = (sum(a, 0), sum(a, 1), sum(a, 2));
-            let (b0, b1, b2) = (sum(b, 0), sum(b, 1), sum(b, 2));
-            // Both signals have scale 8: a four-pixel sum and a factor of two.
-            let motion = f64::from(a2 + b2 - a0 - b0);
-            let residual = f64::from(2 * (b1 - a1) - (b0 - a0) - (b2 - a2));
-            direct += motion * f64::from(2 * (b1 - a1));
-            xx += motion * motion;
-            xy += motion * residual;
-            yy += residual * residual;
+    let mut whole = Moments::default();
+    let mut moving = Moments::default();
+    let mut active = 0;
+    for top in (0..height).step_by(TILE) {
+        let bottom = (top + TILE).min(height);
+        for left in (0..width).step_by(TILE) {
+            let right = (left + TILE).min(width);
+            let mut tile = Moments::default();
+            for y in (top..bottom).step_by(2) {
+                for x in (left..right).step_by(2) {
+                    let pos = y * width + x;
+                    let sum = |p: &[u8], k: usize| {
+                        let u = pos + k * stride;
+                        i32::from(p[u])
+                            + i32::from(p[u + 1])
+                            + i32::from(p[u + width])
+                            + i32::from(p[u + width + 1])
+                    };
+                    let (a0, a1, a2) = (sum(a, 0), sum(a, 1), sum(a, 2));
+                    let (b0, b1, b2) = (sum(b, 0), sum(b, 1), sum(b, 2));
+                    // Both signals have scale 8: a four-pixel sum and a factor of two.
+                    let motion = f64::from(a2 + b2 - a0 - b0);
+                    let residual = f64::from(2 * (b1 - a1) - (b0 - a0) - (b2 - a2));
+                    tile.direct += motion * f64::from(2 * (b1 - a1));
+                    tile.xx += motion * motion;
+                    tile.xy += motion * residual;
+                    tile.yy += residual * residual;
+                }
+            }
+            whole.add(&tile);
+            // Pick complete tiles on motion only, never on residual fit.
+            // Eight luma levels RMS, with the same scale factor of eight.
+            if bottom - top == TILE
+                && right - left == TILE
+                && tile.xx >= CELLS as f64 * (8. * 8.) * (8. * 8.)
+            {
+                moving.add(&tile);
+                active += CELLS;
+            }
         }
     }
-    if xx == 0. || yy == 0. {
-        return Evidence::default();
-    }
-    let slope = xy / xx;
-    let strong = xx >= (width * height / 4) as f64 * (8. * 4.) * (8. * 4.)
-        // Neighbor differences can produce an apparent impulse even if
-        // the centers are identical. Require independent center support.
-        && direct * slope.signum() >= 0.02 * xx
-        && (0.03..=0.11).contains(&slope.abs())
-        && xy.abs() >= 0.15 * (xx * yy).sqrt();
-    Evidence { slope, strong }
+    let cells = width * height / 4;
+    // Abstain on sparse motion. A missing regional measurement cannot
+    // contribute a zero to the intervening noise calculation.
+    let (global, supported) = whole.estimate(cells);
+    let detail = (active >= 5 * CELLS && active * 32 >= cells).then(|| {
+        let (mut selected, _) = moving.estimate(active);
+        // Restricting the field can recover correlation diluted by background
+        // noise. It must not create motion or a donor from an unsupported
+        // center, or reverse the direction measured across the full picture.
+        selected.strong &= supported && selected.slope * global.slope > 0.;
+        selected
+    });
+    [Some(global), detail]
 }
 
 // The envelope covers at most 85 centers. Require quiet intervening
@@ -127,33 +182,37 @@ pub(super) fn find(
         let Some((_, delta, first)) = samples[i] else {
             continue;
         };
-        if !first.strong {
-            continue;
-        }
-        let mut window = [None; RANGE + 1];
-        // Stop at a time jump or a path change. Missing off-phase pairs
-        // count against coverage and never contribute zero-valued evidence.
-        let mut length = 0;
-        for (k, &sample) in samples[i..].iter().take(RANGE + 1).enumerate() {
-            if let Some((other, clock, e)) = sample {
-                if other != j + k || (clock - delta).abs() > 2_000 {
-                    break;
-                }
-                window[k] = Some(e);
+        // Keep support independent across the two views. Combining
+        // individual votes would manufacture runs that neither view saw.
+        for (view, start) in first.iter().enumerate() {
+            if !start.is_some_and(|e| e.strong) {
+                continue;
             }
-            length += 1;
-        }
-        for step in 2..=MAX_STEP {
-            // Allow a single interruption in eight slots. Missing and weak
-            // centers never inherit the decision from the surrounding run.
-            for end in [step * (SUPPORT - 1), step * SUPPORT] {
-                if end >= length {
-                    break;
+            let mut window = [None; RANGE + 1];
+            // Stop at a time jump or a path change. Missing off-phase pairs
+            // count against coverage and never contribute zero-valued evidence.
+            let mut length = 0;
+            for (k, &sample) in samples[i..].iter().take(RANGE + 1).enumerate() {
+                if let Some((other, clock, e)) = sample {
+                    if other != j + k || (clock - delta).abs() > 2_000 {
+                        break;
+                    }
+                    window[k] = e[view];
                 }
-                if supports(&window[..=end], step) {
-                    for k in (0..=end).step_by(step) {
-                        if window[k].is_some_and(|e| e.strong) {
-                            rejected[i + k] = true;
+                length += 1;
+            }
+            for step in 2..=MAX_STEP {
+                // Allow a single interruption in eight slots. Missing and weak
+                // centers never inherit the decision from the surrounding run.
+                for end in [step * (SUPPORT - 1), step * SUPPORT] {
+                    if end >= length {
+                        break;
+                    }
+                    if supports(&window[..=end], step) {
+                        for k in (0..=end).step_by(step) {
+                            if window[k].is_some_and(|e| e.strong) {
+                                rejected[i + k] = true;
+                            }
                         }
                     }
                 }
@@ -323,5 +382,105 @@ mod tests {
             .map(|i| (i, i))
             .collect::<Vec<_>>();
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn partial_tiles_remain_in_the_whole_frame_only() {
+        // 5 full tiles in the first row, with partial right and bottom edges.
+        const W: usize = 82;
+        const H: usize = 34;
+        const SIZE: usize = W * H * 3 / 2;
+        let mut a = vec![80_u8; 3 * SIZE];
+        let mut b = a.clone();
+        for y in 0..H {
+            for x in 0..W {
+                if y < 16 || x >= 80 || y >= 32 {
+                    let k = y * W + x;
+                    a[k] = 48;
+                    b[k] = 48;
+                    a[2 * SIZE + k] = 112;
+                    b[2 * SIZE + k] = 112;
+                    b[SIZE + k] += if x < 80 && y < 16 { 4 } else { 0 };
+                }
+            }
+        }
+        let [whole, moving] = evidence(&a, &b, W, H);
+        assert_eq!(moving.unwrap().slope, 0.0625);
+        assert!(whole.unwrap().slope < 0.0625);
+        // Remove one complete tile. The partial edges cannot replace it.
+        for y in 0..16 {
+            for x in 0..16 {
+                for frame in [0, 1, 2] {
+                    a[SIZE * frame + y * W + x] = 80;
+                    b[SIZE * frame + y * W + x] = 80;
+                }
+            }
+        }
+        assert!(evidence(&a, &b, W, H)[1].is_none());
+    }
+
+    #[test]
+    fn motion_survives_background_noise_and_protects_clean_interruption() {
+        const W: usize = 160;
+        const H: usize = 128;
+        const SIZE: usize = W * H * 3 / 2;
+        let n = N + 4;
+        let mut a = vec![100_u8; n * SIZE];
+        let mut b = a.clone();
+        for k in 0..n {
+            for y in 0..H {
+                for x in 0..W {
+                    let p = k * SIZE + y * W + x;
+                    if x < 80 && y < 16 {
+                        a[p] = [32, 56, 80, 120][k % 4];
+                        b[p] = a[p] + if k % 4 == 1 && k != 13 { 3 } else { 0 };
+                    } else {
+                        b[p] = if k % 2 == 0 { 94 } else { 106 };
+                    }
+                }
+            }
+        }
+        let [whole, moving] = evidence(&a[..3 * SIZE], &b[..3 * SIZE], W, H);
+        assert!(!whole.unwrap().strong);
+        assert!(moving.unwrap().strong);
+        let times = (0..n).map(|k| k as i64 * 33_367).collect::<Vec<_>>();
+        let map = (0..n).map(|k| (k, k, 0)).collect::<Vec<_>>();
+        let expected = (1..n)
+            .step_by(4)
+            .filter(|&i| i != 13)
+            .map(|i| (i, i))
+            .collect::<Vec<_>>();
+        for decks in [
+            [deck(&a, &times), deck(&b, &times)],
+            [deck(&b, &times), deck(&a, &times)],
+        ] {
+            assert_eq!(find(decks, (W, H), &map), expected);
+        }
+    }
+
+    #[test]
+    fn a_small_moving_patch_cannot_supply_the_whole_motion_floor() {
+        const W: usize = 160;
+        const H: usize = 128;
+        const SIZE: usize = W * H * 3 / 2;
+        let mut a = vec![100_u8; 3 * SIZE];
+        let mut b = a.clone();
+        // Five tiles pass the local RMS test, but motion over the whole
+        // picture is just 3 luma levels. Keep the slope as noise only.
+        for y in 0..16 {
+            for x in 0..80 {
+                let k = y * W + x;
+                a[k] = 94;
+                b[k] = 94;
+                a[2 * SIZE + k] = 106;
+                b[2 * SIZE + k] = 106;
+                b[SIZE + k] = 101;
+            }
+        }
+        let [whole, detail] = evidence(&a, &b, W, H);
+        assert!(!whole.unwrap().strong);
+        let tile = detail.unwrap();
+        assert_eq!(tile.slope, 1. / 12.);
+        assert!(!tile.strong);
     }
 }
