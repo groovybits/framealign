@@ -147,14 +147,16 @@ fn compare(
         review.screen_splice(pass.sources, (pass.width, pass.height), &fixed, &merged);
         let added = merged.len() + result.map.merge_program(&review.program).len();
         result.map.withhold_initial(&review.initial_withheld);
-        result.map.withhold_ticker(&review.ticker_conflicts);
+        result.map.withhold_conflicts(&review.ticker_conflicts);
+        result.map.withhold_conflicts(&review.time_conflicts);
         if flags & 128 != 0 && fixed.is_empty() {
             seed = seed::recover(&mut result.map, [&left, &right], pass.sources, &review);
         }
         *pass.stats = [
             added as u32,
             review.repeats.len() as u32,
-            (review.conflicts.len() + review.ticker_conflicts.len()) as u32,
+            (review.conflicts.len() + review.ticker_conflicts.len() + review.time_conflicts.len())
+                as u32,
             review.anchors as u32,
             (review.added.len() + review.program.len() - added) as u32,
             review.unsupported.len() as u32,

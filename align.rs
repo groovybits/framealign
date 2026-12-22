@@ -41,7 +41,7 @@ impl Alignment {
         self.withhold(withheld, Reason::PossibleMix);
     }
 
-    pub(crate) fn withhold_ticker(&mut self, withheld: &[(usize, usize)]) {
+    pub(crate) fn withhold_conflicts(&mut self, withheld: &[(usize, usize)]) {
         self.withhold(withheld, Reason::Conflict);
     }
 

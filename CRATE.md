@@ -73,6 +73,14 @@ The JSON `regional` object lists the accepted additions as zero-based index pair
 
 Use two constant-size, equal, even, limited-range 8-bit YUV420p inputs with strictly increasing timestamps. Each dimension must be at least 32. Each input is limited to 2,048 pictures and 134,217,728 decoded pixels, whichever comes first. Use separate short excerpts at HD resolutions. The CLI decodes full pictures and thumbnails together using FFmpeg's Y4M and stacking filters. Set `FRAMEALIGN_FFMPEG` to the paired build as needed. Decoded frames remain in memory for this pass. It is unsuitable for live streams, playlists and pipes.
 
+#### Isolated timing conflicts
+
+With regional recovery enabled, a short line of initial matches can be withheld when both streams point to a different moment. Only isolated runs of three through seven consecutive pairs qualify. Another surviving initial lock or merged regional addition within four frames on either side protects the run. Later program timing proposals do not participate.
+
+For each pair, compare six consecutive changes in decoded luma with the changes one frame earlier and later on each input. Each vote needs four neighbors before and after on both sides. The spread of the frame intervals must be at most one millisecond. Both alternative comparisons must favor the same relative shift, score at least 0.50 in cosine similarity and beat both the current and opposing offsets by at least 0.05. A current chroma score of 0.25 or more that beats both alternatives by 0.05 protects the run. Every pair must vote for the same shift.
+
+The CLI lists the withheld zero-based coordinates in `regional.time_conflicts`. Neither side is redirected. FFmpeg counts these conflicts in `detail_vetoes` and omits them from the output pictures. A comparison can be empty. Treat this as missing evidence, with no quality score for the interval. Equal hash values alone cannot resolve near-static scenes.
+
 #### When a moving ticker disagrees with the program
 
 In opt-in regional mode a scroll can identify the wrong picture after an edit. If motion is concentrated across the bottom quarter on both decks, the matcher tests whether the upper picture supports a single internal deletion. It subtracts the stationary image separately for each deck and compares the two possible diagonals. Both sides must support the cut with a clear margin. For each original lock the lower strip must favor that lock while the picture above favors the competing position. This check can only withhold an accepted pair. It never grants a match based on the upper picture alone.

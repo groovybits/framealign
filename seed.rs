@@ -247,6 +247,7 @@ pub(crate) fn recover(
     if !map.pairs.is_empty()
         || !review.initial_withheld.is_empty()
         || !review.ticker_conflicts.is_empty()
+        || !review.time_conflicts.is_empty()
         || !review.conflicts.is_empty()
         || !review.phase_conflicts.is_empty()
         || !review.repeats.is_empty()

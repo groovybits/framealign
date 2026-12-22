@@ -619,8 +619,11 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             summary.record_initial(&a, &review.initial_withheld);
         }
         a.withhold_initial(&review.initial_withheld);
-        a.withhold_ticker(&review.ticker_conflicts);
-        let withheld = !review.initial_withheld.is_empty() || !review.ticker_conflicts.is_empty();
+        a.withhold_conflicts(&review.ticker_conflicts);
+        a.withhold_conflicts(&review.time_conflicts);
+        let withheld = !review.initial_withheld.is_empty()
+            || !review.ticker_conflicts.is_empty()
+            || !review.time_conflicts.is_empty();
         if withheld {
             for ids in [&mut context, &mut detail, &mut recovered, &mut picked] {
                 ids.retain(|&i| a.left[i] == align::Reason::Matched);
@@ -646,7 +649,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             "picture"
         };
         extra = Some(format!(
-            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_added":{ticker_added:?},"ticker_conflicts":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_added":{ticker_added:?},"ticker_conflicts":{:?},"time_conflicts":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
             review.unsupported.len(),
             review.phase_conflicts.len(),
             review
@@ -656,6 +659,11 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 .collect::<Vec<_>>(),
             review
                 .ticker_conflicts
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
+            review
+                .time_conflicts
                 .iter()
                 .map(|&(i, j)| [i, j])
                 .collect::<Vec<_>>(),

@@ -6,6 +6,7 @@ mod half_rate;
 mod initial;
 mod multi;
 mod normalize;
+mod quiet;
 mod retained;
 mod search;
 mod steady;
@@ -34,6 +35,8 @@ pub struct Review {
     pub initial_withheld: Vec<(usize, usize)>,
     /// Initial locks contradicted by program motion above a moving strip.
     pub ticker_conflicts: Vec<(usize, usize)>,
+    /// Isolated locks contradicted by reciprocal motion on adjacent frames.
+    pub time_conflicts: Vec<(usize, usize)>,
     /// Additional pairs and their whole-picture Hamming distances.
     pub added: Vec<(usize, usize, u32)>,
     /// Program pairs verified on both sides above a changing lower strip.
@@ -83,6 +86,15 @@ impl Review {
         self.ticker_conflicts.dedup();
         self.ticker_conflicts
             .retain(|p| self.initial_withheld.binary_search(p).is_err());
+        let remaining: Vec<_> = fixed
+            .iter()
+            .copied()
+            .filter(|p| {
+                self.initial_withheld.binary_search(p).is_err()
+                    && self.ticker_conflicts.binary_search(p).is_err()
+            })
+            .collect();
+        self.time_conflicts = quiet::conflicts(sources, w * h, &remaining, added);
     }
 }
 
