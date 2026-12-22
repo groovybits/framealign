@@ -65,9 +65,27 @@ impl Best {
         }
     }
 
-    fn wins(&self, pos: usize) -> bool {
-        self.pos == pos && self.score >= 0.60 && self.score - self.second >= 0.10
+    fn wins(&self, pos: usize, repeated: bool) -> bool {
+        let (min_score, lead) = if repeated { (0.50, 0.01) } else { (0.60, 0.10) };
+        self.pos == pos && self.score >= min_score && self.score - self.second >= lead
     }
+}
+
+// A two-tick transition can agree very well while the middle picture
+// belongs between two source times. Reject ties and require the measured
+// displacement toward each skipped neighbor to be less than a quarter
+// of that step. Residuals orthogonal to motion do not vote for either side.
+fn distinct_phase(fast: &[Vec<i16>], i: usize, slow: &[i16]) -> bool {
+    [i - 1, i + 1].iter().all(|&k| {
+        let mut projection = 0_i64;
+        let mut energy = 0_i64;
+        for ((&x, &y), &z) in fast[i].iter().zip(&fast[k]).zip(slow) {
+            let delta = i64::from(y - x);
+            energy += delta * delta;
+            projection += delta * i64::from(z - x);
+        }
+        4 * projection < energy
+    })
 }
 
 // Reject timing matches between distinct pictures even when a region has
@@ -137,14 +155,20 @@ pub(super) fn first(sources: [Source<'_>; 2], w: usize, h: usize) -> Vec<Pair> {
             right[j].vote(i, score);
         }
     }
-    let won =
-        |i: usize, j: usize| left[i].wins(j) && right[j].wins(i) && a[i].active && b[j].active;
+    // With identical clocks, allow a smaller lead only when at least
+    // five centers independently lock to a single offset.
+    let repeated = da == db;
+    let won = |i: usize, j: usize| {
+        left[i].wins(j, repeated) && right[j].wins(i, repeated) && a[i].active && b[j].active
+    };
     let mut centers = vec![];
     for (i, row) in left.iter().enumerate().skip(da) {
         let j = row.pos;
         if j >= db
             && won(i, j)
             && won(i - da, j - db)
+            && (da != 2 || distinct_phase(&frames[0], i, &frames[1][j]))
+            && (db != 2 || distinct_phase(&frames[1], j, &frames[0][i]))
             && similar(&frames[0][i], &frames[1][j])
             && !super::conflict(
                 &sources[0].pictures[i * stride..(i + 1) * stride],
@@ -167,7 +191,7 @@ pub(super) fn first(sources: [Source<'_>; 2], w: usize, h: usize) -> Vec<Pair> {
                         && q.abs_diff(j) <= 16 * db
                         && i * db + q * da == p * db + j * da
                 })
-                .nth(2)
+                .nth(if repeated { 4 } else { 2 })
                 .is_some()
         })
         .collect()
@@ -202,10 +226,19 @@ mod tests {
         let mut vote = Best::default();
         vote.vote(3, 0.90);
         vote.vote(2, 0.79);
-        assert!(vote.wins(3));
+        assert!(vote.wins(3, false));
         vote.vote(4, 0.90);
-        assert!(!vote.wins(3) && !vote.wins(4));
+        assert!(!vote.wins(3, false) && !vote.wins(4, false));
         assert!(!Change::new(&[0, 1], &[100, 101]).active);
+    }
+
+    #[test]
+    fn skipped_neighbor_must_lose_on_both_sides() {
+        let fast = vec![vec![20, 20], vec![40, 40], vec![60, 60]];
+        assert!(distinct_phase(&fast, 1, &[43, 37]));
+        assert!(!distinct_phase(&fast, 1, &[35, 35]));
+        assert!(!distinct_phase(&fast, 1, &[55, 55]));
+        assert!(!distinct_phase(&[vec![40], vec![40], vec![40]], 1, &[40]));
     }
 
     #[test]
