@@ -46,6 +46,10 @@ fn mean(s: Source<'_>) -> [f64; BODY] {
 // A single internal deletion gives two candidate diagonals. Require an
 // unambiguous switch and strong independent evidence on *both* sides.
 fn splice(cost: &[[f64; 2]]) -> Option<usize> {
+    locate(cost, 4.)
+}
+
+pub(super) fn locate(cost: &[[f64; 2]], ceiling: f64) -> Option<usize> {
     let mut prefix = 0.;
     let mut best = 0.;
     let mut runner = f64::NEG_INFINITY;
@@ -67,7 +71,7 @@ fn splice(cost: &[[f64; 2]]) -> Option<usize> {
         let avg = |idx: usize| side.iter().map(|p| p[idx]).sum::<f64>() / side.len() as f64;
         let win = avg(k);
         let alt = avg(1 - k);
-        if win > 4. || alt < 2. * win || alt - win < 0.5 {
+        if win > ceiling || alt < 2. * win || alt - win < 0.5 {
             return None;
         }
     }

@@ -4,6 +4,7 @@
 //! timestamps and reported whole-picture distances use the original decks.
 mod field;
 pub(super) mod locked;
+pub(super) mod program;
 use super::Source;
 type Pair = (usize, usize);
 const COLS: usize = 24;
@@ -189,6 +190,10 @@ fn border(data: &Data<'_>) -> Option<Model> {
 }
 
 fn aperture(data: &Data<'_>) -> Option<Model> {
+    aperture_rows(data, data.h)
+}
+
+fn aperture_rows(data: &Data<'_>, height: usize) -> Option<Model> {
     // Reject near ties, including symmetric or flat pictures. Compare the
     // independently chosen scale at each end of the clip.
     let limit = (data.w / 24).min(48);
@@ -198,10 +203,13 @@ fn aperture(data: &Data<'_>) -> Option<Model> {
             let mut sum = 0u64;
             for n in 0..PROBES / 2 {
                 let p = [0, 1].map(|k| data.probe(k, n + side * PROBES / 2, 0));
-                for y in (1..data.h).step_by((data.h / 16).max(1)) {
+                for y in (1..height).step_by((height / 16).max(1)) {
                     for x in (1..data.w).step_by((data.w / 48).max(1)) {
                         let [a, b] = [0, 1].map(|k| p[k].get(x, y, crop[k], data.w));
-                        sum += u64::from(a.abs_diff(b));
+                        // In the cropped upper view strong edges carry most of
+                        // the scale information on a nearly stationary program.
+                        let d = u64::from(a.abs_diff(b));
+                        sum += if height == data.h { d } else { d * d };
                     }
                 }
             }

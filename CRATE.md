@@ -79,6 +79,14 @@ In opt-in regional mode a scroll can identify the wrong picture after an edit. I
 
 The check uses the existing 32×32 luma thumbnails, at most 256 frames per deck, at least 16 on the shorter side, similar steady frame intervals and a length difference no larger than a quarter of the shorter file. It requires six or more pictures on each side of the proposed cut. Multiple edits, other overlay positions and equal-length offsets are outside this model. The CLI lists coordinates in `regional.ticker_conflicts` and marks both endpoints as `conflict`. They are separate from suspected mixtures. Matching program time still does not establish identical graphics for quality scoring.
 
+#### Recovering program time above different tickers
+
+A separate pass in `--regional-recovery` can add matches when both pictures carry a broad moving strip near the bottom and the strips differ. It estimates any horizontal crop using the top three quarters. The left and right halves of this area must independently locate the same single deletion. Each candidate must beat every competing picture in both directions on each half. At least three nearby positions on the same side of the deletion, including the candidate, and three quarters of each run must support that timing.
+
+Each half needs enough moving detail to check for blends. A further check compares the remaining error with the difference between neighboring pictures. A small shift in the same direction across many moving blocks can reveal a blend after compression. Near the cut the check considers both the adjacent source frame and the next retained frame. Compact luma or chroma disagreements outside the strip can also stop a match. Only open distant or ambiguous positions are eligible. Earlier matches and replay, blend, flat-picture and conflict warnings remain protected.
+
+This pass needs at least 128×96 pixels, 16–128 frames per input, steady cadence and one internal gap of at most a quarter of the shorter length, with at least six frames on each side. It can leave low-motion shots unanswered. The CLI lists these additions in `regional.ticker_added`, a subset of `regional.added`. Distances still cover the entire picture. FFmpeg sends both original decoded frames, including different graphics, to downstream quality filters.
+
 ## Conditional file recovery
 
 Build this checkout with `cargo build --release --locked`. The registry command below installs the earlier bridge.12 profile. For two completed local files run

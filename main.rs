@@ -597,9 +597,12 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         if let Some(summary) = mixtures.as_mut() {
             summary.recheck_aperture(&mut a, &review.aperture_checked);
         }
-        let added = a.merge_regional(&review.added);
+        let mut added = a.merge_regional(&review.added);
         review.screen_splice(sources, (w, h), &fixed, &added);
-        let vetoes = review.added.len() - added.len();
+        let ticker_added = a.merge_program(&review.program);
+        added.extend_from_slice(&ticker_added);
+        added.sort_unstable();
+        let vetoes = review.added.len() + review.program.len() - added.len();
         if let Some(summary) = mixtures.as_mut() {
             summary.record_initial(&a, &review.initial_withheld);
         }
@@ -628,7 +631,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             "picture"
         };
         extra = Some(format!(
-            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_conflicts":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_added":{ticker_added:?},"ticker_conflicts":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
             review.unsupported.len(),
             review.phase_conflicts.len(),
             review

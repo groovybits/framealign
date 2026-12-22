@@ -61,6 +61,17 @@ impl Alignment {
             .retain(|&i| self.left[i] == Reason::Matched);
     }
 
+    // Program-only recovery cannot overturn a warning, even a replay.
+    pub(crate) fn merge_program(&mut self, additions: &[(usize, usize, u32)]) -> Vec<[usize; 2]> {
+        let open = |reason| matches!(reason, Reason::Distant | Reason::Ambiguous);
+        let eligible: Vec<_> = additions
+            .iter()
+            .copied()
+            .filter(|&(i, j, _)| open(self.left[i]) && open(self.right[j]))
+            .collect();
+        self.merge_regional(&eligible)
+    }
+
     // Revisit a possible replay using the full-resolution evidence, never an
     // explicit blend or a persistent conflicting color trajectory.
     pub(crate) fn merge_regional(&mut self, additions: &[(usize, usize, u32)]) -> Vec<[usize; 2]> {
@@ -208,6 +219,31 @@ mod tests {
             .windows(2)
             .all(|p| p[0].0 < p[1].0 && p[0].1 < p[1].1));
         result
+    }
+
+    #[test]
+    fn program_recovery_preserves_locks_and_all_warnings() {
+        let reasons = vec![
+            Matched,
+            Ambiguous,
+            Distant,
+            PossibleMix,
+            PossibleReplay,
+            Flat,
+            Conflict,
+            ChromaConflict,
+        ];
+        let mut m = Alignment {
+            pairs: vec![(0, 0, 7)],
+            resolved_left: vec![],
+            left: reasons.clone(),
+            right: reasons.clone(),
+        };
+        let candidates: Vec<_> = (0..reasons.len()).map(|i| (i, i, 12)).collect();
+        assert_eq!(m.merge_program(&candidates), [[1, 1], [2, 2]]);
+        assert_eq!(m.pairs, [(0, 0, 7), (1, 1, 12), (2, 2, 12)]);
+        assert_eq!(m.left, m.right);
+        assert_eq!(m.left[3..], reasons[3..]);
     }
 
     #[test]

@@ -4,7 +4,11 @@ use super::{Data, Model, Pair, PROBES, UNIT};
 
 // Estimate a fractional horizontal margin independently at both ends.
 // A crop followed by scaling need not remove a whole number of output pixels.
-pub(super) fn refine_margin(data: &Data<'_>, mut model: Model) -> Option<Model> {
+pub(super) fn refine_margin(data: &Data<'_>, model: Model) -> Option<Model> {
+    refine_rows(data, model, data.h)
+}
+
+pub(super) fn refine_rows(data: &Data<'_>, mut model: Model, height: usize) -> Option<Model> {
     let side = usize::from(model.crop[0] == 0);
     let center = model.crop[side];
     let mut choices = [0usize; 2];
@@ -14,7 +18,7 @@ pub(super) fn refine_margin(data: &Data<'_>, mut model: Model) -> Option<Model> 
             let mut error = 0u64;
             for n in 0..PROBES / 2 {
                 let [a, b] = [side, 1 - side].map(|k| data.probe(k, end * PROBES / 2 + n, 0));
-                for y in (0..data.h).step_by((data.h / 48).max(1)) {
+                for y in (0..height).step_by((height / 48).max(1)) {
                     for x in (0..data.w).step_by((data.w / 96).max(1)) {
                         error += u64::from(
                             a.get(x, y, margin, data.w)

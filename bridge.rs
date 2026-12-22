@@ -140,7 +140,7 @@ fn compare(
         }
         let merged = result.map.merge_regional(&review.added);
         review.screen_splice(pass.sources, (pass.width, pass.height), &fixed, &merged);
-        let added = merged.len();
+        let added = merged.len() + result.map.merge_program(&review.program).len();
         result.map.withhold_initial(&review.initial_withheld);
         result.map.withhold_ticker(&review.ticker_conflicts);
         *pass.stats = [
@@ -148,7 +148,7 @@ fn compare(
             review.repeats.len() as u32,
             (review.conflicts.len() + review.ticker_conflicts.len()) as u32,
             review.anchors as u32,
-            (review.added.len() - added) as u32,
+            (review.added.len() + review.program.len() - added) as u32,
             review.unsupported.len() as u32,
             review.phase_conflicts.len() as u32,
             review.initial_withheld.len() as u32,

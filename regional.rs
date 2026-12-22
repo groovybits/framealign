@@ -36,6 +36,9 @@ pub struct Review {
     pub ticker_conflicts: Vec<(usize, usize)>,
     /// Additional pairs and their whole-picture Hamming distances.
     pub added: Vec<(usize, usize, u32)>,
+    /// Program pairs verified on both sides above a changing lower strip.
+    /// Merge only after reviewing the earlier locked path.
+    pub program: Vec<(usize, usize, u32)>,
     /// Subset of additions independently screened on a common aperture.
     /// Only exact motion-consensus warnings may be reconsidered.
     pub aperture_checked: Vec<(usize, usize)>,
@@ -316,7 +319,8 @@ pub fn recover(
     report.initial_withheld.sort_unstable();
     report.initial_withheld.dedup();
     let (normalized, checked) = normalize::proposals(sources, width, height, fixed);
-    if proposed.is_empty() && normalized.is_empty() {
+    let program = normalize::program::proposals(sources, width, height);
+    if proposed.is_empty() && normalized.is_empty() && program.is_empty() {
         return Ok(report);
     }
     let [Some(a), Some(b)] = raw.map(|x| guard::replay_mask(x, width, height)) else {
@@ -388,6 +392,18 @@ pub fn recover(
             }
         }
         report.added.sort_unstable();
+    }
+    if !program.is_empty() {
+        // Do not let these matches support any earlier restoration or veto.
+        let mut locked = fixed.to_vec();
+        locked.extend(report.added.iter().map(|&(i, j, _)| (i, j)));
+        for (i, j) in search::noncrossing(program, &locked) {
+            if !a[i] && !b[j] {
+                report
+                    .program
+                    .push((i, j, (hash(0, i) ^ hash(1, j)).count_ones()));
+            }
+        }
     }
     if !checked.is_empty() {
         report.aperture_checked = report
