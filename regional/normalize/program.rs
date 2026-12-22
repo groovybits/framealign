@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Independent program time under two different moving lower strips.
 //! The edit locates candidates only. Each half must beat every rival.
+mod joint;
 mod step;
 use super::{aperture_rows, field, Data, Model, Pair, Source};
 use crate::regional::{ticker, STRIDE};
@@ -135,7 +136,7 @@ fn quiet(a: &Body, b: &Body, other: [&Body; 2]) -> bool {
 // neighbors, cancelling any common center term. Even a small fraction
 // can be systematic across many moving cells. This normalized projection
 // is a veto, not a probability (neighboring cells are correlated).
-fn balanced(a: &Body, b: &Body, before: [&Body; 2], after: [&Body; 2]) -> bool {
+fn balance(a: &Body, b: &Body, before: [&Body; 2], after: [&Body; 2]) -> Option<f64> {
     let (mut energy, mut dot, mut noise, mut n) = (0i64, 0i64, 0i64, 0);
     for side in 0..2 {
         for p in 0..a.0[side].len() {
@@ -150,36 +151,41 @@ fn balanced(a: &Body, b: &Body, before: [&Body; 2], after: [&Body; 2]) -> bool {
             }
         }
     }
-    f64::from(n) * (dot as f64).powi(2) <= 36. * energy as f64 * noise as f64
+    let signal = f64::from(n) * (dot as f64).powi(2);
+    let scale = energy as f64 * noise as f64;
+    if signal > 36. * scale {
+        return None;
+    }
+    // Keep the previous veto exact. Retain the sign for the secondary
+    // step test only after the original motion screen has passed.
+    Some((dot as f64).signum() * (signal / scale.max(1.)).sqrt())
 }
 
-fn motion(a: &[Body], b: &[Body], map: &[usize], j: usize) -> bool {
+fn motion(a: &[Body], b: &[Body], map: &[usize], j: usize) -> Option<f64> {
     let i = map[j];
     // At an outer edge use the center for the absent direction.
     let pair = |q| [&a[map[q]], &b[q]];
     let before = pair(j.saturating_sub(1));
     let after = pair((j + 1).min(b.len() - 1));
-    if !balanced(&a[i], &b[j], before, after) {
-        return false;
-    }
+    let bias = balance(&a[i], &b[j], before, after)?;
     for q in [j.checked_sub(1), (j + 1 < b.len()).then_some(j + 1)]
         .into_iter()
         .flatten()
     {
         let p = map[q];
         if !quiet(&a[i], &b[j], [&a[p], &b[q]]) {
-            return false;
+            return None;
         }
         if p.abs_diff(i) > 1 {
             let donor = &a[if p < i { i - 1 } else { i + 1 }];
             let side = [donor, donor];
             let (left, right) = if p < i { (side, after) } else { (before, side) };
-            if !quiet(&a[i], &b[j], side) || !balanced(&a[i], &b[j], left, right) {
-                return false;
+            if !quiet(&a[i], &b[j], side) || balance(&a[i], &b[j], left, right).is_none() {
+                return None;
             }
         }
     }
-    true
+    Some(bias)
 }
 
 // Check compact luma AND chroma changes outside the detected strip.
@@ -284,11 +290,12 @@ pub(in crate::regional) fn proposals(mut decks: [Source<'_>; 2], w: usize, h: us
         .filter_map(|(j, &i)| {
             let (start, end) = if j < cut { (0, cut) } else { (cut, short) };
             let near = &support[start.max(j.saturating_sub(2))..end.min(j + 3)];
-            (support[j]
-                && near.iter().filter(|&&v| v).count() >= 3
-                && motion(&a, &b, &map, j)
-                && consistent(&data, &model, strip, (i, j))
-                && !step::suspect(&data, &model, (i, j), &map))
+            if !support[j] || near.iter().filter(|&&v| v).count() < 3 {
+                return None;
+            }
+            let bias = motion(&a, &b, &map, j)?;
+            (consistent(&data, &model, strip, (i, j))
+                && !step::suspect(&data, &model, (i, j), &map, bias))
             .then_some(if flip { (j, i) } else { (i, j) })
         })
         .collect()
@@ -378,10 +385,10 @@ mod tests {
             frame(190, 190),
         );
         assert!(quiet(&a, &b, [&lo, &lo]) && quiet(&a, &b, [&hi, &hi]));
-        assert!(!balanced(&a, &b, [&lo, &lo], [&hi, &hi]));
-        assert!(!balanced(&b, &a, [&hi, &hi], [&lo, &lo]));
-        assert!(balanced(&a, &a, [&lo, &lo], [&hi, &hi]));
-        assert!(balanced(&a, &b, [&hi, &hi], [&hi, &hi]));
+        assert!(balance(&a, &b, [&lo, &lo], [&hi, &hi]).is_none());
+        assert!(balance(&b, &a, [&hi, &hi], [&lo, &lo]).is_none());
+        assert!(balance(&a, &a, [&lo, &lo], [&hi, &hi]).is_some());
+        assert!(balance(&a, &b, [&hi, &hi], [&hi, &hi]).is_some());
     }
 
     #[test]

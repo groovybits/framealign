@@ -87,6 +87,8 @@ Each half needs enough moving detail to check for blends. A further check compar
 
 Within an uninterrupted run, an extra check looks at the effect of rounding an 8-bit blend. A one-percent contribution from the previous or next picture can move an integer sample by one level when the two values differ by about 50. The check removes the smooth trend in the luma error and looks for that step in each temporal direction. Only strong evidence with many samples can veto a new match. Compression can erase or mimic this pattern. A surviving match is still an estimate.
 
+Smooth prediction error can also point away from a donor while a smaller, rounded contribution points toward it. For this case the matcher checks whether the two temporal directions have positive but clearly different step strengths. It fits both neighbors together to distinguish a rounded jump from a smooth change. The stability check groups residuals in 16×16 regions of the sampled picture so adjacent pixels do not each count as independent evidence. If evidence is sparse, singular or inconsistent, this additional check abstains. It only vetoes new ticker proposals. It uses decoded luma and the existing neighbors and does not require encoder metadata or a fixed GOP.
+
 This pass needs at least 128×96 pixels, 16–128 frames per input, steady cadence and one internal gap of at most a quarter of the shorter length, with at least six frames on each side. It can leave low-motion shots unanswered. The CLI lists these additions in `regional.ticker_added`, a subset of `regional.added`. Distances still cover the entire picture. FFmpeg sends both original decoded frames, including different graphics, to downstream quality filters.
 
 ## Conditional file recovery

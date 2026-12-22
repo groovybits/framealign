@@ -19,6 +19,28 @@ struct Line {
     slope: f64,
 }
 
+#[derive(Default, Clone, Copy)]
+struct Estimate {
+    effect: f64,
+    strength: f64,
+}
+
+impl Estimate {
+    fn strong(self) -> bool {
+        self.effect > 0.5 && self.strength > 18.
+    }
+
+    // An opposite-signed step toward the other neighbor can be produced
+    // by alternating edges alone. Require a positive, weaker response
+    // there before using the lower threshold on an opposed candidate.
+    fn opposed(self, other: Self) -> bool {
+        self.effect > 0.5
+            && self.strength > 6.
+            && other.strength > 0.
+            && self.strength > 2. * other.strength
+    }
+}
+
 struct Step([Bin; 160]);
 impl Step {
     fn add(&mut self, delta: i32, residual: i32) {
@@ -32,7 +54,7 @@ impl Step {
         }
     }
 
-    fn detected(&self) -> bool {
+    fn estimate(&self) -> Estimate {
         // Regress both the residual and the predicted step against an
         // intercept and a slope. A plain contrast-dependent error should
         // not look like a discontinuity.
@@ -52,7 +74,7 @@ impl Step {
         }
         let spread = n * sxx - sx * sx;
         if high < 256. || n - high < 256. || spread <= 0. {
-            return false;
+            return Estimate::default();
         }
         let fit = |sum, product| {
             let slope = (n * product - sx * sum) / spread;
@@ -74,11 +96,17 @@ impl Step {
         }
         // Demand a positive step of at least half a level and broad
         // support. This empirical noise ratio is not a significance test.
-        energy >= 64. && dot > 0.5 * energy && dot * dot > 18. * 18. * noise
+        if energy < 64. {
+            return Estimate::default();
+        }
+        Estimate {
+            effect: dot / energy,
+            strength: dot / noise.max(f64::EPSILON).sqrt(),
+        }
     }
 }
 
-pub(super) fn suspect(data: &Data<'_>, m: &Model, (i, j): Pair, map: &[usize]) -> bool {
+pub(super) fn suspect(data: &Data<'_>, m: &Model, (i, j): Pair, map: &[usize], bias: f64) -> bool {
     let [Some(lo), Some(hi)] = [j.checked_sub(1), (j + 1 < map.len()).then_some(j + 1)] else {
         return false;
     };
@@ -98,12 +126,64 @@ pub(super) fn suspect(data: &Data<'_>, m: &Model, (i, j): Pair, map: &[usize]) -
             }
         }
     }
-    votes.iter().any(Step::detected)
+    let estimates = votes.map(|vote| vote.estimate());
+    if estimates.iter().any(|x| x.strong()) {
+        return true;
+    }
+    // The broad motion check can be fooled if the smooth coding error
+    // and the rounded contribution point in opposite directions. Only
+    // examine a strong one-sided jump that opposes the broad motion.
+    let donor = usize::from(bias < 0.);
+    if bias.abs() < 3. || !estimates[donor].opposed(estimates[1 - donor]) {
+        return false;
+    }
+    let mut regions = super::joint::Regions::default();
+    let sample = |x, y| {
+        let at = |t: usize, k: usize| i32::from(planes[t][k].get(x, y, m.crop[k], data.w));
+        let (a, b) = (at(1, 0), at(1, 1));
+        ([0, 2].map(|t| at(t, 0) + at(t, 1) - a - b), b - a)
+    };
+    for y in (0..data.h * 3 / 4).step_by(16 * stride) {
+        for x in (0..data.w).step_by(16 * stride) {
+            let rows = (y..(y + 16 * stride).min(data.h * 3 / 4)).step_by(stride);
+            regions.region(rows.flat_map(|v| {
+                (x..(x + 16 * stride).min(data.w))
+                    .step_by(stride)
+                    .map(move |u| sample(u, v))
+            }));
+        }
+    }
+    regions.supports(donor)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_reversed_or_shared_step_does_not_support_an_opposed_donor() {
+        let main = Estimate {
+            effect: 0.8,
+            strength: 8.,
+        };
+        let weak = Estimate {
+            effect: 0.2,
+            strength: 2.,
+        };
+        assert!(main.opposed(weak));
+        assert!(!main.opposed(Estimate {
+            strength: -2.,
+            ..weak
+        }));
+        assert!(!main.opposed(Estimate::default()));
+        assert!(!main.opposed(main));
+        assert!(!weak.opposed(main));
+        assert!(!Estimate {
+            strength: 6.,
+            ..main
+        }
+        .opposed(weak));
+    }
+
     #[test]
     fn rounded_transition_separates_from_smooth_bias() {
         for (amplitude, expected) in [(1, true), (0, false), (-1, false)] {
@@ -118,7 +198,7 @@ mod tests {
                     }
                 }
             }
-            assert_eq!(s.detected(), expected);
+            assert_eq!(s.estimate().strong(), expected);
         }
     }
     #[test]
@@ -127,12 +207,12 @@ mod tests {
         for x in 10..90 {
             s.add(2 * x, i32::from(x >= 50));
         }
-        assert!(!s.detected());
+        assert!(!s.estimate().strong());
         let mut s = Step([Bin::default(); 160]);
         for _ in 0..10000 {
             s.add(60, 0);
             s.add(100, 1);
         }
-        assert!(!s.detected());
+        assert!(!s.estimate().strong());
     }
 }
