@@ -3,6 +3,7 @@
 //! The edit locates candidates only. Each half must beat every rival.
 mod joint;
 mod step;
+mod track;
 use super::{aperture_rows, field, Data, Model, Pair, Source};
 use crate::regional::{ticker, STRIDE};
 

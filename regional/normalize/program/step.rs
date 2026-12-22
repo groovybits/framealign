@@ -134,9 +134,19 @@ pub(super) fn suspect(data: &Data<'_>, m: &Model, (i, j): Pair, map: &[usize], b
     // and the rounded contribution point in opposite directions. Only
     // examine a strong one-sided jump that opposes the broad motion.
     let donor = usize::from(bias < 0.);
-    if bias.abs() < 3. || !estimates[donor].opposed(estimates[1 - donor]) {
-        return false;
+    if bias.abs() >= 3.
+        && estimates[donor].opposed(estimates[1 - donor])
+        && opposed(data, m, (i, j), donor, stride)
+    {
+        return true;
     }
+    // Skip motion search entirely without a preliminary rounding signal.
+    let candidates = estimates.map(|e| e.effect > 0.1 && e.strength > 1.5);
+    candidates.iter().any(|&ok| ok) && super::track::suspect(data, m, (i, j), candidates)
+}
+
+fn opposed(data: &Data<'_>, m: &Model, (i, j): Pair, donor: usize, stride: usize) -> bool {
+    let planes = [0, 1, 2].map(|t| [data.plane(0, i + t - 1, 0), data.plane(1, j + t - 1, 0)]);
     let mut regions = super::joint::Regions::default();
     let sample = |x, y| {
         let at = |t: usize, k: usize| i32::from(planes[t][k].get(x, y, m.crop[k], data.w));

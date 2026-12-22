@@ -5,16 +5,23 @@
 //! area as one unit when estimating the variation in the fitted step.
 
 const TERMS: usize = 7;
-type Row = [f64; TERMS];
-type Matrix = [Row; TERMS];
+type Row<const N: usize> = [f64; N];
 
-#[derive(Default)]
-struct Moments {
-    gram: Matrix,
-    target: Row,
+pub(super) struct Moments<const N: usize = TERMS> {
+    gram: [Row<N>; N],
+    target: Row<N>,
 }
 
-fn dot(a: &Row, b: &Row) -> f64 {
+impl<const N: usize> Default for Moments<N> {
+    fn default() -> Self {
+        Self {
+            gram: [[0.; N]; N],
+            target: [0.; N],
+        }
+    }
+}
+
+fn dot<const N: usize>(a: &Row<N>, b: &Row<N>) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
@@ -29,6 +36,12 @@ impl Moments {
         let sign = d.map(|v| f64::from(v.signum()));
         let step = d.map(|v| f64::from((v + 100).div_euclid(200)));
         let row = [1., sign[0], sign[1], a, b, step[0], step[1]];
+        self.add(row, residual);
+    }
+}
+
+impl<const N: usize> Moments<N> {
+    pub(super) fn add(&mut self, row: Row<N>, residual: i32) {
         for (i, (&x, out)) in row.iter().zip(&mut self.gram).enumerate() {
             self.target[i] += x * f64::from(residual);
             for (v, y) in out.iter_mut().zip(row) {
@@ -39,12 +52,12 @@ impl Moments {
 
     // Solve the normal equations and obtain the donor coefficient's
     // sensitivity to each term. Abstain on singular or weakly supported data.
-    fn fit(&self, key: usize) -> Option<(Row, Row)> {
+    fn fit(&self, key: usize, terms: usize) -> Option<(Row<N>, Row<N>)> {
         let mut a = self.gram;
         let mut beta = self.target;
-        let mut direction = [0.; TERMS];
+        let mut direction = [0.; N];
         direction[key] = 1.;
-        for k in 0..TERMS {
+        for k in 0..terms {
             let pivot = a[k][k];
             if pivot < 1e-7 * self.gram[0][0].max(1.) {
                 return None;
@@ -67,13 +80,15 @@ impl Moments {
                 direction[i] -= factor * direction[k];
             }
         }
+        beta[terms..].fill(0.);
+        direction[terms..].fill(0.);
         Some((beta, direction))
     }
 }
 
 #[derive(Default)]
-pub(super) struct Regions {
-    cells: Vec<Moments>,
+pub(super) struct Regions<const N: usize = TERMS> {
+    cells: Vec<Moments<N>>,
 }
 impl Regions {
     pub(super) fn region(&mut self, pixels: impl Iterator<Item = ([i32; 2], i32)>) {
@@ -81,15 +96,25 @@ impl Regions {
         for (delta, error) in pixels {
             local.sample(delta, error);
         }
+        self.push(local);
+    }
+    pub(super) fn supports(&self, donor: usize) -> bool {
+        self.estimate(&self.total(), 5 + donor, TERMS)
+            .is_some_and(|(beta, variance)| {
+                // A smaller step also occurred on an unaltered GOP control.
+                beta > 2. / 3. && beta.powi(2) > 2.5f64.powi(2) * variance
+            })
+    }
+}
+
+impl<const N: usize> Regions<N> {
+    pub(super) fn push(&mut self, local: Moments<N>) {
         if local.gram[0][0] > 0. {
             self.cells.push(local);
         }
     }
 
-    pub(super) fn supports(&self, donor: usize) -> bool {
-        if self.cells.len() < 16 {
-            return false;
-        }
+    pub(super) fn total(&self) -> Moments<N> {
         let mut total = Moments::default();
         for cell in &self.cells {
             for (dst, src) in total.gram.iter_mut().zip(&cell.gram) {
@@ -101,16 +126,21 @@ impl Regions {
                 *a += b;
             }
         }
-        let key = 5 + donor;
-        let Some((beta, influence)) = total.fit(key) else {
-            return false;
-        };
-        // In the weaker, opposed case require at least two thirds of
-        // the expected one-level jump after fitting the other neighbor.
-        // A smaller step also occurred on an unaltered GOP control.
-        if beta[key] <= 2. / 3. {
-            return false;
+        total
+    }
+
+    // A shorter fit uses the leading square submatrix. Coefficients and
+    // influence outside that model are zero in the regional residuals.
+    pub(super) fn estimate(
+        &self,
+        total: &Moments<N>,
+        key: usize,
+        terms: usize,
+    ) -> Option<(f64, f64)> {
+        if self.cells.len() < 16 {
+            return None;
         }
+        let (beta, influence) = total.fit(key, terms)?;
         // Errors in the same region may be correlated after prediction.
         // Sum each region's effect before squaring. The multiplier is an
         // empirical stability check, not a probability.
@@ -122,7 +152,7 @@ impl Regions {
                 dot(&error, &influence).powi(2)
             })
             .sum();
-        beta[key].powi(2) > 2.5f64.powi(2) * variance
+        Some((beta[key], variance))
     }
 }
 
@@ -165,5 +195,34 @@ mod tests {
         }
         assert!(!same.supports(0));
         assert!(!patch.supports(0));
+    }
+}
+
+#[cfg(test)]
+mod nested_tests {
+    use super::*;
+
+    #[test]
+    fn reduced_model_matches_an_independent_fit() {
+        let mut base = Regions::<2>::default();
+        let mut full = Regions::<3>::default();
+        for k in 0..32 {
+            let mut small = Moments::default();
+            let mut large = Moments::default();
+            for x in -6..=6 {
+                let y = (k * 13 + x * 3) % 7;
+                let target = 7 + 2 * x + 4 * y;
+                small.add([1., f64::from(x)], target);
+                large.add([1., f64::from(x), f64::from(y)], target);
+            }
+            base.push(small);
+            full.push(large);
+        }
+        let total = full.total();
+        let reduced = full.estimate(&total, 1, 2).unwrap();
+        assert_eq!(base.estimate(&base.total(), 1, 2), Some(reduced));
+        let (beta, var) = full.estimate(&total, 1, 3).unwrap();
+        assert!((beta - 2.).abs() < 1e-8 && var < 1e-8);
+        assert!(reduced.1 > var);
     }
 }

@@ -57,6 +57,7 @@ include = [
     "/regional/normalize/program.rs",
     "/regional/normalize/program/step.rs",
     "/regional/normalize/program/joint.rs",
+    "/regional/normalize/program/track.rs",
     "/regional/ticker.rs",
     "/regional/half_rate.rs",
     "/regional/search.rs",
