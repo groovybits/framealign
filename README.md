@@ -1,5 +1,11 @@
 # FrameAlign
 
+**[GroovyVideoBench](https://ensomnia.net/lab/videobench/) · Your video lab. From signal to screen.**
+
+[Ensomnia Labs](https://ensomnia.net/lab/) · The lab that never sleeps.
+
+FrameAlign is the Rust frame matcher in GroovyVideoBench. Compare a broadcast master with a streaming encode, find the corresponding pictures and inspect the gaps. Check how much of the program matched before you judge the encode.
+
 By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research history and release guide
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/)
