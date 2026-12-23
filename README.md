@@ -12,6 +12,34 @@ I check the pairs before comparing two encodes. In the demo, both videos have 12
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
 
+## Export a limited set of pairs
+
+This development branch adds two optional report controls to the Beta 7 source.
+For example, use the full two-file analysis to export up to 37 pairs.
+
+```sh
+framealign --gap-spans --max-pairs 37 reference.mp4 encode.mp4 -o result.json
+```
+
+Use `--frames` to limit input pictures per side. Use `--max-pairs` to limit
+output **after** analysis. The latter takes 0 through 100,000, with 0 or an
+omitted option returning all accepted pairs. Input size and memory limits still apply.
+For a positive limit, `pair_output` reports the limit, available, emitted and
+omitted counts. With 60 accepted pairs and a limit of 37, the report contains
+37 pairs and records 23 omitted. The `matched_count`, `pairs`, `sadd.pairs`
+and `matched_steps` entries cover the export. Status, timing, A/V diagnostics
+and gaps refer to the whole analyzed interval.
+
+The optional `gap_spans` array summarizes unmatched sections as zero-based
+half-open ranges. For example, `{"position":"interior","left":[21,26],"right":[21,21]}`
+means left pictures 21 through 25 have no paired pictures at that point on
+the right. The position can be `lead`, `interior`, `tail` or `unresolved` if
+nothing matched. A span alone cannot tell you why a picture was unmatched.
+A gap after the last exported pair remains visible.
+
+Run `cargo test --bin framealign report::tests` and the
+[paired FFmpeg check](https://github.com/groovybits/ffmpeg-phalign/blob/research/beta8-output/verify_pair_output.py).
+
 ## Shared matcher experiment
 
 [Trace uncertain gaps](FFMPEG.md#tracing-uncertain-gaps) · Review time offsets and sampling phases separately from the accepted map. Build this research branch to try it. The published [bridge.10 package](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.10) retains the previous interface.

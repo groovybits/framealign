@@ -86,6 +86,8 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --right-raw SPEC    Uncompressed candidate, e.g. 1920x1080:yuv420p10le:30000/1001
   --duration SECONDS  Bound both captures by media time (default 10 on URL/stdin)
   --frames N          Stop after at most N pictures per side
+  --gap-spans         Report unmatched intervals on both inputs before output limits
+  --max-pairs N       Return only the first N pairs after analysis (0 means all)
   --timeout SECONDS   Wall-clock deadline per capture (default duration + 30 on streams)
   --left-video N      Select reference video by zero-based video ordinal
   --right-video N     Select candidate video by zero-based video ordinal
@@ -141,7 +143,18 @@ struct Options {
     selections: [source::Select; 2],
     duration: Option<f64>,
     frames: Option<usize>,
+    max_pairs: usize,
+    gap_spans: bool,
     timeout: Option<u64>,
+}
+
+impl Options {
+    fn output_count(&self, available: usize) -> usize {
+        match self.max_pairs {
+            0 => available,
+            n => n.min(available),
+        }
+    }
 }
 
 enum Action {
@@ -159,6 +172,8 @@ fn number(arg: Option<OsString>, flag: &str, min: u32) -> Result<u32, String> {
 fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut selections = [source::Select::default(), source::Select::default()];
     let (mut duration, mut frames, mut timeout) = (None, None, None);
+    let mut max_pairs = 0;
+    let mut gap_spans = false;
     let mut args = args.into_iter();
     let mut files = Vec::new();
     let mut output = None;
@@ -206,6 +221,14 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                         .filter(|n| (1..=decode::MAX_FRAMES).contains(n))
                         .ok_or("--frames needs 1 to 100000 pictures")?,
                 );
+            }
+            Some("--gap-spans") => gap_spans = true,
+            Some("--max-pairs") => {
+                max_pairs = args
+                    .next()
+                    .and_then(|s| s.to_str()?.parse::<usize>().ok())
+                    .filter(|&n| n <= decode::MAX_FRAMES)
+                    .ok_or("--max-pairs needs 0 to 100000 pairs")?;
             }
             Some("--timeout") => {
                 timeout = Some(
@@ -321,6 +344,12 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     }
     let single = scenes && files.len() == 1;
     if single {
+        if gap_spans {
+            return Err("--gap-spans requires two inputs".into());
+        }
+        if max_pairs != 0 {
+            return Err("--max-pairs requires two inputs".into());
+        }
         // The single-input path never opens a second decoder.
         if raw[1].is_some()
             || ranges[1].is_some()
@@ -498,6 +527,8 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         selections,
         duration,
         frames,
+        max_pairs,
+        gap_spans,
         timeout,
     })))
 }
@@ -730,9 +761,10 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         colors: rc,
         ..
     } = right;
+    let emitted = opts.output_count(a.pairs.len());
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
     if opts.sadd {
-        sadd::append(&mut data, &lc, &rc, &a, &picked);
+        sadd::append(&mut data, &lc, &rc, &a.pairs[..emitted], &picked);
         holds::append(
             &mut data,
             [&lc, &rc],
@@ -773,7 +805,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 .monotonic_pts(second.hashes.len())
                 .unwrap_or_default(),
         );
-        cadence::append(&mut data, &steps);
+        cadence::append(&mut data, &steps[..emitted]);
     }
     if let Some(added) = cadence_added {
         data.truncate(data.trim_end().len() - 1);
@@ -816,11 +848,16 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         data.truncate(data.trim_end().len() - 1);
         data.push_str(&format!(",\n  \"audio\": {audio}\n}}\n"));
     }
+    let output_note = if opts.max_pairs == 0 {
+        String::new()
+    } else {
+        format!(" | {emitted} emitted | {} omitted", a.pairs.len() - emitted)
+    };
     write_report(
         &opts,
         data.as_bytes(),
         &format!(
-            "{} | {} pairs | {} reference gaps | {} candidate gaps",
+            "{} | {} pairs{output_note} | {} reference gaps | {} candidate gaps",
             report::status(&a),
             a.pairs.len(),
             a.left.len() - a.pairs.len(),
