@@ -6,6 +6,12 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## [Suite Beta 10](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.10)
+
+* Keep the original size and clock or choose [scaling, frame rate and optional AAC](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md#scale-change-frame-rate-and-add-audio) per output in GroovyVideoBench.
+* [framealign 0.3.0-beta.10](https://crates.io/crates/framealign/0.3.0-beta.10) pairs with [ffmpeg-phalign 0.2.0-beta.10](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.10). The CLI and Rust library keep the Beta 9 matcher, defaults and native VMAF limits. [Check the input profile](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/NATIVE-VMAF.md) before scoring.
+* [Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) with the separate GroovyVideoBench runner. Choose a clip or a whole master, compare H.264 or HEVC at a target bitrate or constant quality, and repeat saved runs on Mac or from the command line.
+
 ## December 23, 2026 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)
 
 * [framealign 0.3.0-beta.9](https://crates.io/crates/framealign/0.3.0-beta.9) adds [matched VMAF scoring](https://github.com/groovybits/framealign/blob/4e2121c8ce5e71eccfbe36e872fe5d29d77b09d6/README.md#score-matched-pictures-with-vmaf) for short progressive SDR MP4s. Pair it with the [Beta 9 FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/b3ebbab47f0c412bb9d933e02752f2322a950082/BRIDGE.md) and [ffmpeg-phalign 0.2.0-beta.9](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.9). The matching defaults are unchanged.
