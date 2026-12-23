@@ -4,13 +4,34 @@ By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#frameali
 
 [Conditional recovery for completed files](CRATE.md#conditional-file-recovery)
 
-FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
+FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. For an aligned quality report in one command, see the [development VMAF mode](#score-matched-pictures-with-vmaf).
 
 I check the pairs before comparing two encodes. In the demo, both videos have 120 frames. One dropped frame and a later black insert throw the middle of the sequence out of sync even though the counts agree.
 
 [Research log](RESEARCH.md) · [Open experiments](https://github.com/groovybits/framealign/pulls)
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
+
+## Score matched pictures with VMAF
+
+This development mode is available when built from this checkout. Beta 8 packages predate the option.
+
+```sh
+cargo build --release --locked --offline
+target/release/framealign --vmaf -o quality.json reference.mp4 encode.mp4
+```
+
+Use the master first. The CLI invokes the paired `ffmpeg-phalign` executable, which runs the Rust-backed `framealign` filter and sends candidate then reference pictures into `libvmaf`. The ordinary CLI matcher is unchanged. This mode uses the fixed regional profile from GroovyVideoBench. It accepts only its own options. Use `framealign --vmaf --help` for the short form.
+
+* Supply two trusted, self-contained local MP4 files with 1–64 frames each. The first video on each side must be progressive 1920×1080, limited-range 8-bit YUV420P tagged BT.709 for matrix, transfer and primaries, with an average frame rate greater than zero and at most 30 fps. The maximum file size per input is 256 MiB. URLs, symlinks, pipes and automatic conversion are disabled. Prepare a separate viewing copy first if needed. The scores describe only the submitted copies.
+* Use Python 3, FFprobe and a matched `ffmpeg-phalign` with libvmaf and its NEG and legacy models. Set `FRAMEALIGN_PATCHED` or `FRAMEALIGN_FFPROBE` to override executable paths. The 3H model is checked by SHA-256. Standard Homebrew libvmaf paths are searched. Elsewhere set `FRAMEALIGN_VMAF_MODEL` to the file `vmaf_v1.0.16_3d0h.json` from the [Netflix model directory](https://github.com/Netflix/vmaf/tree/v3.2.1/model/vmaf_v1.0.16). Nothing is downloaded. The Python helper is embedded in the binary.
+* Provide a new output path on a filesystem supporting hard links, or omit `-o` to write JSON to stdout. Input copies and logs remain local. Allow temporary space for both samples and memory for decoded frames. Each probe has 30 seconds and scoring has 180 seconds. The CLI publishes a new file only after all checks pass. Use `-o` for saved reports. A shell redirect can leave partial bytes if interrupted. For pipelines, check the exit status and parse the complete JSON before using it.
+
+Read `alignment.reference_count`, `alignment.candidate_count` and `alignment.pairs` together. Each zero-based triple gives the reference index, candidate index and Hamming distance. Row `frames[i]` scores pair `i`. Unmatched pictures are excluded. A high mean cannot tell you how many pictures were lost. Inspect coverage and the pair map as well. `source_sha256` contains file fingerprints in input order. Those can identify the files to someone who has a copy.
+
+The report keeps libvmaf frame and pooled metrics. `v1` is 1.0.16 3H, `neg` is 0.6.1 NEG and `legacy` is 0.6.1. The `vmaf` alias points to `neg`. Also inspect `psnr_y`, `psnr_cb`, `psnr_cr`, `float_ssim`, `cambi`, `cambi_source` and `cambi_full_reference`.
+
+Run `python3 -IB verify_vmaf.py target/release/framealign` to generate a short example with one known deletion and test report validation and output protection. The test also needs FFmpeg with libx264.
 
 ## Export a limited set of pairs
 
