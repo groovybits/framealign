@@ -6,6 +6,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 23, 2026 · Beta 8 development · Read the clocks
+
+* The [CLI](https://github.com/groovybits/framealign/blob/5816f2bd74d3eddcce1a1fab304abea67dfb65cb/README.md#read-the-clocks-and-field-order) and both Rust-backed filters can report observed cadence, field order and non-unit steps through the full map. A compatible rate alone cannot prove a conversion.
+* [Reproduce the controls](https://github.com/groovybits/ffmpeg-phalign/blob/15a605d6211cfb3ac33101966c69b736b1a0634f/verify_clock_runs.py) with `python3 verify_clock_runs.py build/check` in the paired FFmpeg checkout. The 11 synthetic inputs covered 583 decoded timestamps. Both output hashes and timestamps stayed unchanged with reporting enabled.
+
 ## December 23, 2026 · Beta 8 development · Timeline observations
 
 * The [CLI](https://github.com/groovybits/framealign/blob/438325e3879635ddb51c8fd87959b46bc339173d/README.md#read-the-timeline) and [Rust-backed filters](https://github.com/groovybits/ffmpeg-phalign/blob/98c30c93313a3710777e675a153ecb08040bf8e7/README.md#read-the-timeline) can report quiet intervals, equal thumbnails, clock changes and gaps on both sides. A gap can have multiple causes. No observation changes the pair map.
