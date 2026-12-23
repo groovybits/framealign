@@ -4,6 +4,10 @@
 mod bracket;
 pub use bracket::interior;
 mod field_order;
+#[cfg(feature = "field-swap")]
+mod field_swap;
+#[cfg(feature = "field-swap")]
+pub use field_swap::swapped;
 mod guard;
 mod half_rate;
 mod initial;
@@ -517,6 +521,8 @@ pub(crate) struct Pass<'a> {
     pub width: usize,
     pub height: usize,
     pub shared: bool,
+    #[cfg(feature = "field-swap")]
+    pub try_swaps: bool,
     pub stats: &'a mut [u32; 8],
 }
 
@@ -644,6 +650,8 @@ pub unsafe extern "C" fn framealign_regional_v2(
             width,
             height,
             shared: shared_clock == 1,
+            #[cfg(feature = "field-swap")]
+            try_swaps: true,
             stats: unsafe { &mut *stats },
         };
         crate::compare(

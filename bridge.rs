@@ -168,6 +168,21 @@ fn compare(
             regional::synchronous(pass.sources, (pass.width, pass.height), &result.map.pairs);
         let inside =
             result.map.merge_program(&interior).len() + result.map.merge_program(&sync).len();
+        #[cfg(feature = "field-swap")]
+        let inside = if pass.try_swaps && !pass.shared && flags == 126 {
+            let proposals =
+                regional::swapped(pass.sources, (pass.width, pass.height), &result.map.pairs);
+            inside
+                + result
+                    .map
+                    .merge_swaps(
+                        &proposals,
+                        [&review.time_conflicts, &review.ticker_conflicts],
+                    )
+                    .len()
+        } else {
+            inside
+        };
         let removed_additions = repeat_gaps
             .iter()
             .chain(&temporal_mixes)

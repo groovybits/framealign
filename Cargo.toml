@@ -61,6 +61,7 @@ include = [
     "/regional/ticker.rs",
     "/regional/quiet.rs",
     "/regional/field_order.rs",
+    "/regional/field_swap.rs",
     "/regional/repeat_gap.rs",
     "/regional/temporal_mix.rs",
     "/regional/half_rate.rs",
@@ -94,3 +95,7 @@ lto = "thin"
 [[bin]]
 name = "framealign"
 path = "main.rs"
+
+[features]
+# Research only. No effect on default builds.
+field-swap = []

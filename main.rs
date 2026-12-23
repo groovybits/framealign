@@ -636,6 +636,14 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         added.extend(a.merge_program(&interior));
         let sync = regional::synchronous(sources, (w, h), &a.pairs);
         added.extend(a.merge_program(&sync));
+        #[cfg(feature = "field-swap")]
+        if opts.file_recovery && !opts.regional_clock && !opts.cadence_recovery {
+            let proposals = regional::swapped(sources, (w, h), &a.pairs);
+            added.extend(a.merge_swaps(
+                &proposals,
+                [&review.time_conflicts, &review.ticker_conflicts],
+            ));
+        }
         added.sort_unstable();
         let withheld = !repeat_gaps.is_empty()
             || !temporal_mixes.is_empty()

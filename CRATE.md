@@ -4,9 +4,15 @@ Christi Kennedy · [Ensomnia Labs](https://ensomnia.net/lab/)
 
 Preliminary Rust library and command-line tool for locating corresponding pictures across video edits. The matcher can withhold ambiguous pictures. A skipped picture alone cannot establish a deletion or a blend. Check coverage before comparing quality scores.
 
+## Adjacent field swaps · research only
+
+The optional Cargo feature `field-swap` adds a second opinion on repeated field-order reversals in short files. Run `cargo test --locked --features field-swap --lib regional::field_swap` for the focused checks. Both the command line and the regional FFmpeg bridge use this pass when built with the feature and selected for file recovery. Existing matches stay locked. Default builds exclude the experiment.
+
+The fixed replay gained 229 evaluation and 56 development pairs in both tools. Four raw changes were rejected with their clean counterparts retained. The compressed controls still lack their corresponding clean matches. Keep this feature out of releases while that test is unresolved.
+
 ## Beta 7 candidate
 
-This package is being checked with ffmpeg-phalign 0.2.0-beta.7. The matcher is unchanged from [the Beta 6 core](https://github.com/groovybits/framealign/tree/26c4d359c6f228cec0539eafc472d73630e3e8db). The browser capture changes live in VideoBench. See [the fixed benchmark](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/beta6/RESULTS.md) for the last released results.
+This package is being checked with ffmpeg-phalign 0.2.0-beta.7. The default matcher is unchanged from [the Beta 6 core](https://github.com/groovybits/framealign/tree/26c4d359c6f228cec0539eafc472d73630e3e8db). The browser capture changes live in VideoBench. See [the fixed benchmark](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/beta6/RESULTS.md) for the last released results.
 
 ## Regional recovery · bridge.17 research
 

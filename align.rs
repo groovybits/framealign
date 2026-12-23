@@ -76,6 +76,35 @@ impl Alignment {
         self.merge_regional(&eligible)
     }
 
+    // The whole-frame thumbnail can be flat even when several regions
+    // give unique reciprocal swaps. Ordinary tracker crossings are expected.
+    // Never override explicit vetoes from the original unpermuted map.
+    #[cfg(feature = "field-swap")]
+    pub(crate) fn merge_swaps(
+        &mut self,
+        candidates: &[(usize, usize, u32)],
+        vetoes: [&[(usize, usize)]; 2],
+    ) -> Vec<[usize; 2]> {
+        let allowed = |r| {
+            matches!(
+                r,
+                Reason::Flat | Reason::Conflict | Reason::Distant | Reason::Ambiguous
+            )
+        };
+        let eligible: Vec<_> = candidates
+            .iter()
+            .copied()
+            .filter(|&(i, j, _)| {
+                allowed(self.left[i])
+                    && allowed(self.right[j])
+                    && vetoes
+                        .iter()
+                        .all(|group| group.iter().all(|&(x, y)| x != i && y != j))
+            })
+            .collect();
+        self.merge_regional(&eligible)
+    }
+
     // Revisit a possible replay using the full-resolution evidence, never an
     // explicit blend or a persistent conflicting color trajectory.
     pub(crate) fn merge_regional(&mut self, additions: &[(usize, usize, u32)]) -> Vec<[usize; 2]> {
