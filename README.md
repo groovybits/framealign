@@ -1,10 +1,10 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Beta 8 [0.3.0-beta.8](CRATE.md#beta-8)
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Beta 9 [0.3.0-beta.9](CRATE.md#beta-9)
 
 [Conditional recovery for completed files](CRATE.md#conditional-file-recovery)
 
-FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. For an aligned quality report in one command, see the [development VMAF mode](#score-matched-pictures-with-vmaf).
+FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. For an aligned quality report in one command, see the [VMAF mode](#score-matched-pictures-with-vmaf).
 
 I check the pairs before comparing two encodes. In the demo, both videos have 120 frames. One dropped frame and a later black insert throw the middle of the sequence out of sync even though the counts agree.
 
@@ -14,7 +14,7 @@ The main branch is the current research baseline. Check the results and known fa
 
 ## Score matched pictures with VMAF
 
-This development mode is available when built from this checkout. Beta 8 packages predate the option.
+Beta 9 adds an optional quality report for matched pictures. Pair the CLI with FFmpeg built from the Beta 9 adapter with libvmaf enabled.
 
 ```sh
 cargo build --release --locked --offline
@@ -78,7 +78,7 @@ for separate evidence of repeated previews.
 
 ## Read the timeline
 
-On this development branch, add `--timeline-events` to a two-input
+Add `--timeline-events` to a two-input
 `--sadd` run for the optional `timeline_events` array. Both switches are
 explicit because enabling color comparison can affect the matcher.
 Compare against a run with the same settings and just the report switched off.
