@@ -25,6 +25,7 @@ mod replay;
 mod report;
 mod sadd;
 mod scenes;
+mod timeline;
 use framealign::regional;
 mod seed;
 mod sequence;
@@ -86,6 +87,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --right-raw SPEC    Uncompressed candidate, e.g. 1920x1080:yuv420p10le:30000/1001
   --duration SECONDS  Bound both captures by media time (default 10 on URL/stdin)
   --frames N          Stop after at most N pictures per side
+  --timeline-events   Report observed clock, quiet-run and two-sided gaps (needs --sadd)
   --gap-spans         Report unmatched intervals on both inputs before output limits
   --max-pairs N       Return only the first N pairs after analysis (0 means all)
   --timeout SECONDS   Wall-clock deadline per capture (default duration + 30 on streams)
@@ -145,6 +147,7 @@ struct Options {
     frames: Option<usize>,
     max_pairs: usize,
     gap_spans: bool,
+    timeline_events: bool,
     timeout: Option<u64>,
 }
 
@@ -174,6 +177,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let (mut duration, mut frames, mut timeout) = (None, None, None);
     let mut max_pairs = 0;
     let mut gap_spans = false;
+    let mut timeline_events = false;
     let mut args = args.into_iter();
     let mut files = Vec::new();
     let mut output = None;
@@ -222,6 +226,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                         .ok_or("--frames needs 1 to 100000 pictures")?,
                 );
             }
+            Some("--timeline-events") => timeline_events = true,
             Some("--gap-spans") => gap_spans = true,
             Some("--max-pairs") => {
                 max_pairs = args
@@ -425,6 +430,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         guard_chroma = true;
         relock |= !file_recovery;
     }
+    if timeline_events && (single || !sadd) {
+        return Err("--timeline-events needs two inputs and --sadd".into());
+    }
     if trace_gaps
         && (single || !refine || !sadd || !mean64 || frames.is_some_and(|n| n > trace::MAX))
     {
@@ -529,6 +537,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         frames,
         max_pairs,
         gap_spans,
+        timeline_events,
         timeout,
     })))
 }
@@ -763,6 +772,22 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     } = right;
     let emitted = opts.output_count(a.pairs.len());
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
+    if opts.timeline_events {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(",\n  \"timeline_events\": [");
+        let mut sep = "";
+        timeline::inspect(
+            [&lc, &rc],
+            [lclock.observed_pts(lc.len()), rclock.observed_pts(rc.len())],
+            a.pairs.iter().map(|&(i, j, _)| (i, j)),
+            |event| {
+                data.push_str(sep);
+                data.push_str(event);
+                sep = ",";
+            },
+        );
+        data.push_str("]\n}\n");
+    }
     if opts.sadd {
         sadd::append(&mut data, &lc, &rc, &a.pairs[..emitted], &picked);
         holds::append(

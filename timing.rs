@@ -177,6 +177,12 @@ impl Timing {
             .filter(|_| !self.incompatible && !self.misaligned)
             .map(|(w, h)| (w as usize, h as usize))
     }
+    /// Aligned to picture indices even if the clock itself stopped or reversed.
+    pub(crate) fn observed_pts(&self, count: usize) -> Option<&[i64]> {
+        (count == self.frames && !self.misaligned && self.pts.len() == count)
+            .then_some(self.pts.as_slice())
+    }
+
     pub(crate) fn monotonic_pts(&self, count: usize) -> Option<&[i64]> {
         (count == self.frames
             && !self.misaligned

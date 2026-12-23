@@ -81,6 +81,7 @@ include = [
     "/temporal.rs",
     "/texture.rs",
     "/timing.rs",
+    "/timeline.rs",
     "/window.rs",
 ]
 

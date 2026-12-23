@@ -40,6 +40,40 @@ A gap after the last exported pair remains visible.
 Run `cargo test --bin framealign report::tests` and the
 [paired FFmpeg check](https://github.com/groovybits/ffmpeg-phalign/blob/research/beta8-output/verify_pair_output.py).
 
+## Read the timeline
+
+On this development branch, add `--timeline-events` to a two-input
+`--sadd` run for the optional `timeline_events` array. Both switches are
+explicit because enabling color comparison can affect the matcher.
+Compare against a run with the same settings and just the report switched off.
+
+```sh
+framealign --phash mean64 --sadd --relock --timeline-events --gap-spans --max-pairs 7 reference.mp4 encode.mp4
+cargo test --locked --bin framealign timeline::tests
+cargo test --locked --lib event_tests::
+```
+
+The report covers the entire analyzed input before limiting the export.
+It uses zero-based picture indices and half-open ranges. Observations can
+overlap. They never add or remove pairs.
+
+* `same_thumbnail` means identical consecutive 8×8 samples on all three planes.
+  Fine detail can differ. `quiet_run` uses the existing low-change detector
+  over at least six pictures. Neither observation proves a frozen feed.
+* `both_unmatched` means both sides lack partners between two accepted
+  anchors. A substitution is possible. The report leaves the cause open.
+* `same_pts` and `backward_pts` identify repeated or decreasing presentation
+  times. `long_step` spans more than twice the upper median of at least three
+  positive intervals. A variable frame rate can produce this signal.
+  `at` indexes the second picture. The two observed times are in microseconds.
+  An incomplete time series produces `clock_unavailable` for the affected side.
+
+In a generated test, pictures 22 through 29 were replaced with a flat patch.
+Both input orders reported the interval `[22,30)` on both sides and a quiet
+run on the altered side, even when only seven pairs were exported. A separate
+timestamp change at picture 20 was still visible with the same limit. These
+checks cover report behavior on short inputs. They do not measure accuracy.
+
 ## Shared matcher experiment
 
 [Trace uncertain gaps](FFMPEG.md#tracing-uncertain-gaps) · Review time offsets and sampling phases separately from the accepted map. Build this research branch to try it. The published [bridge.10 package](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.10) retains the previous interface.
