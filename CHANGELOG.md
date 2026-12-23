@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## Development · Matched VMAF
+
+* The [development CLI](https://github.com/groovybits/framealign/blob/21b269d7de37e4efb87c7f5215e46090d5437055/README.md) adds `--vmaf` for short progressive SDR MP4s. It verifies file hashes and the completed output before publishing a new JSON file. [Generate a pair with a known gap](https://github.com/groovybits/framealign/blob/21b269d7de37e4efb87c7f5215e46090d5437055/verify_vmaf.py) or [inspect a report in the development player](https://github.com/groovybits/videobench/blob/4d0d73497e52db23be827860796645d027e8c8f4/NATIVE-VMAF.md). The released Beta 8 crate is unchanged.
+
 ## December 23, 2026 · [Suite 8.1](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8.1)
 
 * The player update keeps the Beta 8 native pair. Clarified the [working formats and checks](https://github.com/groovybits/videobench/blob/main/PICTURE-QUALITY.md) for scaling, field handling, range and depth. No change to matching or released packages.
