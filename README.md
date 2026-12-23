@@ -1,6 +1,8 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Beta 9 [0.3.0-beta.9](CRATE.md#beta-9)
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Beta 10 [0.3.0-beta.10](CRATE.md#beta-10) · [Changelog](https://github.com/groovybits/framealign/blob/main/CHANGELOG.md)
+
+Use [GroovyVideoBench experiments](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/EXPERIMENTS.md) on Mac or from the command line to repeat a saved run, compare an excerpt and choose H.264 or HEVC at a constant quality setting or target bitrate. The runner calls FrameAlign for the picture map. Matching and scoring behavior are unchanged from Beta 9.
 
 [Conditional recovery for completed files](CRATE.md#conditional-file-recovery)
 
@@ -14,7 +16,7 @@ The main branch is the current research baseline. Check the results and known fa
 
 ## Score matched pictures with VMAF
 
-Beta 9 adds an optional quality report for matched pictures. Pair the CLI with FFmpeg built from the Beta 9 adapter with libvmaf enabled.
+Pair this CLI with the Beta 10 [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v0.2.0-beta.10) built with libvmaf. Check the [native VMAF profile](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.10/NATIVE-VMAF.md) before choosing source files. An encoder can produce formats outside the scoring profile.
 
 ```sh
 cargo build --release --locked --offline
