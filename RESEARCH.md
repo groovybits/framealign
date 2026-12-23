@@ -210,5 +210,10 @@ python3 review.py target/release/framealign
 ## Where the same map is used
 
 - [PHAlign](https://github.com/groovybits/ffmpeg-phalign) uses accepted pairs for quality metrics. The generated drop and insert example produced identical PSNR and SSIM on 119 accepted pairs through both matchers.
-- [RogueDetect](https://github.com/groovybits/ffmpeg-roguedetect) maps short interruptions onto the opposite input. An event crossing a withheld picture keeps its gap.
-- [HLS Video Gallery](https://github.com/groovybits/hls-video-gallery) and [Ensomnia Labs](https://ensomnia.net/lab/) show how the frame map relates to playback. Across six rendition comparisons, the matcher recovered 1,101 of 1,152 pairs. The 51 missing pairs all came from Alpine at 180p.
+- [TapeDeck](https://ensomnia.net/hls-video-gallery/) and [Ensomnia Labs](https://ensomnia.net/lab/) show how the frame map relates to playback. Across six rendition comparisons, the matcher recovered 1,101 of 1,152 pairs. The 51 missing pairs all came from Alpine at 180p.
+
+## Open question · Can a short interruption guide picture review?
+
+The [scene report](https://github.com/groovybits/ffmpeg-phalign/blob/719721a35173b426fb98b5aae87970b044f40fe0/SCENES.md) already identifies recurring shots. Could an opt-in check also flag a single picture from another shot between similar neighbors, or a short sequence of repeated fingerprints within a shot? A flash or an intentional replay could look similar. These would be review markers only. They would never change the pair map, edit the video or switch feeds.
+
+The [native filter](https://github.com/groovybits/ffmpeg-phalign/blob/719721a35173b426fb98b5aae87970b044f40fe0/vf_phalign.c#L583-L601) and the [Rust adapter](https://github.com/groovybits/ffmpeg-phalign/blob/719721a35173b426fb98b5aae87970b044f40fe0/vf_framealign.c#L506-L539) already attach `lavfi.phalign.*` metadata to accepted pairs. A future marker could travel with those pictures inside the FFmpeg graph. An unmatched picture has no output frame to carry a marker. For those cases, we could inspect each input before alignment or write a sidecar report keyed by input, frame index and original timestamp when available. A gap would stay a gap.
