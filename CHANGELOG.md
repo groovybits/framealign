@@ -6,6 +6,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 23, 2026 · [Suite Beta 9](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.9)
+
+* [framealign 0.3.0-beta.9](https://crates.io/crates/framealign/0.3.0-beta.9) adds [matched VMAF scoring](https://github.com/groovybits/framealign/blob/4e2121c8ce5e71eccfbe36e872fe5d29d77b09d6/README.md#score-matched-pictures-with-vmaf) for short progressive SDR MP4s. Pair it with the [Beta 9 FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/b3ebbab47f0c412bb9d933e02752f2322a950082/BRIDGE.md) and [ffmpeg-phalign 0.2.0-beta.9](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.9). The matching defaults are unchanged.
+* [Open the report in GroovyVideoBench](https://github.com/groovybits/videobench/blob/cfe8d4ce105ffa1635be0b8058c218bf35873baa/NATIVE-VMAF.md) and inspect the matched pictures and gaps alongside the scores. [Reproduce the generated example](https://github.com/groovybits/videobench/blob/cfe8d4ce105ffa1635be0b8058c218bf35873baa/tests/quality/cli-vmaf.py).
+
 ## Development · Matched VMAF
 
 * The [development CLI](https://github.com/groovybits/framealign/blob/21b269d7de37e4efb87c7f5215e46090d5437055/README.md) adds `--vmaf` for short progressive SDR MP4s. It verifies file hashes and the completed output before publishing a new JSON file. [Generate a pair with a known gap](https://github.com/groovybits/framealign/blob/21b269d7de37e4efb87c7f5215e46090d5437055/verify_vmaf.py) or [inspect a report in the development player](https://github.com/groovybits/videobench/blob/4d0d73497e52db23be827860796645d027e8c8f4/NATIVE-VMAF.md). The released Beta 8 crate is unchanged.
