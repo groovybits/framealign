@@ -6,6 +6,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 22, 2026 · Beta 8 development · Output controls
+
+* The [development CLI](https://github.com/groovybits/framealign/blob/b1406f5bd4be87f9b1a8d243a0355def526c5099/README.md#export-a-limited-set-of-pairs) can export the first N pairs and report unmatched intervals across the full input. With 60 pairs available, requesting 37 exports 37 and reports 23 omitted. The [FFmpeg filters](https://github.com/groovybits/ffmpeg-phalign/blob/ad2510ca2a1d598869d9d87a70bd66dcb297f51c/README.md#video-pair-output-controls) use the same convention.
+* The [generated check](https://github.com/groovybits/ffmpeg-phalign/blob/ad2510ca2a1d598869d9d87a70bd66dcb297f51c/verify_pair_output.py) passed 18 video cases and two A/V cases. Eight default comparisons matched the [Beta 7 release](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.7). These options are on the development branches only.
+
 ## December 22, 2026 · Beta 6 and same-clock recovery
 
 * [Five-project release](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.6) with [FrameAlign](https://github.com/groovybits/framealign/tree/26c4d359c6f228cec0539eafc472d73630e3e8db) and [its FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/2442306b5dff2970d1e633453662194e479d0568). The regional pass checks consecutive picture changes and rejects weak timing evidence.
