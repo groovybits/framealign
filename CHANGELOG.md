@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 22, 2026 · Beta 7 packages
+
+* [FrameAlign 0.3.0-beta.7](https://crates.io/crates/framealign/0.3.0-beta.7) and [FFmpeg PHAlign 0.2.0-beta.7](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.7) are on crates.io. Both downloaded archives match the reviewed packages. FrameAlign provides the library and CLI. The FFmpeg filters require a paired FFmpeg build. See the [five-project manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.7/suite.json).
+
 ## December 22, 2026 · Beta 8 development · Output controls
 
 * The [development CLI](https://github.com/groovybits/framealign/blob/b1406f5bd4be87f9b1a8d243a0355def526c5099/README.md#export-a-limited-set-of-pairs) can export the first N pairs and report unmatched intervals across the full input. With 60 pairs available, requesting 37 exports 37 and reports 23 omitted. The [FFmpeg filters](https://github.com/groovybits/ffmpeg-phalign/blob/ad2510ca2a1d598869d9d87a70bd66dcb297f51c/README.md#video-pair-output-controls) use the same convention.

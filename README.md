@@ -1,16 +1,16 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.8
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Main research snapshot 0.3.0-alpha.8
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/)
 
-**Current suite · [Beta 6](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.6)** · [Native build and commands](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.6/RELEASE.md#recover-pairs-in-completed-files) · [386 fixed comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/beta6/RESULTS.md) · [Broadcast format checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.6/tests/broadcast/BROADCAST.md) · [Audio on and off](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/audio-assist/RECOVERY.md) · [Beta 7 priorities](https://ensomnia.net/lab/roadmap/#v0.2.0-beta.7)
+**Current suite · [Beta 7](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.7)** · [Native build and commands](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.7/RELEASE.md#recover-pairs-in-completed-files) · [386 fixed comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/beta6/RESULTS.md) · [Broadcast format checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.7/tests/broadcast/BROADCAST.md) · [Audio on and off](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/audio-assist/RECOVERY.md) · [Beta 8 progress](https://ensomnia.net/lab/roadmap/#v0.2.0-beta.8)
 
-Use `--sadd --file-recovery --regional-recovery` with the bridge.17 CLI for native picture matching. To enable audio support, replace `--regional-recovery` with `--regional-audio`. The [release sources](https://github.com/groovybits/framealign/tree/suite-v0.2.0-beta.6) are pinned separately from the main baseline and the published crates. Leave file recovery off on live inputs. The regional path works in 8-bit 4:2:0. Keep original pictures for high-depth quality comparisons.
+Use `--sadd --file-recovery --regional-recovery` with the Beta 7 CLI for native picture matching. To enable audio support, replace `--regional-recovery` with `--regional-audio`. The [release sources](https://github.com/groovybits/framealign/tree/suite-v0.2.0-beta.7) match the published Beta 7 crates. Leave file recovery off on live inputs. The regional path works in 8-bit 4:2:0. Keep original pictures for high-depth quality comparisons.
 
-**AudioAlign and AVAlign source** · [Rust audio matcher](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/audio.rs) · [Fingerprints](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/fingerprints.rs) · [CLI](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/audio_cli.rs) · [FFmpeg AudioAlign](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/af_audioalign.c) · [FFmpeg AVAlign](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/vf_framealign.c#L459-L551) · [Build and run](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) · [Tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py)
+**AudioAlign and AVAlign source** · [Rust audio matcher](https://github.com/groovybits/framealign/blob/6117138ec8f0f28098c8e4709f9ea8c7b0402038/audio.rs) · [Fingerprints](https://github.com/groovybits/framealign/blob/6117138ec8f0f28098c8e4709f9ea8c7b0402038/fingerprints.rs) · [CLI](https://github.com/groovybits/framealign/blob/6117138ec8f0f28098c8e4709f9ea8c7b0402038/audio_cli.rs) · [FFmpeg AudioAlign](https://github.com/groovybits/ffmpeg-phalign/blob/e2ae64e5d813fe0414226bdd9781489e6b5f55ad/af_audioalign.c) · [FFmpeg AVAlign](https://github.com/groovybits/ffmpeg-phalign/blob/e2ae64e5d813fe0414226bdd9781489e6b5f55ad/vf_framealign.c#L459-L551) · [Build and run](https://github.com/groovybits/ffmpeg-phalign/blob/e2ae64e5d813fe0414226bdd9781489e6b5f55ad/AUDIO.md) · [Tests](https://github.com/groovybits/ffmpeg-phalign/blob/e2ae64e5d813fe0414226bdd9781489e6b5f55ad/test_audioalign.py)
 
-The audio-enabled code lives on [FrameAlign research/ffmpeg-bridge](https://github.com/groovybits/framealign/tree/research/ffmpeg-bridge) and [FFmpeg PHAlign research/rust-bridge](https://github.com/groovybits/ffmpeg-phalign/tree/research/rust-bridge). The source links above pin the versions published to crates.io.
+The source links above pin the audio and video code published to crates.io. [Development roadmap](https://github.com/groovybits/videobench/blob/main/ROADMAP.md)
 
 FrameAlign matches corresponding pictures in two videos. FFmpeg decodes both inputs, then the Rust CLI writes a JSON report of frame pairs and gaps. It leaves the videos unchanged. Quality scoring is a separate step.
 
@@ -18,11 +18,11 @@ I check the pairs before comparing two encodes. In the demo, both videos have 12
 
 [Research log](RESEARCH.md) · [Open experiments](https://github.com/groovybits/framealign/pulls)
 
-[FrameAlign 0.3.0-alpha.9-bridge.12](https://github.com/groovybits/framealign/blob/7d5d48b832463943b547c349255408aec2ddcd09/CRATE.md) packages the CLI and bounded Rust library. [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test).
+[FrameAlign 0.3.0-beta.7](https://github.com/groovybits/framealign/blob/6117138ec8f0f28098c8e4709f9ea8c7b0402038/CRATE.md) packages the CLI and bounded Rust library. [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test).
 
 The main branch is the current research baseline. Check the results and known failure cases before using a map for quality scoring.
 
-For the shared Rust matcher, use the [bridge.12 sources](https://github.com/groovybits/framealign/tree/7d5d48b832463943b547c349255408aec2ddcd09) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
+For the shared Rust matcher, use the [bridge.12 sources](https://github.com/groovybits/framealign/tree/6117138ec8f0f28098c8e4709f9ea8c7b0402038) and [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign/blob/e2ae64e5d813fe0414226bdd9781489e6b5f55ad/BRIDGE.md). The [four-codec comparison](https://github.com/groovybits/ffmpeg-phalign/blob/a9029d655d65533cffab89d6cea2bc9bf91afb12/SEQUENCE.md) shows where the two programs recovered the same frames and what still went wrong. Both inputs must end before the experimental filter emits pairs.
 
 [Color timing study and test commands](https://github.com/groovybits/ffmpeg-phalign/blob/88b55af576725161e899a1862fdd13e76a4a2f57/CHROMA-GUARD.md) · The optional guard withheld 831 wrong pairs while keeping all 3,707 correct pairs on 198 generated stress comparisons.
 
@@ -32,19 +32,19 @@ For the shared Rust matcher, use the [bridge.12 sources](https://github.com/groo
 
 The [audio-enabled release](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) pairs the standalone CLI with the custom FFmpeg build. Picture alignment still works without audio. Use `framealign --audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to measure how the sync changed between two copies. Audio inputs are limited to 12 seconds per side. The [tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py) check both input orders and the aligned samples.
 
-Install the standalone CLI from [framealign 0.3.0-alpha.9-bridge.12](https://crates.io/crates/framealign/0.3.0-alpha.9-bridge.12). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
+Install the standalone CLI from [framealign 0.3.0-beta.7](https://crates.io/crates/framealign/0.3.0-beta.7). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
 
 ```sh
-cargo install framealign --version '=0.3.0-alpha.9-bridge.12' --locked --root ./demo-tools
+cargo install framealign --version '=0.3.0-beta.7' --locked --root ./demo-tools
 ```
 
 ```toml
 [dependencies]
-framealign = "=0.3.0-alpha.9-bridge.12"
-ffmpeg-phalign = "=0.1.0-alpha.5"
+framealign = "=0.3.0-beta.7"
+ffmpeg-phalign = "=0.2.0-beta.7"
 ```
 
-[ffmpeg-phalign 0.1.0-alpha.5](https://crates.io/crates/ffmpeg-phalign/0.1.0-alpha.5) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
+[ffmpeg-phalign 0.2.0-beta.7](https://crates.io/crates/ffmpeg-phalign/0.2.0-beta.7) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
 
 ## Run the five-second demo
 
