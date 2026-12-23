@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Beta 7 candidate [0.3.0-beta.7](CRATE.md#regional-recovery--bridge17-research)
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Beta 8 [0.3.0-beta.8](CRATE.md#beta-8)
 
 [Conditional recovery for completed files](CRATE.md#conditional-file-recovery)
 
@@ -14,7 +14,7 @@ The main branch is the current research baseline. Check the results and known fa
 
 ## Export a limited set of pairs
 
-This development branch adds two optional report controls to the Beta 7 source.
+Beta 8 adds two optional report controls to the Beta 7 source.
 For example, use the full two-file analysis to export up to 37 pairs.
 
 ```sh
