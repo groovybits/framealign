@@ -24,6 +24,7 @@ include = [
     "/api.rs",
     "/align.rs",
     "/cadence.rs",
+    "/clock_runs.rs",
     "/chroma.rs",
     "/consensus.rs",
     "/context.rs",

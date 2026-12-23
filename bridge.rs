@@ -14,6 +14,7 @@ pub use api::{
 };
 mod cadence;
 mod chroma;
+mod clock_runs;
 mod consensus;
 mod context;
 mod engine;
@@ -510,6 +511,68 @@ pub unsafe extern "C" fn framealign_events_v1(
     .unwrap_or(-1)
 }
 
+/// Report presentation intervals, decoded scan flags and non-unit pair steps.
+///
+/// # Safety
+/// For each side provide n aligned timestamps (microseconds, i64::MIN if
+/// missing) and n bytes of P/T/B/? scan flags. Supply count initialized Pairs.
+/// All pointers must be non-null, readable and immutable until return. The
+/// synchronous sink may read its byte span only during the call. It must not
+/// modify the inputs or unwind.
+#[no_mangle]
+pub unsafe extern "C" fn framealign_clock_runs_v1(
+    lt: *const i64,
+    lf: *const u8,
+    nl: usize,
+    rt: *const i64,
+    rf: *const u8,
+    nr: usize,
+    map: *const Pair,
+    count: usize,
+    ctx: *mut std::ffi::c_void,
+    sink: Option<unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, i32)>,
+) -> i32 {
+    let Some(send) = sink else {
+        return -1;
+    };
+    if nl > LIMIT
+        || nr > LIMIT
+        || count > nl.min(nr)
+        || map.is_null()
+        || lt.is_null()
+        || lf.is_null()
+        || rt.is_null()
+        || rf.is_null()
+    {
+        return -1;
+    }
+    std::panic::catch_unwind(|| {
+        // SAFETY: caller provides aligned immutable buffers. Lengths checked above.
+        let deck = |pts, scan, n| clock_runs::Deck {
+            n,
+            pts: Some(unsafe { std::slice::from_raw_parts(pts, n) }),
+            scan: Some(unsafe { std::slice::from_raw_parts(scan, n) }),
+        };
+        let rows = unsafe { std::slice::from_raw_parts(map, count) };
+        let pairs = rows
+            .iter()
+            .map(|m| (m.reference as usize, m.candidate as usize));
+        if pairs.clone().any(|(i, j)| i >= nl || j >= nr)
+            || rows
+                .windows(2)
+                .any(|p| p[1].reference <= p[0].reference || p[1].candidate <= p[0].candidate)
+        {
+            return -1;
+        }
+        clock_runs::report([deck(lt, lf, nl), deck(rt, rf, nr)], pairs, |line| {
+            // SAFETY: the sink finishes reading the short record before it is dropped.
+            unsafe { send(ctx, line.as_ptr(), line.len() as i32) }
+        });
+        0
+    })
+    .unwrap_or(-1)
+}
+
 #[cfg(test)]
 mod event_tests {
     use super::*;
@@ -521,6 +584,46 @@ mod event_tests {
         let out = unsafe { &mut *ctx.cast::<Vec<String>>() };
         let row = unsafe { std::slice::from_raw_parts(bytes, len as usize) };
         out.push(String::from_utf8_lossy(row).into_owned());
+    }
+
+    #[test]
+    fn clock_runs_validate_before_emitting() {
+        let mut rows = Vec::<String>::new();
+        let mut pairs = [Pair::default(); 2];
+        let run = |left: &[i64], map: &[Pair], rows: &mut Vec<String>| unsafe {
+            framealign_clock_runs_v1(
+                left.as_ptr(),
+                b"TBBP".as_ptr(),
+                left.len(),
+                [0, 1, 2, 3].as_ptr(),
+                b"PPPP".as_ptr(),
+                4,
+                map.as_ptr(),
+                map.len(),
+                (rows as *mut Vec<String>).cast(),
+                Some(capture),
+            )
+        };
+        assert_eq!(run(&[0, 1], &pairs, &mut rows), -1);
+        assert_eq!(
+            run(
+                &[0, 1],
+                &[Pair {
+                    reference: 2,
+                    ..Pair::default()
+                }],
+                &mut rows
+            ),
+            -1
+        );
+        assert!(rows.is_empty());
+        pairs[1].reference = 1;
+        pairs[1].candidate = 2;
+        assert_eq!(run(&[0, 1, i64::MIN, 3], &pairs, &mut rows), 0);
+        assert_eq!(rows.len(), 7);
+        assert!(rows[1].contains("bottom_first"));
+        assert!(rows[3].contains("cadence_unavailable"));
+        assert!(rows[6].contains("pair_step"));
     }
 
     #[test]

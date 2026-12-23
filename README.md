@@ -40,6 +40,21 @@ A gap after the last exported pair remains visible.
 Run `cargo test --bin framealign report::tests` and the
 [paired FFmpeg check](https://github.com/groovybits/ffmpeg-phalign/blob/research/beta8-output/verify_pair_output.py).
 
+## Read the clocks and field order
+
+Use `framealign --cadence-report A.mp4 B.mp4` for a JSON array called `cadence_report`.
+The report reads the full map even when you limit the output. Picture indices
+start at zero. A field-order range [a,b) covers pictures a through b−1 and
+describes decoder flags. An interval range [a,b) spans b−a steps from the
+timestamp at a to the timestamp at b. A compatible rate needs at least three
+positive steps and a unique fit among eight common rates. A null rate leaves
+the interpretation open. Missing timing stays unknown.
+
+A `pair_step` lists the two accepted endpoints on each side when at least one
+deck advances by more than one picture. This alone cannot tell you whether
+the encoder inserted a picture or the matcher skipped one. See the timeline
+for separate evidence of repeated previews.
+
 ## Read the timeline
 
 On this development branch, add `--timeline-events` to a two-input

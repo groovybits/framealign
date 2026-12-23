@@ -2,6 +2,7 @@ mod align;
 mod audio_cli;
 mod cadence;
 mod chroma;
+mod clock_runs;
 mod consensus;
 mod context;
 mod decode;
@@ -87,6 +88,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --right-raw SPEC    Uncompressed candidate, e.g. 1920x1080:yuv420p10le:30000/1001
   --duration SECONDS  Bound both captures by media time (default 10 on URL/stdin)
   --frames N          Stop after at most N pictures per side
+  --cadence-report    Report field order, observed rates and non-unit pair steps
   --timeline-events   Report observed clock, quiet-run and two-sided gaps (needs --sadd)
   --gap-spans         Report unmatched intervals on both inputs before output limits
   --max-pairs N       Return only the first N pairs after analysis (0 means all)
@@ -147,6 +149,7 @@ struct Options {
     frames: Option<usize>,
     max_pairs: usize,
     gap_spans: bool,
+    cadence_report: bool,
     timeline_events: bool,
     timeout: Option<u64>,
 }
@@ -177,6 +180,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let (mut duration, mut frames, mut timeout) = (None, None, None);
     let mut max_pairs = 0;
     let mut gap_spans = false;
+    let mut cadence_report = false;
     let mut timeline_events = false;
     let mut args = args.into_iter();
     let mut files = Vec::new();
@@ -226,6 +230,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                         .ok_or("--frames needs 1 to 100000 pictures")?,
                 );
             }
+            Some("--cadence-report") => cadence_report = true,
             Some("--timeline-events") => timeline_events = true,
             Some("--gap-spans") => gap_spans = true,
             Some("--max-pairs") => {
@@ -430,6 +435,9 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         guard_chroma = true;
         relock |= !file_recovery;
     }
+    if cadence_report && single {
+        return Err("--cadence-report requires two inputs".into());
+    }
     if timeline_events && (single || !sadd) {
         return Err("--timeline-events needs two inputs and --sadd".into());
     }
@@ -537,6 +545,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         frames,
         max_pairs,
         gap_spans,
+        cadence_report,
         timeline_events,
         timeout,
     })))
@@ -772,6 +781,28 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     } = right;
     let emitted = opts.output_count(a.pairs.len());
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
+    if opts.cadence_report {
+        fn deck(t: &timing::Timing, n: usize) -> clock_runs::Deck<'_> {
+            clock_runs::Deck {
+                n,
+                scan: t.scan_flags(n),
+                pts: t.observed_pts(n),
+            }
+        }
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(",\n  \"cadence_report\": [");
+        let mut sep = "";
+        clock_runs::report(
+            [deck(&lclock, a.left.len()), deck(&rclock, a.right.len())],
+            a.pairs.iter().map(|&(i, j, _)| (i, j)),
+            |row| {
+                data.push_str(sep);
+                data.push_str(row);
+                sep = ",";
+            },
+        );
+        data.push_str("]\n}\n");
+    }
     if opts.timeline_events {
         data.truncate(data.trim_end().len() - 1);
         data.push_str(",\n  \"timeline_events\": [");
