@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## December 23, 2026 · [Suite 8.1](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8.1)
+
+* The player update keeps the Beta 8 native pair. Clarified the [working formats and checks](https://github.com/groovybits/videobench/blob/main/PICTURE-QUALITY.md) for scaling, field handling, range and depth. No change to matching or released packages.
+
 ## December 23, 2026 · [Beta 8](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.8)
 
 * [FrameAlign 0.3.0-beta.8](https://github.com/groovybits/framealign/tree/1102fe8d54f566ca561d9726872af10450d6786f) adds optional pair limits, timeline events, gap spans and [clock reports](https://github.com/groovybits/ffmpeg-phalign/blob/5207c1717d9a778e74d006c3a26dbacbbceddac9/verify_clock_runs.py). The generated checks cover 583 timestamps on 11 sources.
