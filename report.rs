@@ -49,6 +49,9 @@ pub fn json(
     if opts.check_mixes {
         bounds.push_str(r#","check_mixes":true"#);
     }
+    if opts.check_phase {
+        bounds.push_str(r#","check_phase":true"#);
+    }
     if opts.recover_overlays {
         bounds.push_str(r#","recover_overlays":true"#);
     }

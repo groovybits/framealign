@@ -1,6 +1,6 @@
 # FrameAlign
 
-By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.8
+By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · 0.3.0-alpha.9-dev.3
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/)
 
@@ -81,6 +81,34 @@ python3 review.py target/release/framealign
 The review script uses NumPy, FFV1 and libx264. On 24 generated comparisons, the two experimental checks together left 1,419 of 1,575 eligible pairs matched. False accepts fell from 120 on alpha.7 to 48 on alpha.8. All 48 were blends. The corner badge accounted for 153 of 156 misses. Both input orders agreed even when wrong. The tests reuse one scene family across treatments and compression levels. Inspect suspect sections before grading a video.
 
 See [Ensomnia Labs](https://ensomnia.net/lab/) for the interactive examples. [PHAlign](https://github.com/groovybits/ffmpeg-phalign) applies a frame map to quality measurements. [RogueDetect](https://github.com/groovybits/ffmpeg-roguedetect) flags brief interruptions. The [HLS Video Gallery](https://github.com/groovybits/hls-video-gallery) lets you inspect renditions and their quality reports.
+
+### Motion phase experiment
+
+Use `--check-phase` to enable mixture review and add a test for small, consistent timing offsets over nearby frames. It implies `--check-mixes`. The new check can remove pairs, including some genuine matches under strong compression. It is disabled by default. In a JSON report, look for `settings.check_phase` and the reason `phase` in `possible_mixtures`.
+
+Run the [generated comparison](phase_review.py) with NumPy and FFmpeg, or try the five-second demo above.
+
+```sh
+python3 phase_review.py target/release/framealign --json phase-run.json
+target/release/framealign --phash mean64 --temporal --sadd --check-phase --recover-overlays demo/reference.mkv demo/edited.mp4 -o phase-demo.json
+```
+
+The comparison checks both directions for every pair of inputs. See the [recorded results](phase-results.json) and [research log](RESEARCH.md) for the remaining boundary errors.
+
+#### Does blend length matter?
+
+```sh
+python3 phase_edges.py target/release/framealign --json edge-run.json
+```
+
+The [follow-up data](phase-edges.json) come from a moving chart and a chart with a second moving object. The test mixes 25% of the preceding or following frame into a run of five or 21 pictures. It compares the same source encoded at H.264 CRF 28 and 41 in both orders. The first and last mixed pictures are edges. Other mixed pictures are interior.
+
+| Blend length | Eligible | Correct before → after | False accepts before → after | Remaining edge / interior |
+| --- | ---: | ---: | ---: | ---: |
+| 5 frames | 728 | 612 → 605 | 13 → 12 | 5 / 7 |
+| 21 frames | 600 | 514 → 508 | 31 → 6 | 0 / 6 |
+
+All 18 remaining false accepts occurred at CRF 41 and paired pictures at the correct time. Thirteen were inside the run. Phase review also rejected 13 genuine matches, six of them more than five frames outside a blend. A boundary correction alone would leave most errors in this set. The next test should distinguish compression from a fractional offset across different regions of a picture and check runs shorter than the support window.
 
 ## Match slow motion across resolutions
 
