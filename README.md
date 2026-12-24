@@ -52,6 +52,12 @@ To build from source, use the [Rust sources](https://github.com/groovybits/frame
 
 [Replay test and results](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · The optional replay check withholds ambiguous occurrences before quality scoring.
 
+## Review close pictures without losing the gaps (in development)
+
+Keep alignment on for normal comparisons. Run `framealign --gap-spans master.mov copy.mp4` to see the full gaps and, when both tracking clocks are usable, `likely_pairs_unscored`. Each row contains the zero-based A index, B index and Hamming distance. An empty array means no eligible suggestions. An absent field means this review was unavailable.
+
+Look for a run between accepted pairs with the same offset. Each candidate must be an ambiguous picture on both sides, close in appearance and uniquely preferred in both local searches. An exact grid repeat, inconsistent timing or conflicting evidence blocks the run. You can ignore this list while keeping the underlying gap reasons, clocks and candidate IDs. Suggestions never change the confirmed map, scores or exit status.
+
 ## Compare synchronized inputs by position (in development)
 
 Use this only when you know the two decodes start on the same picture and have the same cadence. For example, use a controlled re-encode with no inserts or drops.

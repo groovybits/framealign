@@ -312,6 +312,78 @@ pub fn track_with_relock(
     }
 }
 
+/// Review-only suggestions between two independent accepted pairs. Never
+/// feed these back into tracking, scoring or the count of matched pictures.
+pub(crate) fn likely_pairs(
+    [a, b]: [&Clip; 2],
+    [ta, tb]: [&[i64]; 2],
+    map: &Alignment,
+    cutoff: u32,
+    radius: usize,
+) -> Vec<[usize; 3]> {
+    let mut rows = Vec::new();
+    if map.pairs.len() < 2
+        || a.hashes.len() != ta.len()
+        || b.hashes.len() != tb.len()
+        || a.grids.len() != ta.len()
+        || b.grids.len() != tb.len()
+    {
+        return rows;
+    }
+    let ra = repeats(a);
+    let rb = repeats(b);
+    // Use the ordinary competitor window around the predicted partner.
+    // Even a claimed or flat neighbor can contradict a weak suggestion.
+    let unique = |picture: &Grid, deck: &Clip, j: usize, best: u32| {
+        let start = j.saturating_sub(radius);
+        let end = (j + radius + 1).min(deck.grids.len());
+        (start..end).all(|k| k == j || cost(picture, &deck.grids[k]) > best)
+    };
+    for anchors in map.pairs.windows(2) {
+        let (l, r, _) = anchors[0];
+        let (u, v, _) = anchors[1];
+        if u <= l + 1 || v <= r + 1 || u - l != v - r {
+            continue;
+        }
+        // A single clock discontinuity, competing identity or rejected
+        // picture stops the whole run. Use extended precision for signed PTS.
+        let offset = |i: usize, j: usize| i128::from(ta[i]) - i128::from(tb[j]);
+        let consistent = (1..=u - l).all(|d| {
+            let (i, j) = (l + d, r + d);
+            let step = (i128::from(ta[i]) - i128::from(ta[i - 1]))
+                .min(i128::from(tb[j]) - i128::from(tb[j - 1]));
+            step > 0 && 4 * (offset(i, j) - offset(l, r)).abs() < step
+        });
+        if !consistent {
+            continue;
+        }
+        let checkpoint = rows.len();
+        for d in 1..u - l {
+            let (i, j) = (l + d, r + d);
+            let (Some(ha), Some(hb)) = (a.hashes[i], b.hashes[j]) else {
+                rows.truncate(checkpoint);
+                break;
+            };
+            let bits = (ha ^ hb).count_ones();
+            let best = cost(&a.grids[i], &b.grids[j]);
+            if map.left[i] != Reason::Ambiguous
+                || map.right[j] != Reason::Ambiguous
+                || ra[i].duplicate
+                || rb[j].duplicate
+                || bits > cutoff
+                || best > LIMIT
+                || !unique(&a.grids[i], b, j, best)
+                || !unique(&b.grids[j], a, i, best)
+            {
+                rows.truncate(checkpoint);
+                break;
+            }
+            rows.push([i, j, bits as usize]);
+        }
+    }
+    rows
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,6 +395,36 @@ mod tests {
             hashes: vec![Some(0); cells.len()],
             grids: cells.iter().map(|&v| [v; SIDE * SIDE / 4]).collect(),
         }
+    }
+
+    #[test]
+    fn likely_review_never_scores_or_overwrites_a_gap() {
+        use Reason::{Ambiguous, Conflict, Matched};
+        let a = clip(&[100, 110, 120, 130]);
+        let mut b = clip(&[99, 109, 118, 129]);
+        let pts = [0, 40000, 80000, 120000];
+        let mut map = Alignment {
+            pairs: vec![(0, 0, 0), (3, 3, 0)],
+            resolved_left: vec![],
+            left: vec![Matched, Ambiguous, Ambiguous, Matched],
+            right: vec![Matched, Ambiguous, Ambiguous, Matched],
+        };
+        let inspect =
+            |b: &Clip, t: &[i64], m: &Alignment| likely_pairs([&a, b], [&pts, t], m, 8, 4);
+        assert_eq!(inspect(&b, &pts, &map), [[1, 1, 0], [2, 2, 0]]);
+        assert_eq!(map.pairs.len(), 2);
+        assert_eq!(map.left[1], Ambiguous);
+        assert!(inspect(&b, &[0, 40000, 120000, 160000], &map).is_empty());
+        assert!(inspect(&b, &[], &map).is_empty());
+        map.right[2] = Conflict;
+        assert!(inspect(&b, &pts, &map).is_empty());
+        map.right[2] = Ambiguous;
+        b.hashes[2] = Some(0xffff);
+        assert!(inspect(&b, &pts, &map).is_empty());
+        assert!(inspect(&clip(&[99, 109, 109, 129]), &pts, &map).is_empty());
+        assert!(inspect(&clip(&[99, 118, 109, 129]), &pts, &map).is_empty());
+        map.pairs[1].1 = 2;
+        assert!(inspect(&clip(&[99, 109, 118, 129]), &pts, &map).is_empty());
     }
 
     #[test]

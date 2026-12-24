@@ -103,7 +103,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --frames N          Stop after at most N pictures per side
   --cadence-report    Report field order, observed rates and non-unit pair steps
   --timeline-events   Report observed clock, quiet-run and two-sided gaps (needs --sadd)
-  --gap-spans         Report unmatched intervals on both inputs before output limits
+  --gap-spans         Show unmatched intervals and unscored likely pairs for review
   --max-pairs N       Return only the first N pairs after analysis (0 means all)
   --timeout SECONDS   Wall-clock deadline per capture (default duration + 30 on streams)
   --left-video N      Select reference video by zero-based video ordinal
@@ -913,6 +913,17 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     } = right;
     let emitted = opts.output_count(a.pairs.len());
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
+    if opts.gap_spans && opts.refine && !opts.global {
+        if let (Some(l), Some(r)) = (
+            lclock.monotonic_pts(a.left.len()),
+            rclock.monotonic_pts(a.right.len()),
+        ) {
+            let likely =
+                window::likely_pairs([&first, &second], [l, r], &a, opts.distance, opts.radius);
+            data.truncate(data.trim_end().len() - 1);
+            data.push_str(&format!(",\n  \"likely_pairs_unscored\": {likely:?}\n}}\n"));
+        }
+    }
     if opts.cadence_report {
         fn deck(t: &timing::Timing, n: usize) -> clock_runs::Deck<'_> {
             clock_runs::Deck {

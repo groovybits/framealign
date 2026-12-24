@@ -122,6 +122,12 @@ pub(crate) fn compare_prepared(
     if noisy {
         // A single local change can disappear when four samples are pooled.
         // Inspect the original thumbnail before admitting a new pair.
+        // A weak isolated suggestion must not veto a whole independent
+        // sequence. Filter the retry only, keeping all original locks subject
+        // to the final unchanged-map check below.
+        withhold_unsupported(&local.map, &mut retry.map, |i, j| {
+            same(i, j) || supported[i]
+        });
         screen_spikes(&mut retry, &supported, &left.thumbnails, &right.thumbnails);
         if retry.map.pairs == local.map.pairs {
             return Ok((local, "withheld"));
@@ -138,6 +144,27 @@ pub(crate) fn compare_prepared(
 
 type Match = (usize, usize, u32);
 const CONFIRM: usize = 2 * crate::recovery::RUN;
+
+// screen_spikes prunes the pairs and all per-pair annotations together.
+fn withhold_unsupported(
+    local: &align::Alignment,
+    retry: &mut align::Alignment,
+    confirmed: impl Fn(usize, usize) -> bool,
+) {
+    use align::Reason::{Ambiguous, Distant, Matched};
+    let open = |reason| matches!(reason, Ambiguous | Distant);
+    for &(i, j, _) in &retry.pairs {
+        let (a, b) = (local.left[i], local.right[j]);
+        // A changed original lock must still trigger rollback in preserves().
+        if a == Matched || b == Matched {
+            continue;
+        }
+        if !open(a) || !open(b) || !confirmed(i, j) {
+            retry.left[i] = if open(a) { Ambiguous } else { a };
+            retry.right[j] = if open(b) { Ambiguous } else { b };
+        }
+    }
+}
 
 fn screen_spikes(out: &mut Outcome, supported: &[bool], a: &[u8], b: &[u8]) {
     const PLANE: usize = crate::hash::SIDE * crate::hash::SIDE;
@@ -377,6 +404,41 @@ mod file_tests {
         assert!(needs_index(&a, [6, 102], 96));
         assert!(needs_index(&[(4, 4, 0)], [5, 5], 96));
         assert!(needs_index(&[], [10, 10], 96));
+    }
+
+    #[test]
+    fn independent_file_run_survives_a_weak_tail_without_replacing_locks() {
+        use align::Reason::{Ambiguous, ChromaConflict, Distant, Matched};
+        let local = align::Alignment {
+            pairs: vec![(0, 0, 0)],
+            resolved_left: vec![],
+            left: vec![Matched, Distant, Distant, ChromaConflict],
+            right: vec![Matched, Distant, Ambiguous, Distant],
+        };
+        let mut retry = align::Alignment {
+            pairs: (0..4).map(|i| (i, i, 0)).collect(),
+            resolved_left: vec![1, 2, 3],
+            left: vec![Matched; 4],
+            right: vec![Matched; 4],
+        };
+        withhold_unsupported(&local, &mut retry, |i, _| i == 1 || i == 3);
+        let mut out = Outcome {
+            map: retry,
+            context: vec![],
+            detail: vec![1, 2],
+            recovered: vec![1, 3],
+            picked: vec![],
+            overlay: None,
+            review: None,
+        };
+        screen_spikes(&mut out, &[false, true, false, true], &[], &[]);
+        assert_eq!(out.map.pairs, [(0, 0, 0), (1, 1, 0)]);
+        assert_eq!(out.map.left, [Matched, Matched, Ambiguous, ChromaConflict]);
+        assert_eq!(out.map.right, [Matched, Matched, Ambiguous, Ambiguous]);
+        assert_eq!(out.map.resolved_left, [1]);
+        assert_eq!(out.detail, [1]);
+        assert_eq!(out.recovered, [1]);
+        assert!(preserves(&local.pairs, &out.map.pairs, |i, _| i == 1));
     }
 
     #[test]
