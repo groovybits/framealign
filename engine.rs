@@ -29,7 +29,220 @@ pub struct Outcome {
     pub review: Option<mixture::Review>,
 }
 
+/// Revisit ambiguity around independently matched runs of
+/// pictures. A quiet pair can be hard to separate at 16x16, even when the
+/// original three planes still show the same motion on both sides.
+fn confirm_order(
+    [a, b]: [&features::Prepared; 2],
+    [ta, tb]: [&[i64]; 2],
+    cutoff: u32,
+    radius: usize,
+    out: &mut Outcome,
+) {
+    use align::Reason::Ambiguous;
+    const PLANE: usize = crate::hash::SIDE * crate::hash::SIDE;
+    const N: usize = PLANE * 3;
+    const MAX_RUN: usize = 2;
+    let ready = |clip: &features::Prepared, n| {
+        n <= features::FILE_CHECK_LIMIT
+            && clip.clip.hashes.len() == n
+            && clip.thumbnails.len() == n * N
+            && clip.signatures.len() == n
+    };
+    if !ready(a, ta.len()) || !ready(b, tb.len()) || out.map.pairs.len() < 2 {
+        return;
+    }
+    let unique = |clip: &features::Prepared| {
+        let mut seen = std::collections::HashMap::new();
+        let mut once = vec![true; clip.signatures.len()];
+        for (i, &sig) in clip.signatures.iter().enumerate() {
+            if let Some(prev) = seen.insert(sig, i) {
+                once[prev] = false;
+                once[i] = false;
+            }
+        }
+        once
+    };
+    let (ua, ub) = (unique(a), unique(b));
+    // An exchange must increase the joint squared error. Equivalently,
+    // the changes on A and B must have a strictly positive dot product.
+    let cost = |i: usize, j: usize| {
+        let x = &a.thumbnails[i * N..(i + 1) * N];
+        let y = &b.thumbnails[j * N..(j + 1) * N];
+        x.iter()
+            .zip(y)
+            .map(|(&u, &v)| u32::from(u.abs_diff(v)).pow(2))
+            .sum::<u32>()
+    };
+    let offset = |i: usize, j: usize| i128::from(ta[i]) - i128::from(tb[j]);
+
+    let eligible = |i: usize, j: usize| {
+        let bits = (a.clip.hashes[i]? ^ b.clip.hashes[j]?).count_ones();
+        (out.map.left[i] == Ambiguous
+            && out.map.right[j] == Ambiguous
+            && ua[i]
+            && ub[j]
+            && bits <= cutoff)
+            .then_some(bits)
+    };
+    let mut add = Vec::new();
+    'gap: for anchors in out.map.pairs.windows(2) {
+        let (l, r, _) = anchors[0];
+        let (u, v, _) = anchors[1];
+        if u <= l + 1 || v <= r + 1 || u - l != v - r || u - l > MAX_RUN + 1 {
+            continue;
+        }
+        let mut run = Vec::new();
+        if ta[l] == i64::MIN || tb[r] == i64::MIN {
+            continue;
+        }
+        for d in 1..=u - l {
+            let (i, j) = (l + d, r + d);
+            let step = (i128::from(ta[i]) - i128::from(ta[i - 1]))
+                .min(i128::from(tb[j]) - i128::from(tb[j - 1]));
+            if step <= 0 || 4 * (offset(i, j) - offset(l, r)).abs() >= step {
+                continue 'gap;
+            }
+            if i == u {
+                break;
+            }
+            let Some(bits) = eligible(i, j) else {
+                continue 'gap;
+            };
+            let best = cost(i, j);
+            // Limit absolute distortion, including chroma. Reject the whole
+            // interval if either side fits any nearby external ID as well.
+            if best > 4 * N as u32
+                || (l.saturating_sub(radius)..(u + radius + 1).min(ta.len()))
+                    .any(|k| (k <= l || k >= u) && cost(k, j) <= best)
+                || (r.saturating_sub(radius)..(v + radius + 1).min(tb.len()))
+                    .any(|k| (k <= r || k >= v) && cost(i, k) <= best)
+            {
+                continue 'gap;
+            }
+            for &(p, q, _) in &run {
+                if cost(i, q) + cost(p, j) <= best + cost(p, q) {
+                    continue 'gap;
+                }
+            }
+            run.push((i, j, bits));
+        }
+        add.extend(run);
+    }
+    // Extend each stable lock into the preceding and following gaps. A cut
+    // can leave the two anchors on different diagonals. Stop at their
+    // boundaries and discard incompatible proposals instead of bridging it.
+    const RUN: usize = crate::recovery::RUN;
+    let pairs = &out.map.pairs;
+    let winner = |i: usize, j: usize| {
+        let bits = eligible(i, j)?;
+        let best = cost(i, j);
+        if best > 4 * N as u32
+            || (i.saturating_sub(radius)..(i + radius + 1).min(ta.len()))
+                .any(|k| k != i && cost(k, j) <= best)
+            || (j.saturating_sub(radius)..(j + radius + 1).min(tb.len()))
+                .any(|k| k != j && cost(i, k) <= best)
+        {
+            return None;
+        }
+        Some((i, j, bits))
+    };
+    for pos in 0..=pairs.len() {
+        let (l, r) = pos
+            .checked_sub(1)
+            .map_or((0, 0), |p| (pairs[p].0 + 1, pairs[p].1 + 1));
+        let (u, v) = pairs.get(pos).map_or((ta.len(), tb.len()), |p| (p.0, p.1));
+        let n = u.saturating_sub(l).min(v.saturating_sub(r));
+        if n < RUN {
+            continue;
+        }
+        let mut found = Vec::new();
+        for back in [false, true] {
+            let locked = if back {
+                pairs.get(pos..pos + RUN)
+            } else {
+                pos.checked_sub(RUN).map(|p| &pairs[p..pos])
+            };
+            if !locked.is_some_and(diagonal) {
+                continue;
+            }
+            let (x, y) = if back { (u, v) } else { (l - 1, r - 1) };
+            if ta[x] == i64::MIN || tb[y] == i64::MIN {
+                continue;
+            }
+            let mut pending = Vec::new();
+            let (mut last_a, mut last_b) = (x, y);
+            for d in 1..=n {
+                let (i, j) = if back { (x - d, y - d) } else { (x + d, y + d) };
+                let direction = if back { -1 } else { 1 };
+                let step = (direction * (i128::from(ta[i]) - i128::from(ta[last_a])))
+                    .min(direction * (i128::from(tb[j]) - i128::from(tb[last_b])));
+                if ta[i] == i64::MIN
+                    || tb[j] == i64::MIN
+                    || step <= 0
+                    || 4 * (offset(i, j) - offset(x, y)).abs() >= step
+                {
+                    break;
+                }
+                (last_a, last_b) = (i, j);
+                if let Some(row) = winner(i, j) {
+                    pending.push(row);
+                } else {
+                    if pending.len() >= RUN {
+                        found.append(&mut pending);
+                    }
+                    pending.clear();
+                }
+            }
+            if pending.len() >= RUN {
+                found.extend(pending);
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        if found.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1) {
+            add.extend(found);
+        }
+    }
+    add.sort_unstable();
+    add.dedup();
+    if !add.is_empty() {
+        let accepted = out.map.merge_program(&add);
+        out.map.resolved_left.extend(accepted.iter().map(|p| p[0]));
+        out.map.resolved_left.sort_unstable();
+        let mut new = vec![false; ta.len()];
+        for [i, _] in accepted {
+            new[i] = true;
+        }
+        screen_spikes(out, &new, &a.thumbnails, &b.thumbnails);
+    }
+}
+
 pub(crate) fn compare_prepared(
+    left: &features::Prepared,
+    right: &features::Prepared,
+    opts: &Tuning,
+    file_recovery: bool,
+    clocks: [&[i64]; 2],
+) -> Result<(Outcome, &'static str), String> {
+    let (mut result, label) = compare_tracked(left, right, opts, file_recovery)?;
+    if file_recovery && opts.sadd && opts.refine && !opts.global {
+        let count = result.map.pairs.len();
+        confirm_order(
+            [left, right],
+            clocks,
+            opts.distance,
+            opts.radius,
+            &mut result,
+        );
+        if result.map.pairs.len() > count {
+            return Ok((result, "recovered"));
+        }
+    }
+    Ok((result, label))
+}
+
+fn compare_tracked(
     left: &features::Prepared,
     right: &features::Prepared,
     opts: &Tuning,
@@ -395,6 +608,103 @@ fn compare_inner(
 #[cfg(test)]
 mod file_tests {
     use super::*;
+    fn cards(ids: &[u8]) -> features::Prepared {
+        let mut bytes = vec![];
+        for &id in ids {
+            for i in 0..1024 {
+                let level = if (i / 8 + i / 256) % 2 == 0 { 45 } else { 175 };
+                bytes.push(level + id);
+            }
+            bytes.extend(vec![115 + id; 1024]);
+            bytes.extend(vec![132; 1024]);
+        }
+        features::prepare_batch(
+            &bytes[..],
+            64,
+            features::Config {
+                refine: true,
+                color: true,
+                mean64: true,
+                texture: false,
+                context: false,
+                guard_chroma: false,
+            },
+            false,
+            true,
+        )
+        .unwrap()
+    }
+
+    fn locks(n: usize, m: usize, anchors: &[(usize, usize)]) -> Outcome {
+        let mut map = align::Alignment {
+            pairs: vec![],
+            resolved_left: vec![],
+            left: vec![align::Reason::Ambiguous; n],
+            right: vec![align::Reason::Ambiguous; m],
+        };
+        map.merge_program(&anchors.iter().map(|&(i, j)| (i, j, 0)).collect::<Vec<_>>());
+        Outcome {
+            map,
+            context: vec![],
+            detail: vec![],
+            recovered: vec![],
+            picked: vec![],
+            overlay: None,
+            review: None,
+        }
+    }
+    #[test]
+    fn order_requires_picture_evidence_and_matching_clocks() {
+        let a = cards(&[0, 10, 11, 20]);
+        let t = [0, 40, 80, 120];
+        for (ids, times, expected) in [
+            ([0, 10, 11, 20], t, 4),
+            ([0, 11, 10, 20], t, 2),
+            ([0, 10, 10, 20], t, 2),
+            ([0, 25, 26, 20], t, 2),
+            ([0, 10, 11, 20], [0, 40, 120, 160], 2),
+            ([0, 10, 11, 20], [0, 40, 40, 120], 2),
+            ([0, 10, 11, 20], [i64::MIN, 40, 80, 120], 2),
+        ] {
+            let mut out = locks(4, 4, &[(0, 0), (3, 3)]);
+            confirm_order([&a, &cards(&ids)], [&t, &times], 8, 4, &mut out);
+            assert_eq!(out.map.pairs.len(), expected, "{ids:?} {times:?}");
+        }
+        let mut out = locks(4, 4, &[(0, 0), (3, 3)]);
+        out.map.right[1] = align::Reason::ChromaConflict;
+        confirm_order([&a, &a], [&t, &t], 8, 4, &mut out);
+        assert_eq!(out.map.pairs, [(0, 0, 0), (3, 3, 0)]);
+    }
+
+    #[test]
+    fn locks_on_each_side_of_an_insert_are_independent() {
+        let ids: Vec<u8> = (0..16).map(|i| i * 3).collect();
+        let mut edit = ids.clone();
+        edit.splice(8..8, [60, 63, 66]);
+        let (a, b) = (cards(&ids), cards(&edit));
+        let ts: Vec<i64> = (0..19).map(|i| i * 40).collect();
+        let expected: Vec<Match> = (0..16)
+            .map(|i| (i, if i < 8 { i } else { i + 3 }, 0))
+            .collect();
+        for reverse in [false, true] {
+            let rows: Vec<_> = expected
+                .iter()
+                .map(|&(i, j, d)| if reverse { (j, i, d) } else { (i, j, d) })
+                .collect();
+            let bounds: Vec<_> = rows
+                .iter()
+                .enumerate()
+                .filter(|(k, _)| !(4..12).contains(k))
+                .map(|(_, p)| (p.0, p.1))
+                .collect();
+            let [x, y] = if reverse { [&b, &a] } else { [&a, &b] };
+            let (n, m) = (x.colors.len(), y.colors.len());
+            let mut out = locks(n, m, &bounds);
+            confirm_order([x, y], [&ts[..n], &ts[..m]], 8, 4, &mut out);
+            assert_eq!(out.map.pairs, rows);
+            assert_eq!(out.map.resolved_left.len(), 8);
+        }
+    }
     #[test]
     fn gap_policy() {
         let a = [(0, 0, 0), (4, 4, 0)];

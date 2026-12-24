@@ -717,7 +717,16 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             review: mut mixtures,
         },
         recovery,
-    ) = engine::compare_prepared(&left, &right, &tuning, opts.file_recovery)?;
+    ) = engine::compare_prepared(
+        &left,
+        &right,
+        &tuning,
+        opts.file_recovery,
+        [
+            lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
+            rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
+        ],
+    )?;
     let mut hints = (opts.trace_gaps || opts.regional).then(|| {
         trace::review(
             &left,
