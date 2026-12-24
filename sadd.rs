@@ -18,7 +18,7 @@ pub fn reduce(plane: &[u8; SIDE * SIDE]) -> [u8; 64] {
     })
 }
 
-fn delta(a: &Color, b: &Color) -> [i32; 6] {
+pub(crate) fn delta(a: &Color, b: &Color) -> [i32; 6] {
     let mut row = [0; 6];
     for k in 0..3 {
         for (&x, &y) in a[k].iter().zip(&b[k]) {
@@ -78,7 +78,7 @@ pub fn recover(
     if a.len()
         .min(b.len())
         .saturating_mul((2 * radius + 1).min(a.len().max(b.len())))
-        > crate::decode::MAX_COMPARISONS
+        > crate::features::MAX_COMPARISONS
     {
         return Err("color search budget exceeded. Reduce --frames or --search".into());
     }
@@ -206,10 +206,16 @@ fn uniform_bias(a: &[Color], b: &[Color]) -> bool {
     })
 }
 
-pub fn append(out: &mut String, a: &[Color], b: &[Color], map: &Alignment, picked: &[usize]) {
+pub fn append(
+    out: &mut String,
+    a: &[Color],
+    b: &[Color],
+    pairs: &[(usize, usize, u32)],
+    picked: &[usize],
+) {
     out.truncate(out.trim_end().len() - 1);
     write!(out,",\n  \"sadd_left\": {picked:?},\n  \"sadd\": {{\"cells\":64,\"fields\":[\"abs_y\",\"abs_cb\",\"abs_cr\",\"sum_y\",\"sum_cb\",\"sum_cr\"],\"pairs\":[").unwrap();
-    for (n, &(i, j, _)) in map.pairs.iter().enumerate() {
+    for (n, &(i, j, _)) in pairs.iter().enumerate() {
         if n != 0 {
             out.push(',');
         }

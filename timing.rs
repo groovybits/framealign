@@ -13,9 +13,11 @@ pub struct Timing {
     pts: Vec<i64>,
     size: Option<(u32, u32)>,
     depth: Option<u8>,
+    incompatible: bool,
     top: usize,
     bottom: usize,
     unknown_scan: bool,
+    scan_flags: Vec<u8>,
 }
 
 /// Drain stderr even when the frame limit is exceeded. Bound individual lines
@@ -105,6 +107,10 @@ impl Timing {
             self.microseconds = config.split(',').next().map(str::trim) == Some("1/1000000");
             return;
         }
+        // FFmpeg can put range and primaries on a separate showinfo line.
+        if body.split_ascii_whitespace().any(|s| s == "color_range:pc") {
+            self.incompatible = true;
+        }
         if !body.starts_with("n:") || self.misaligned {
             return;
         }
@@ -112,6 +118,7 @@ impl Timing {
         let mut pts = None;
         let mut size = None;
         let mut depth = None;
+        let mut planar = false;
         let mut scan = "";
         let mut words = body.split_ascii_whitespace();
         while let Some(word) = words.next() {
@@ -127,11 +134,16 @@ impl Timing {
                 "n" => index = value.parse().ok(),
                 "pts" => pts = value.parse::<i64>().ok().filter(|&p| p != i64::MIN),
                 "s" => size = parse_size(value),
-                "fmt" => depth = bit_depth(value),
+                "fmt" => {
+                    depth = bit_depth(value);
+                    planar = value == "yuv420p";
+                }
+                "color_range" if value == "pc" => self.incompatible = true,
                 "i" => scan = value,
                 _ => {}
             }
         }
+        self.incompatible |= !planar;
         if index != Some(self.frames) || self.frames >= limit {
             self.misaligned = true;
             return;
@@ -152,6 +164,12 @@ impl Timing {
                 self.depth = None;
             }
         }
+        self.scan_flags.push(match scan {
+            "P" => b'P',
+            "T" => b'T',
+            "B" => b'B',
+            _ => b'?',
+        });
         match scan {
             "P" => {}
             "T" => self.top += 1,
@@ -159,6 +177,21 @@ impl Timing {
             _ => self.unknown_scan = true,
         }
         self.frames += 1;
+    }
+
+    pub(crate) fn scan_flags(&self, count: usize) -> Option<&[u8]> {
+        (!self.misaligned && self.scan_flags.len() == count).then_some(self.scan_flags.as_slice())
+    }
+
+    pub(crate) fn regional_size(&self) -> Option<(usize, usize)> {
+        self.size
+            .filter(|_| !self.incompatible && !self.misaligned)
+            .map(|(w, h)| (w as usize, h as usize))
+    }
+    /// Aligned to picture indices even if the clock itself stopped or reversed.
+    pub(crate) fn observed_pts(&self, count: usize) -> Option<&[i64]> {
+        (count == self.frames && !self.misaligned && self.pts.len() == count)
+            .then_some(self.pts.as_slice())
     }
 
     pub(crate) fn monotonic_pts(&self, count: usize) -> Option<&[i64]> {
@@ -252,6 +285,20 @@ mod tests {
     }
 
     #[test]
+    fn flags_keep_their_indices_even_when_pts_are_incomplete() {
+        let log = frames().replace("i:B", "i:?").replace("32958", "NOPTS");
+        let result = collect(log.as_bytes(), 3).unwrap();
+        assert_eq!(result.scan_flags(3), Some(b"T?P".as_slice()));
+        assert_eq!(result.scan_flags(2), None);
+        assert!(result.observed_pts(3).is_none());
+        let shifted = frames().replace("n:   1", "n:   8");
+        assert!(collect(shifted.as_bytes(), 3)
+            .unwrap()
+            .scan_flags(1)
+            .is_none());
+    }
+
+    #[test]
     fn reads_raw_pts_and_scan_flags() {
         let result = collect(frames().as_bytes(), 3).unwrap();
         assert_eq!(
@@ -314,5 +361,20 @@ mod tests {
         assert_eq!(cadence(&[0, 40000, 160000, 240000]), "variable");
         assert_eq!(cadence(&[0, 40000, 40000]), "non_monotonic");
         assert_eq!(cadence(&[i64::MAX, -1]), "non_monotonic");
+    }
+
+    #[test]
+    fn separate_color_range_line() {
+        let mut t = super::Timing::default();
+        t.record(
+            "[Parsed_showinfo_1 @ 0x1] n:0 pts:0 fmt:yuv420p s:256x144 i:P",
+            1,
+        );
+        assert_eq!(t.regional_size(), Some((256, 144)));
+        t.record(
+            "[Parsed_showinfo_1 @ 0x1] color_range:pc color_space:unknown",
+            1,
+        );
+        assert!(t.regional_size().is_none());
     }
 }

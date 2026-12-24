@@ -1,18 +1,41 @@
 mod align;
+mod audio_cli;
+mod cadence;
+mod chroma;
+mod clock_runs;
+mod consensus;
+mod context;
 mod decode;
+mod engine;
+mod excursion;
+mod exposure;
+mod features;
 mod hash;
 mod hls;
 mod holds;
 mod input;
 pub mod mean64;
 mod mixture;
+mod neighborhood;
 mod overlay;
+mod rate_repeat;
+mod recovery;
 mod refine;
+mod regional_decode;
+mod replay;
 mod report;
 mod sadd;
+mod scenes;
+mod timeline;
+use framealign::regional;
+mod seed;
+mod sequence;
 mod source;
+mod sparse;
 mod temporal;
+mod texture;
 mod timing;
+mod trace;
 mod window;
 
 use std::env;
@@ -26,6 +49,18 @@ const HELP: &str =
     "FrameAlign - match pictures in two local files, streams or bounded live captures
 
 Usage: framealign [OPTIONS] REFERENCE CANDIDATE
+       framealign --vmaf [-o quality.json] REFERENCE.mp4 CANDIDATE.mp4
+       framealign --scenes [OPTIONS] INPUT
+       framealign --audio-fingerprints REFERENCE [CANDIDATE]
+       framealign --audio-align REFERENCE CANDIDATE
+       framealign --av-align REFERENCE CANDIDATE
+
+  --vmaf              Score matched frames via ffmpeg-phalign and libvmaf.
+                      Two trusted local SDR clips, 1-64 frames per side.
+                      Requires Python 3, ffprobe and VMAF models. See --vmaf --help.
+
+  Audio modes require two local files up to 12 seconds. Measure the first audio
+  streams as 48 kHz mono. AV mode runs the full video checks independently.
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
   --phash METHOD      DCT pHash threshold: median63 (default) or mean64
@@ -33,6 +68,19 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
   --window N          Radius during normal tracking (default 4)
   --search N          Radius for initial lock or recovery (default 96)
+  --context           Check motion before and after a pair (temporal, check-mixes)
+  --blend-guard       Review persistent fractional offsets (requires --check-mixes)
+  --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
+  --file-recovery     Retry distant gaps on two local files with --sadd (off by default)
+  --relock            Seek distant matching sequences and report timed steps
+  --guard-chroma      Withhold persistent color timing conflicts (experimental)
+  --guard-replays     Withhold pairs with competing runs in either input
+  --cadence-recovery Verify ambiguous 4:5 repeat holes in two short local files
+  --regional-recovery Try extra reciprocal picture matches on two local YUV420p files
+  --regional-clock    Second guess from shared presentation times (common origin only)
+  --regional-audio    Use the first audio track for the second guess (up to 12s)
+  --trace-gaps        Report unscored timing hints (mean64, SADD, up to 2048 frames)
+  --scenes            Report hard cuts and repeat candidates without changing pairs
   --sadd              Measure luma and chroma changes and test color ties
   --temporal          Try motion windows for ambiguous frames (experimental)
   --check-mixes       Withhold suspected temporal mixtures (experimental)
@@ -45,6 +93,10 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --right-raw SPEC    Uncompressed candidate, e.g. 1920x1080:yuv420p10le:30000/1001
   --duration SECONDS  Bound both captures by media time (default 10 on URL/stdin)
   --frames N          Stop after at most N pictures per side
+  --cadence-report    Report field order, observed rates and non-unit pair steps
+  --timeline-events   Report observed clock, quiet-run and two-sided gaps (needs --sadd)
+  --gap-spans         Report unmatched intervals on both inputs before output limits
+  --max-pairs N       Return only the first N pairs after analysis (0 means all)
   --timeout SECONDS   Wall-clock deadline per capture (default duration + 30 on streams)
   --left-video N      Select reference video by zero-based video ordinal
   --right-video N     Select candidate video by zero-based video ordinal
@@ -73,8 +125,22 @@ struct Options {
     margin: u32,
     refine: bool,
     global: bool,
+    relock: bool,
+    file_recovery: bool,
+    texture: bool,
+    blend_guard: bool,
+    context: bool,
     temporal: bool,
     sadd: bool,
+    scenes: bool,
+    guard_replays: bool,
+    guard_chroma: bool,
+    trace_gaps: bool,
+    cadence_recovery: bool,
+    regional: bool,
+    regional_audio: bool,
+    regional_clock: bool,
+    single: bool,
     mean64: bool,
     check_mixes: bool,
     recover_overlays: bool,
@@ -86,7 +152,20 @@ struct Options {
     selections: [source::Select; 2],
     duration: Option<f64>,
     frames: Option<usize>,
+    max_pairs: usize,
+    gap_spans: bool,
+    cadence_report: bool,
+    timeline_events: bool,
     timeout: Option<u64>,
+}
+
+impl Options {
+    fn output_count(&self, available: usize) -> usize {
+        match self.max_pairs {
+            0 => available,
+            n => n.min(available),
+        }
+    }
 }
 
 enum Action {
@@ -104,13 +183,31 @@ fn number(arg: Option<OsString>, flag: &str, min: u32) -> Result<u32, String> {
 fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut selections = [source::Select::default(), source::Select::default()];
     let (mut duration, mut frames, mut timeout) = (None, None, None);
+    let mut max_pairs = 0;
+    let mut gap_spans = false;
+    let mut cadence_report = false;
+    let mut timeline_events = false;
     let mut args = args.into_iter();
     let mut files = Vec::new();
     let mut output = None;
     let mut refine = true;
     let mut global = false;
+    let mut relock = false;
+    let mut file_recovery = false;
+    let mut texture = false;
+    let mut blend_guard = false;
+    let mut context = false;
     let mut temporal = false;
     let mut sadd = false;
+    let mut scenes = false;
+    let mut guard_replays = false;
+    let mut guard_chroma = false;
+    let mut trace_gaps = false;
+    let mut cadence_recovery = false;
+    let mut regional = false;
+    let mut regional_audio = false;
+    let mut regional_clock = false;
+    let mut explicit_median = false;
     let mut mean64 = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
@@ -138,6 +235,16 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                         .ok_or("--frames needs 1 to 100000 pictures")?,
                 );
             }
+            Some("--cadence-report") => cadence_report = true,
+            Some("--timeline-events") => timeline_events = true,
+            Some("--gap-spans") => gap_spans = true,
+            Some("--max-pairs") => {
+                max_pairs = args
+                    .next()
+                    .and_then(|s| s.to_str()?.parse::<usize>().ok())
+                    .filter(|&n| n <= decode::MAX_FRAMES)
+                    .ok_or("--max-pairs needs 0 to 100000 pairs")?;
+            }
             Some("--timeout") => {
                 timeout = Some(
                     args.next()
@@ -164,13 +271,34 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--file-recovery") => file_recovery = true,
+            Some("--relock") => relock = true,
+            Some("--texture") => texture = true,
+            Some("--context") => context = true,
+            Some("--blend-guard") => blend_guard = true,
             Some("--check-mixes") => check_mixes = true,
             Some("--recover-overlays") => recover_overlays = true,
             Some("--sadd") => sadd = true,
+            Some("--guard-chroma") => guard_chroma = true,
+            Some("--cadence-recovery") => cadence_recovery = true,
+            Some("--trace-gaps") => trace_gaps = true,
+            Some(flag @ ("--regional-recovery" | "--regional-audio" | "--regional-clock")) => {
+                if regional {
+                    return Err("choose one regional recovery mode".into());
+                }
+                regional = true;
+                regional_audio = flag == "--regional-audio";
+                regional_clock = flag == "--regional-clock";
+            }
+            Some("--guard-replays") => guard_replays = true,
+            Some("--scenes") => scenes = true,
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
                     Some("mean64") => true,
-                    Some("median63") => false,
+                    Some("median63") => {
+                        explicit_median = true;
+                        false
+                    }
                     _ => return Err("--phash requires median63 or mean64".into()),
                 }
             }
@@ -229,12 +357,34 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             _ => files.push(PathBuf::from(arg)),
         }
     }
+    let single = scenes && files.len() == 1;
+    if single {
+        if gap_spans {
+            return Err("--gap-spans requires two inputs".into());
+        }
+        if max_pairs != 0 {
+            return Err("--max-pairs requires two inputs".into());
+        }
+        // The single-input path never opens a second decoder.
+        if raw[1].is_some()
+            || ranges[1].is_some()
+            || selections[1].video != 0
+            || selections[1].program.is_some()
+        {
+            return Err("right-side input options require two inputs".into());
+        }
+        files.push(PathBuf::new());
+    }
     let files: [PathBuf; 2] = files
         .try_into()
         .map_err(|_| "expected two video inputs. Use --help for usage")?;
     let kinds = [
         source::Kind::detect(&files[0])?,
-        source::Kind::detect(&files[1])?,
+        if single {
+            source::Kind::File
+        } else {
+            source::Kind::detect(&files[1])?
+        },
     ];
     if kinds == [source::Kind::Stdin; 2] {
         return Err("only one input can read stdin".into());
@@ -250,6 +400,63 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         }
         timeout.get_or_insert_with(|| duration.map_or(120, |s| s.ceil() as u64 + 30));
     }
+    if regional || cadence_recovery {
+        if single
+            || !refine
+            || global
+            || explicit_median
+            || distance != 8
+            || margin != 4
+            || radius.is_some()
+            || search.is_some()
+            || frames.is_some_and(|n| n > trace::MAX)
+            || raw.iter().any(Option::is_some)
+            || ranges.iter().any(Option::is_some)
+            || kinds.iter().zip(&files).any(|(k, f)| {
+                *k != source::Kind::File
+                    || !f.is_file()
+                    || f.extension().and_then(|s| s.to_str()).is_some_and(|s| {
+                        matches!(
+                            s.to_ascii_lowercase().as_str(),
+                            "m3u8" | "m3u" | "mpd" | "sdp" | "ffconcat"
+                        )
+                    })
+            })
+        {
+            if cadence_recovery {
+                return Err("cadence recovery requires two local files, default enhanced tracking, and at most 2048 frames".into());
+            }
+            return Err("regional recovery requires two local files, default enhanced tracking, and at most 2048 frames".into());
+        }
+        mean64 = true;
+        temporal = true;
+        sadd = true;
+        check_mixes = true;
+        recover_overlays = true;
+        texture = true;
+        blend_guard = true;
+        context = true;
+        guard_replays = true;
+        guard_chroma = true;
+        relock |= !file_recovery;
+    }
+    if cadence_report && single {
+        return Err("--cadence-report requires two inputs".into());
+    }
+    if timeline_events && (single || !sadd) {
+        return Err("--timeline-events needs two inputs and --sadd".into());
+    }
+    if trace_gaps
+        && (single || !refine || !sadd || !mean64 || frames.is_some_and(|n| n > trace::MAX))
+    {
+        return Err("--trace-gaps needs two inputs, --phash mean64, --sadd and at most 2048 frames per input".into());
+    }
+    if guard_chroma && (single || !refine) {
+        return Err("--guard-chroma requires two inputs with thumbnails".into());
+    }
+    if guard_replays && (single || !refine) {
+        return Err("--guard-replays requires two inputs with thumbnails".into());
+    }
     if global && !refine {
         return Err("choose --global or --hash-only".into());
     }
@@ -257,6 +464,39 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         return Err("--check-mixes needs thumbnails".into());
     }
     global |= !refine;
+    if texture && (global || !mean64 || !check_mixes) {
+        return Err("--texture requires tracking, --phash mean64 and --check-mixes".into());
+    }
+    if context && (!check_mixes || !temporal || global) {
+        return Err("--context requires tracking, --temporal and --check-mixes".into());
+    }
+    if blend_guard && !check_mixes {
+        return Err("--blend-guard requires --check-mixes".into());
+    }
+    if file_recovery {
+        if global || relock || single || !sadd {
+            return Err(
+                "--file-recovery requires two local files and --sadd, without --relock or --global"
+                    .into(),
+            );
+        }
+        for (kind, path) in kinds.iter().zip(&files) {
+            if *kind != source::Kind::File
+                || !path.is_file()
+                || path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
+                    matches!(
+                        s.to_ascii_lowercase().as_str(),
+                        "m3u8" | "m3u" | "mpd" | "sdp" | "ffconcat"
+                    )
+                })
+            {
+                return Err("--file-recovery is for completed regular files only".into());
+            }
+        }
+    }
+    if global && relock {
+        return Err("--relock requires tracking mode".into());
+    }
     if global && recover_overlays {
         return Err("--recover-overlays requires tracking mode".into());
     }
@@ -281,8 +521,22 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         margin,
         refine,
         global,
+        relock,
+        file_recovery,
+        texture,
+        blend_guard,
+        context,
         temporal,
         sadd,
+        scenes,
+        guard_replays,
+        guard_chroma,
+        trace_gaps,
+        cadence_recovery,
+        regional,
+        regional_audio,
+        regional_clock,
+        single,
         mean64,
         check_mixes,
         recover_overlays,
@@ -294,86 +548,284 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         selections,
         duration,
         frames,
+        max_pairs,
+        gap_spans,
+        cadence_report,
+        timeline_events,
         timeout,
     })))
 }
 
-fn compute(opts: Options) -> Result<u8, String> {
+fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, String> {
     if let Some(path) = &opts.output {
         if path.symlink_metadata().is_ok() {
             return Err(format!("output already exists: {}", path.display()));
         }
     }
-    let ((first, lclock, lc), (second, rclock, rc)) = decode::both(&opts)?;
-    if opts.global
-        && first.hashes.len().saturating_mul(second.hashes.len()) > decode::MAX_COMPARISONS
-    {
-        return Err("global comparison budget exceeded. Use tracking or cap --frames".into());
+    if opts.single {
+        let (features::Prepared { clip, colors, .. }, clock) = decode::single(&opts)?;
+        let n = clip.hashes.len();
+        let view = scenes::report(
+            scenes::Input {
+                hashes: &clip.hashes,
+                colors: &colors,
+            },
+            None,
+            [clock.monotonic_pts(n), None],
+            opts.mean64,
+        );
+        let data = format!("{{\"scenes\":{view},\"left_timing\":{}}}\n", clock.json(n));
+        write_report(
+            &opts,
+            data.as_bytes(),
+            &format!("{n} pictures | scene overview"),
+        )?;
+        return Ok(0);
     }
-    let mut a = if opts.global {
-        let mut map = align::align(&first.hashes, &second.hashes, opts.distance, opts.margin);
-        if opts.refine {
-            refine::resolve(&first, &second, &mut map, opts.distance);
-        }
-        map
-    } else {
-        window::track(
-            &first,
-            &second,
-            opts.radius,
-            opts.search,
-            opts.distance,
-            opts.margin,
+    let ((left, lclock), (right, rclock)) = decode::both(&opts)?;
+    let tuning = engine::Tuning {
+        distance: opts.distance,
+        margin: opts.margin,
+        refine: opts.refine,
+        global: opts.global,
+        relock: opts.relock,
+        texture: opts.texture,
+        blend_guard: opts.blend_guard,
+        context: opts.context,
+        guard_replays: opts.guard_replays,
+        temporal: opts.temporal,
+        sadd: opts.sadd,
+        check_mixes: opts.check_mixes,
+        recover_overlays: opts.recover_overlays,
+        radius: opts.radius,
+        search: opts.search,
+    };
+    let (
+        engine::Outcome {
+            map: mut a,
+            mut context,
+            mut detail,
+            mut recovered,
+            mut picked,
+            overlay,
+            review: mut mixtures,
+        },
+        recovery,
+    ) = engine::compare_prepared(&left, &right, &tuning, opts.file_recovery)?;
+    let mut hints = (opts.trace_gaps || opts.regional).then(|| {
+        trace::review(
+            &left,
+            &right,
+            [&left.thumbnails, &right.thumbnails],
+            &a,
+            [
+                lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
+                rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
+            ],
         )
-    };
-    let mut recovered = if opts.temporal {
-        temporal::resolve(&first, &second, &mut a, opts.search, opts.distance)?
-    } else {
-        Vec::new()
-    };
-    let mut picked = if opts.sadd {
-        sadd::recover(
-            &lc,
-            &rc,
-            &mut a,
-            opts.search,
-            &first.hashes,
-            &second.hashes,
-            opts.distance,
-        )?
-    } else {
-        Vec::new()
-    };
-    if opts.temporal && opts.sadd {
-        recovered.extend(temporal::anchored(
-            &first,
-            &second,
-            [&lc, &rc],
-            &mut a,
-            opts.search,
-            opts.distance,
-        ));
-        recovered.sort_unstable();
-    }
-    if opts.sadd {
-        sadd::opposed_singleton(&lc, &rc, &mut a);
-        if a.pairs.is_empty() {
-            picked.clear();
-            recovered.clear();
-        }
-    }
-    let overlay = opts
-        .recover_overlays
-        .then(|| overlay::recover(&first, &second, &mut a, opts.search, opts.distance));
-    let review = opts.check_mixes.then(|| {
-        let r = mixture::filter(&first.grids, &second.grids, &mut a);
-        recovered.retain(|&i| a.left[i] == align::Reason::Matched);
-        picked.retain(|&i| a.left[i] == align::Reason::Matched);
-        r
     });
+    let mut seed = None;
+    let mut extra = None;
+    if opts.regional {
+        use framealign::regional::{recover, Source};
+        let (w, h) = lclock
+            .regional_size()
+            .ok_or("unsupported regional picture layout")?;
+        if rclock.regional_size() != Some((w, h)) {
+            return Err("regional recovery requires equal picture sizes".into());
+        }
+        let sound = if opts.regional_audio {
+            [
+                Some(audio_cli::pcm(opts.files[0].as_os_str())?),
+                Some(audio_cli::pcm(opts.files[1].as_os_str())?),
+            ]
+        } else {
+            [None, None]
+        };
+        let sources = [0, 1].map(|k| {
+            let f = [&left, &right][k];
+            Source {
+                pictures: &f.pictures,
+                thumbnails: &f.thumbnails,
+                times: [&lclock, &rclock][k]
+                    .monotonic_pts(f.clip.hashes.len())
+                    .unwrap_or_default(),
+                sound: sound[k].as_ref().map(|(pcm, t)| (pcm.as_slice(), *t)),
+            }
+        });
+        let fixed: Vec<_> = a.pairs.iter().map(|&(i, j, _)| (i, j)).collect();
+        let gaps: Vec<_> = hints
+            .iter()
+            .flatten()
+            .map(|r| (r.reference as usize, r.candidate as usize))
+            .collect();
+        let mut review = recover(sources, w, h, &fixed, &gaps, opts.regional_clock)?;
+        if let Some(summary) = mixtures.as_mut() {
+            summary.recheck_aperture(&mut a, &review.aperture_checked);
+        }
+        let mut added = a.merge_regional(&review.added);
+        review.screen_splice(sources, (w, h), &fixed, &added);
+        let mut ticker_added = a.merge_program(&review.program);
+        added.extend_from_slice(&ticker_added);
+        added.sort_unstable();
+        let vetoes = review.added.len() + review.program.len() - added.len();
+        if let Some(summary) = mixtures.as_mut() {
+            summary.record_initial(&a, &review.initial_withheld);
+        }
+        a.withhold_initial(&review.initial_withheld);
+        a.withhold_conflicts(&review.ticker_conflicts);
+        a.withhold_conflicts(&review.time_conflicts);
+        let repeat_gaps = framealign::regional::repeated_in_gaps(sources, (w, h), &a.pairs);
+        a.withhold_repeated(&repeat_gaps);
+        let temporal_mixes = review.screen_temporal(sources, (w, h), &fixed, &a.pairs);
+        if let Some(summary) = mixtures.as_mut() {
+            summary.record_initial(&a, &temporal_mixes);
+        }
+        a.withhold_initial(&temporal_mixes);
+        if !repeat_gaps.is_empty() || !temporal_mixes.is_empty() {
+            added.retain(|&[i, _]| a.left[i] == align::Reason::Matched);
+            ticker_added.retain(|&[i, _]| a.left[i] == align::Reason::Matched);
+        }
+        let interior = regional::interior(sources, (w, h), &a.pairs);
+        added.extend(a.merge_program(&interior));
+        let sync = regional::synchronous(sources, (w, h), &a.pairs);
+        added.extend(a.merge_program(&sync));
+        added.sort_unstable();
+        let withheld = !repeat_gaps.is_empty()
+            || !temporal_mixes.is_empty()
+            || !review.initial_withheld.is_empty()
+            || !review.ticker_conflicts.is_empty()
+            || !review.time_conflicts.is_empty();
+        if withheld {
+            for ids in [&mut context, &mut detail, &mut recovered, &mut picked] {
+                ids.retain(|&i| a.left[i] == align::Reason::Matched);
+            }
+        }
+        if opts.trace_gaps && (!added.is_empty() || withheld) {
+            hints = Some(trace::review(
+                &left,
+                &right,
+                [&left.thumbnails, &right.thumbnails],
+                &a,
+                sources.map(|s| s.times),
+            ));
+        }
+        if opts.cadence_recovery
+            && fixed.is_empty()
+            && repeat_gaps.is_empty()
+            && temporal_mixes.is_empty()
+        {
+            seed = seed::recover(&mut a, [&left, &right], sources, &review);
+        }
+        let mode = if opts.regional_clock {
+            "shared_clock"
+        } else if opts.regional_audio {
+            "audio"
+        } else {
+            "picture"
+        };
+        extra = Some(format!(
+            r#""regional": {{"mode":"{mode}","first_pass_max_distance":8,"prior_vetoes":{vetoes},"support_vetoes":{},"phase_vetoes":{},"added":{added:?},"initial_withheld":{:?},"ticker_added":{ticker_added:?},"ticker_conflicts":{:?},"time_conflicts":{:?},"repeat_gaps":{:?},"temporal_mixes":{:?},"replay_vetoes":{},"detail_vetoes":{},"audio_anchors":{}}}"#,
+            review.unsupported.len(),
+            review.phase_conflicts.len(),
+            review
+                .initial_withheld
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
+            review
+                .ticker_conflicts
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
+            review
+                .time_conflicts
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
+            repeat_gaps.iter().map(|&(i, j)| [i, j]).collect::<Vec<_>>(),
+            temporal_mixes
+                .iter()
+                .map(|&(i, j)| [i, j])
+                .collect::<Vec<_>>(),
+            review.repeats.len() + repeat_gaps.len(),
+            review.conflicts.len(),
+            review.anchors
+        ));
+    }
+    let cadence_added = opts.cadence_recovery.then(|| {
+        if let Some(seeded) = seed {
+            hints = Some(seeded.hints);
+            return seeded.added;
+        }
+        let clocks = [
+            lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
+            rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
+        ];
+        let screens = [&left.thumbnails[..], &right.thumbnails[..]];
+        let added = rate_repeat::recover(
+            &mut a,
+            [&left.clip.hashes, &right.clip.hashes],
+            screens,
+            clocks,
+        );
+        if opts.trace_gaps && !added.is_empty() {
+            hints = Some(trace::review(&left, &right, screens, &a, clocks));
+        }
+        added
+    });
+    let features::Prepared {
+        clip: first,
+        colors: lc,
+        ..
+    } = left;
+    let features::Prepared {
+        clip: second,
+        colors: rc,
+        ..
+    } = right;
+    let emitted = opts.output_count(a.pairs.len());
     let mut data = report::json(&a, &opts, &lclock, &rclock, &recovered);
+    if opts.cadence_report {
+        fn deck(t: &timing::Timing, n: usize) -> clock_runs::Deck<'_> {
+            clock_runs::Deck {
+                n,
+                scan: t.scan_flags(n),
+                pts: t.observed_pts(n),
+            }
+        }
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(",\n  \"cadence_report\": [");
+        let mut sep = "";
+        clock_runs::report(
+            [deck(&lclock, a.left.len()), deck(&rclock, a.right.len())],
+            a.pairs.iter().map(|&(i, j, _)| (i, j)),
+            |row| {
+                data.push_str(sep);
+                data.push_str(row);
+                sep = ",";
+            },
+        );
+        data.push_str("]\n}\n");
+    }
+    if opts.timeline_events {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(",\n  \"timeline_events\": [");
+        let mut sep = "";
+        timeline::inspect(
+            [&lc, &rc],
+            [lclock.observed_pts(lc.len()), rclock.observed_pts(rc.len())],
+            a.pairs.iter().map(|&(i, j, _)| (i, j)),
+            |event| {
+                data.push_str(sep);
+                data.push_str(event);
+                sep = ",";
+            },
+        );
+        data.push_str("]\n}\n");
+    }
     if opts.sadd {
-        sadd::append(&mut data, &lc, &rc, &a, &picked);
+        sadd::append(&mut data, &lc, &rc, &a.pairs[..emitted], &picked);
         holds::append(
             &mut data,
             [&lc, &rc],
@@ -387,38 +839,185 @@ fn compute(opts: Options) -> Result<u8, String> {
     if let Some(v) = overlay {
         v.append(&mut data, &a);
     }
-    if let Some(r) = review {
+    if let Some(r) = mixtures {
         r.append(&mut data);
     }
-    if let Some(path) = opts.output {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .map_err(|e| format!("cannot create {}: {e}", path.display()))?;
-        file.write_all(data.as_bytes())
-            .and_then(|_| file.sync_all())
-            .map_err(|e| format!("incomplete report {}: {e}", path.display()))?;
-        eprintln!(
-            "{} | {} pairs | {} reference gaps | {} candidate gaps | {}",
+    if opts.context {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(
+            ",\n  \"context_recovered_left\": {context:?}\n}}\n"
+        ));
+    }
+    if opts.texture {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(
+            ",\n  \"texture_recovered_left\": {detail:?}\n}}\n"
+        ));
+    }
+    if opts.file_recovery {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"file_recovery\": \"{recovery}\"\n}}\n"));
+    }
+    if opts.relock || opts.file_recovery {
+        let steps = cadence::observe(
+            &a.pairs,
+            lclock.monotonic_pts(first.hashes.len()).unwrap_or_default(),
+            rclock
+                .monotonic_pts(second.hashes.len())
+                .unwrap_or_default(),
+        );
+        cadence::append(&mut data, &steps[..emitted]);
+    }
+    if let Some(added) = cadence_added {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"cadence_added\": {added:?}\n}}\n"));
+    }
+    if let Some(result) = extra {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  {result}\n}}\n"));
+    }
+    if let Some(h) = hints.filter(|_| opts.trace_gaps) {
+        trace::append(&mut data, &h);
+    }
+    if opts.scenes {
+        let view = scenes::report(
+            scenes::Input {
+                hashes: &first.hashes,
+                colors: &lc,
+            },
+            Some(scenes::Input {
+                hashes: &second.hashes,
+                colors: &rc,
+            }),
+            [
+                lclock.monotonic_pts(first.hashes.len()),
+                rclock.monotonic_pts(second.hashes.len()),
+            ],
+            opts.mean64,
+        );
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"scenes\": {view}\n}}\n"));
+    }
+    if let Some(measurement) = sound {
+        let audio = measurement.json(
+            &a.pairs,
+            lclock.monotonic_pts(first.hashes.len()).unwrap_or_default(),
+            rclock
+                .monotonic_pts(second.hashes.len())
+                .unwrap_or_default(),
+        );
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"audio\": {audio}\n}}\n"));
+    }
+    let output_note = if opts.max_pairs == 0 {
+        String::new()
+    } else {
+        format!(" | {emitted} emitted | {} omitted", a.pairs.len() - emitted)
+    };
+    write_report(
+        &opts,
+        data.as_bytes(),
+        &format!(
+            "{} | {} pairs{output_note} | {} reference gaps | {} candidate gaps",
             report::status(&a),
             a.pairs.len(),
-            first.hashes.len() - a.pairs.len(),
-            second.hashes.len() - a.pairs.len(),
-            path.display()
-        );
-    } else {
-        let mut out = io::stdout().lock();
-        out.write_all(data.as_bytes())
-            .and_then(|_| out.flush())
-            .map_err(|e| e.to_string())?;
-    }
+            a.left.len() - a.pairs.len(),
+            a.right.len() - a.pairs.len()
+        ),
+    )?;
     Ok(if a.pairs.is_empty() { 2 } else { 0 })
 }
 
+fn write_report(opts: &Options, data: &[u8], summary: &str) -> Result<(), String> {
+    if let Some(path) = &opts.output {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|e| format!("cannot create {}: {e}", path.display()))?;
+        file.write_all(data)
+            .and_then(|_| file.sync_all())
+            .map_err(|e| format!("incomplete report {}: {e}", path.display()))?;
+        eprintln!("{summary} | {}", path.display());
+    } else {
+        let mut out = io::stdout().lock();
+        out.write_all(data)
+            .and_then(|_| out.flush())
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn run() -> Result<u8, String> {
-    match parse(env::args_os().skip(1))? {
-        Action::Run(opts) => compute(*opts),
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "--vmaf") {
+        let mut helper = std::process::Command::new("python3");
+        helper
+            .args(["-I", "-B", "-c", include_str!("vmaf_cli.py")])
+            .args(&args[1..]);
+        // Keep the same process ID for interrupt and cancellation handling.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            return Err(format!(
+                "--vmaf requires Python 3 on PATH: {}",
+                helper.exec()
+            ));
+        }
+        #[cfg(not(unix))]
+        {
+            let status = helper
+                .status()
+                .map_err(|e| format!("--vmaf requires Python 3: {e}"))?;
+            return Ok(if status.code() == Some(2) {
+                2
+            } else {
+                u8::from(!status.success())
+            });
+        }
+    }
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--audio-fingerprints")
+    {
+        println!("{}", audio_cli::prints(&args[1..])?);
+        return Ok(0);
+    }
+    if let Some(mode @ ("--audio-align" | "--av-align")) = args.first().and_then(|v| v.to_str()) {
+        let files = &args[1..];
+        let sound = audio_cli::measure(files)?;
+        if mode == "--audio-align" {
+            println!("{}", sound.json(&[], &[], &[]));
+            return Ok(0);
+        }
+        let flags = [
+            "--phash",
+            "mean64",
+            "--temporal",
+            "--sadd",
+            "--check-mixes",
+            "--recover-overlays",
+            "--relock",
+            "--texture",
+            "--blend-guard",
+            "--context",
+            "--guard-replays",
+            "--guard-chroma",
+            "--",
+        ];
+        let Action::Run(opts) = parse(
+            flags
+                .into_iter()
+                .map(OsString::from)
+                .chain(files.iter().cloned()),
+        )?
+        else {
+            unreachable!()
+        };
+        return compute(*opts, Some(sound));
+    }
+    match parse(args)? {
+        Action::Run(opts) => compute(*opts, None),
         Action::Help => {
             println!("{HELP}");
             Ok(0)
@@ -479,6 +1078,24 @@ mod tests {
             "--unknown a b",
             "--phash random a b",
             "--temporal --global a b",
+            "--texture a b",
+            "--guard-replays --hash-only a b",
+            "--guard-chroma --hash-only a b",
+            "--guard-chroma --scenes a",
+            "--guard-replays --scenes a",
+            "--context a b",
+            "--context --temporal a b",
+            "--context --check-mixes a b",
+            "--blend-guard a b",
+            "--texture --check-mixes a b",
+            "--texture --phash mean64 a b",
+            "--file-recovery --sadd --relock a b",
+            "--file-recovery --sadd - a",
+            "--file-recovery --sadd udp://example.org:4200 a",
+            "--file-recovery --global a b",
+            "--file-recovery a b",
+            "--relock --global a b",
+            "--relock --hash-only a b",
             "--temporal --hash-only a b",
             "--check-mixes --hash-only a b",
             "--recover-overlays --global a b",

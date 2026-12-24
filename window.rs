@@ -93,8 +93,9 @@ fn scan(
     radius: usize,
     search: usize,
     cutoff: u32,
+    blocked: &[Repetition],
+    hints: &[Option<usize>],
 ) -> (Vec<Option<Proposal>>, Vec<Reason>) {
-    let blocked = repeats(b);
     let mut picks: Vec<Option<Proposal>> = vec![None; a.hashes.len()];
     let mut reasons = vec![Reason::Distant; a.hashes.len()];
     let mut center = 0usize;
@@ -106,6 +107,12 @@ fn scan(
             center = center.saturating_add(1);
             continue;
         };
+        if let Some(j) = hints.get(i).copied().flatten() {
+            if center.abs_diff(j) > search {
+                center = j;
+                locked = false;
+            }
+        }
         let mut image = Hit::new();
         let mut bits = Hit::new();
         let mut width = if locked { radius } else { search };
@@ -177,6 +184,7 @@ fn scan(
     (picks, reasons)
 }
 
+#[cfg(test)]
 pub fn track(
     a: &Clip,
     b: &Clip,
@@ -185,9 +193,34 @@ pub fn track(
     cutoff: u32,
     margin: u32,
 ) -> Alignment {
+    track_with_relock(a, b, radius, search, cutoff, margin, Recovery::Local)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Recovery {
+    Local,
+    Sequence,
+    Exact,
+}
+
+pub fn track_with_relock(
+    a: &Clip,
+    b: &Clip,
+    radius: usize,
+    search: usize,
+    cutoff: u32,
+    margin: u32,
+    relock: Recovery,
+) -> Alignment {
     let search = search.max(radius);
-    let (forward, mut left) = scan(a, b, radius, search, cutoff);
-    let (reverse, mut right) = scan(b, a, radius, search, cutoff);
+    let (ra, rb) = (repeats(a), repeats(b));
+    let [hints_a, hints_b] = if relock != Recovery::Local {
+        crate::recovery::paired_centers(a, b, &ra, &rb, relock == Recovery::Exact)
+    } else {
+        Default::default()
+    };
+    let (forward, mut left) = scan(a, b, radius, search, cutoff, &rb, &hints_a);
+    let (reverse, mut right) = scan(b, a, radius, search, cutoff, &ra, &hints_b);
     let mutual = |i: usize| {
         let p = forward[i]?;
         let q = reverse[p.image.index]?;
@@ -285,6 +318,8 @@ mod tests {
 
     fn clip(cells: &[u16]) -> Clip {
         Clip {
+            traces: Vec::new(),
+            raw: Vec::new(),
             hashes: vec![Some(0); cells.len()],
             grids: cells.iter().map(|&v| [v; SIDE * SIDE / 4]).collect(),
         }

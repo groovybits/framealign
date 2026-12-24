@@ -1,12 +1,16 @@
-use crate::hash::{Hasher, SIDE};
-use crate::refine::{pool, Clip};
+#[cfg(test)]
+use crate::features::read_planes;
+use crate::features::{self, Prepared};
+#[cfg(test)]
+use crate::hash::SIDE;
+#[cfg(test)]
+use crate::refine::Clip;
 use std::env;
 use std::ffi::OsString;
-use std::io::{self, BufReader, Read};
+#[cfg(test)]
+use std::io::{self, Read};
 use std::process::{Command, Stdio};
 
-// The work budget protects long inputs before the Cartesian product is scanned.
-pub const MAX_COMPARISONS: usize = 100_000_000;
 pub const MAX_FRAMES: usize = 100_000;
 
 pub fn ffmpeg_path() -> OsString {
@@ -15,66 +19,20 @@ pub fn ffmpeg_path() -> OsString {
 
 #[cfg(test)]
 fn read_frames(input: impl Read, limit: usize, refine: bool) -> Result<Clip, String> {
-    Ok(read_planes(input, limit, refine, false, false)?.0)
+    Ok(read_planes(input, limit, refine, false, false, false, false)?.0)
 }
 
-fn read_planes(
-    input: impl Read,
-    limit: usize,
-    refine: bool,
-    color: bool,
-    mean64: bool,
-) -> Result<(Clip, Vec<crate::sadd::Color>), String> {
-    let mut colors = Vec::new();
-    let hasher = Hasher::new();
-    let mean = mean64.then(crate::mean64::Mean64::new);
-    let mut hashes = Vec::new();
-    let mut grids = Vec::new();
-    let mut input = BufReader::new(input);
-    let mut frame = [0u8; SIDE * SIDE];
-    loop {
-        match input.read(&mut frame[..1]) {
-            Ok(0) => break,
-            Ok(_) => (),
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(format!("cannot read FFmpeg output: {e}")),
-        }
-        if hashes.len() == limit {
-            return Err(format!("more than {limit} pictures would exceed the short-clip limit. Trim the inputs first"));
-        }
-        input
-            .read_exact(&mut frame[1..])
-            .map_err(|e| format!("truncated thumbnail: {e}"))?;
-        hashes.push(match &mean {
-            Some(h) => h.hash(&frame),
-            None => hasher.hash(&frame),
-        });
-        if color {
-            let mut sample = [[0u8; 64]; 3];
-            sample[0] = crate::sadd::reduce(&frame);
-            for plane in &mut sample[1..] {
-                let mut buf = [0u8; SIDE * SIDE];
-                input
-                    .read_exact(&mut buf)
-                    .map_err(|e| format!("truncated chroma: {e}"))?;
-                *plane = crate::sadd::reduce(&buf);
-            }
-            colors.push(sample);
-        }
-        if refine {
-            grids.push(pool(&frame));
-        }
-    }
-    if hashes.is_empty() {
-        return Err("no video frames were decoded".into());
-    }
-    Ok((Clip { hashes, grids }, colors))
-}
-
-type ResultClip = (Clip, crate::timing::Timing, Vec<crate::sadd::Color>);
+type ResultClip = (Prepared, crate::timing::Timing);
 use crate::source::Kind;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+pub fn single(opts: &crate::Options) -> Result<ResultClip, String> {
+    if opts.kinds[0] == Kind::File && opts.raw[0].is_none() {
+        crate::hls::check(&opts.files[0], opts.timeout.is_some())?;
+    }
+    decode(opts, 0, &AtomicBool::new(false))
+}
 
 // Capture both feeds at once. A failed decoder cancels the other capture.
 pub fn both(opts: &crate::Options) -> Result<(ResultClip, ResultClip), String> {
@@ -109,7 +67,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let kind = opts.kinds[index];
     let path = &opts.files[index];
     let address = kind.address(path)?;
-    let refine = opts.refine;
+    let refine = opts.refine && !opts.single;
     let stream = kind != Kind::File;
     let label = if stream {
         kind.label().to_string()
@@ -128,12 +86,20 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     if let Some(range) = opts.ranges[index] {
         chain.push(format!("setparams=range={range}"));
     }
-    let color = opts.sadd;
+    let color = opts.sadd || opts.scenes || opts.guard_replays || opts.guard_chroma;
     let mean64 = opts.mean64;
     let layout = if color {
         "split=2[grayin][colorin];[grayin]scale=32:32:flags=area,format=gray[yl];[colorin]scale=32:32:flags=area,format=yuv444p,extractplanes=u+v[cb][cr];[yl][cb][cr]vstack=inputs=3"
     } else {
         "scale=32:32:flags=area,format=gray"
+    };
+    let regional = opts.regional;
+    let packed;
+    let layout = if regional {
+        packed = crate::regional_decode::layout(layout);
+        &packed
+    } else {
+        layout
     };
     chain.push(format!("settb=expr=1/1000000,showinfo=checksum=0,{layout}"));
     cmd.env_remove("FFREPORT").args([
@@ -173,24 +139,57 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         "-threads:v",
         "1",
     ]);
+    if regional {
+        // A fractional start can round two distinct PTS to one wrapped
+        // packet at the nominal frame rate. Keep the microsecond clock
+        // through the private Y4M pipe. showinfo remains authoritative.
+        cmd.args(["-enc_time_base:v", "1:1000000"]);
+    }
     if let Some(n) = opts.frames {
         cmd.args(["-frames:v", &n.to_string()]);
     }
-    cmd.args(["-f", "rawvideo", "pipe:1"])
-        .stdin(if kind == Kind::Stdin {
-            Stdio::inherit()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    cmd.args([
+        "-f",
+        if regional { "yuv4mpegpipe" } else { "rawvideo" },
+        "pipe:1",
+    ])
+    .stdin(if kind == Kind::Stdin {
+        Stdio::inherit()
+    } else {
+        Stdio::null()
+    })
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("cannot start FFmpeg: {e}. Set FRAMEALIGN_FFMPEG to its path"))?;
     let log = child.stderr.take().expect("piped stderr");
     let frames = child.stdout.take().expect("piped stdout");
     let reader = std::thread::spawn(move || crate::timing::collect(log, MAX_FRAMES));
-    let worker = std::thread::spawn(move || read_planes(frames, MAX_FRAMES, refine, color, mean64));
+    let texture = opts.texture;
+    let context = opts.context;
+    let config = features::Config {
+        refine,
+        color,
+        mean64,
+        texture,
+        context,
+        guard_chroma: opts.guard_chroma,
+    };
+    let trace = opts.trace_gaps || regional || opts.cadence_recovery;
+    let file_recovery = opts.file_recovery;
+    let limit = if trace { crate::trace::MAX } else { MAX_FRAMES };
+    let worker = std::thread::spawn(move || {
+        if regional {
+            let decoded = crate::regional_decode::unpack(frames, limit)?;
+            let mut data =
+                features::prepare_batch(&decoded.small[..], limit, config, true, file_recovery)?;
+            data.pictures = decoded.pictures;
+            Ok((data, Some((decoded.width, decoded.height))))
+        } else {
+            features::prepare_batch(frames, limit, config, trace, file_recovery).map(|f| (f, None))
+        }
+    });
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -232,7 +231,11 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         };
         return Err(format!("failed decoding {label} ({status}) {note}"));
     }
-    Ok((hashes.0, timing, hashes.1))
+    let (hashes, shape) = hashes;
+    if regional && timing.regional_size() != shape {
+        return Err("regional recovery requires fixed-size limited-range yuv420p".into());
+    }
+    Ok((hashes, timing))
 }
 
 #[cfg(test)]

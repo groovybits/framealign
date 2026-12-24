@@ -1,10 +1,95 @@
 [package]
 name = "framealign"
-version = "0.3.0-alpha.8"
+version = "0.3.0-beta.10"
 edition = "2021"
 rust-version = "1.75"
-description = "Find defensible frame correspondences between two short videos"
-publish = false
+description = "Match video frames, trace gaps, compare audio fingerprints and measure relative A/V timing in Rust and on the command line"
+authors = ["Christi Kennedy"]
+license = "LGPL-2.1-or-later"
+repository = "https://github.com/groovybits/framealign"
+homepage = "https://ensomnia.net/lab/"
+readme = "CRATE.md"
+keywords = ["video", "ffmpeg", "alignment", "phash", "broadcast"]
+categories = ["multimedia::audio", "multimedia::video", "command-line-utilities"]
+include = [
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/adaptive.rs",
+    "/audio.rs",
+    "/audio_cli.rs",
+    "/CRATE.md",
+    "/LICENSE",
+    "/main.rs",
+    "/vmaf_cli.py",
+    "/bridge.rs",
+    "/api.rs",
+    "/align.rs",
+    "/cadence.rs",
+    "/clock_runs.rs",
+    "/chroma.rs",
+    "/consensus.rs",
+    "/context.rs",
+    "/decode.rs",
+    "/engine.rs",
+    "/excursion.rs",
+    "/exposure.rs",
+    "/features.rs",
+    "/fingerprints.rs",
+    "/hash.rs",
+    "/hls.rs",
+    "/holds.rs",
+    "/input.rs",
+    "/mean64.rs",
+    "/mixture.rs",
+    "/neighborhood.rs",
+    "/trace.rs",
+    "/overlay.rs",
+    "/recovery.rs",
+    "/rate_repeat.rs",
+    "/seed.rs",
+    "/regional.rs",
+    "/regional/guard.rs",
+    "/regional/steady.rs",
+    "/regional/retained.rs",
+    "/regional/initial.rs",
+    "/regional/multi.rs",
+    "/regional/normalize.rs",
+    "/regional/normalize/field.rs",
+    "/regional/normalize/locked.rs",
+    "/regional/normalize/program.rs",
+    "/regional/normalize/program/step.rs",
+    "/regional/normalize/program/joint.rs",
+    "/regional/normalize/program/track.rs",
+    "/regional/ticker.rs",
+    "/regional/quiet.rs",
+    "/regional/field_order.rs",
+    "/regional/repeat_gap.rs",
+    "/regional/temporal_mix.rs",
+    "/regional/half_rate.rs",
+    "/regional/search.rs",
+    "/regional/sound_support.rs",
+    "/regional/transition.rs",
+    "/regional/bracket.rs",
+    "/regional/normalize/innovation.rs",
+    "/regional_decode.rs",
+    "/refine.rs",
+    "/replay.rs",
+    "/report.rs",
+    "/sadd.rs",
+    "/scenes.rs",
+    "/sequence.rs",
+    "/source.rs",
+    "/sparse.rs",
+    "/temporal.rs",
+    "/texture.rs",
+    "/timing.rs",
+    "/timeline.rs",
+    "/window.rs",
+]
+
+[lib]
+path = "bridge.rs"
+crate-type = ["rlib", "staticlib"]
 
 [profile.release]
 lto = "thin"
