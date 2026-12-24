@@ -6,6 +6,16 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## 0.4.0-dev.1 · Native development
+
+* For compressed pictures with matching clocks, compare changes in multiple regions four or eight pictures before and after a candidate. A tied or better distant copy blocks this new recovery path.
+* When the initial map and same-index search are empty, check for reversed field timing. Both sides of each exchange must be identifiable. Emit at most one pair per exchange to keep the result in time order.
+* On [36 fixed development cases](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04), the CLI and Rust-backed filter recovered 600 additional pairs, keeping all 1,229 prior pairs with their original distances. No wrong pairs were observed. The full evaluation is pending.
+
+## [Perception Studio 0.3.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.3.0)
+
+* The [suite manifest](https://github.com/groovybits/videobench/blob/suite-v0.3.0/suite.json) pins `framealign 0.3.0-beta.10` and `ffmpeg-phalign 0.2.0-beta.10`. Native matching behavior stayed the same. [Released matching checks](https://github.com/groovybits/videobench/blob/suite-v0.3.0/tests/suite/RC1.md).
+
 ## [Perception Studio 0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)
 
 * The guide shows how to inspect gaps and compare visible detail with scores for matched pictures in VideoBench. [Reproduce the native frame matching checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0/tests/suite/RC1.md). Package versions and matching behavior are unchanged.

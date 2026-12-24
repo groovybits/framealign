@@ -115,6 +115,9 @@ fn lattice(w: usize, h: usize, model: &Model) -> (Vec<usize>, [usize; 4]) {
     (idx, ends)
 }
 fn change(a: &[Sample], b: &[Sample], ends: [usize; 4]) -> (f64, usize) {
+    displacement([&a[0], &a[1]], [&b[0], &b[1]], ends)
+}
+fn displacement(a: [&Sample; 2], b: [&Sample; 2], ends: [usize; 4]) -> (f64, usize) {
     let mut total = Moments::default();
     let mut votes = 0;
     let mut start = 0;
@@ -131,6 +134,57 @@ fn change(a: &[Sample], b: &[Sample], ends: [usize; 4]) -> (f64, usize) {
     }
     (total.score(2), votes)
 }
+// Compare motion relative to the same two bookends for all rivals. Subtracting
+// each deck's own background suppresses persistent encoding error. A rival
+// cannot make its score look better by moving the bookends along with it.
+fn residual(a: &[Sample], b: &[Sample], lo: usize, hi: usize, i: usize, j: usize) -> f64 {
+    let centered = |deck: &[Sample], frame: usize, p: usize| {
+        i64::from(2 * deck[frame].luma[p] - deck[lo].luma[p] - deck[hi].luma[p])
+    };
+    let mut m = Moments::default();
+    for p in 0..a[i].luma.len() {
+        m.push(centered(a, i, p), centered(b, j, p));
+    }
+    m.score(4)
+}
+
+// A weak single step in a compressed sequence can hide real motion. Require
+// independent changes on both sides across at least two regions, then beat
+// every nearby alternative in both directions. Never extend this to an end.
+fn supported_center(a: &[Sample], b: &[Sample], ends: [usize; 4], good: &[bool], i: usize) -> bool {
+    [4, 8].into_iter().any(|radius| {
+        if i < radius || i + radius >= a.len() {
+            return false;
+        }
+        let (lo, hi) = (i - radius, i + radius);
+        if !good[lo] || !good[hi] {
+            return false;
+        }
+        for j in [lo, hi] {
+            let (r, votes) = displacement([&a[i], &a[j]], [&b[i], &b[j]], ends);
+            if r < 0.35 || votes < 2 {
+                return false;
+            }
+        }
+        let r = residual(a, b, lo, hi, i, i);
+        r >= 0.5
+            && (i - 2..=i + 2).all(|j| {
+                i == j
+                    || (r > residual(a, b, lo, hi, i, j) + 0.005
+                        && r > residual(a, b, lo, hi, j, i) + 0.005)
+            })
+    })
+}
+
+// Distant copies can be stronger than either neighbor. Screen the new
+// centers against the entire bounded clip. Ties remain unpaired.
+fn unique_center(a: &[Sample], b: &[Sample], i: usize) -> bool {
+    let r = a[i].spatial(&b[i]);
+    (0..a.len()).all(|j| {
+        i.abs_diff(j) <= 2 || (r > a[i].spatial(&b[j]) + 1e-6 && r > a[j].spatial(&b[i]) + 1e-6)
+    })
+}
+
 fn same_clock(s: [Source<'_>; 2]) -> bool {
     let mut min = i128::MAX;
     let mut max = 0;
@@ -150,8 +204,9 @@ fn same_clock(s: [Source<'_>; 2]) -> bool {
         })
 }
 
-/// Additional same-index proposals. Both directional searches must pick
-/// the same time. Always merge through the caller's existing exclusion mask.
+/// Try same-index proposals first. An empty map may instead select one
+/// monotone set of reciprocal field matches. Always merge through the
+/// caller's existing exclusion mask.
 pub fn synchronous(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -> Vec<Lock> {
     let n = s[0].times.len();
     if !(12..=256).contains(&n)
@@ -169,6 +224,15 @@ pub fn synchronous(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -
     {
         return vec![];
     }
+    let found = diagonal(s, w, h, fixed);
+    if found.is_empty() && fixed.is_empty() {
+        return crate::regional::field_order::recover(s, (w, h));
+    }
+    found
+}
+
+fn diagonal(s: [Source<'_>; 2], w: usize, h: usize, fixed: &[Lock]) -> Vec<Lock> {
+    let n = s[0].times.len();
     let data = Data { decks: s, w, h };
     let model = border(&data).unwrap_or_default();
     let (indices, ends) = lattice(w, h, &model);
@@ -192,15 +256,18 @@ pub fn synchronous(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -
                 i == j || (r > a[i].spatial(&b[j]) + 1e-6 && r > a[j].spatial(&b[i]) + 1e-6)
             });
     }
-    if winners.iter().filter(|&&v| v).count() * 2 < n {
+    let wins = winners.iter().filter(|&&v| v).count();
+    if wins * 3 < n {
         return vec![];
     }
     let mut edges = vec![false; n - 1];
+    let mut forward = [0; 2];
     for i in 0..n - 1 {
         if !(good[i] && good[i + 1]) {
             continue;
         }
         let (r, votes) = change(&a[i..], &b[i..], ends);
+        forward[i % 2] += usize::from(r > 0.2);
         if r < 0.35 || votes < 2 {
             continue;
         }
@@ -211,7 +278,11 @@ pub fn synchronous(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -
                         && r > change(&a[j..], &b[i..], ends).0 + 0.025)
             });
     }
-    if edges.iter().filter(|&&x| x).count() * 3 < n - 1 {
+    let consecutive = wins * 2 >= n && edges.iter().filter(|&&x| x).count() * 3 >= n - 1;
+    // A reversed field order can look synchronous every other step. Require
+    // support on both parities before using a longer span.
+    let longer = forward.into_iter().all(|count| count * 3 >= n - 1);
+    if !consecutive && !longer {
         return vec![];
     }
     let [Some(left), Some(right)] = s.map(|d| guard::replay_mask(d.pictures, w, h)) else {
@@ -233,7 +304,13 @@ pub fn synchronous(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -
         .filter(|&i| {
             winners[i] && !done[i] && !left[i] && !right[i] && {
                 let lo = if i == 0 { 0 } else { (i - 1).min(n - 3) };
-                edges[lo] && edges[lo + 1] && winners[lo..lo + 3].iter().all(|&v| v)
+                (consecutive
+                    && edges[lo]
+                    && edges[lo + 1]
+                    && winners[lo..lo + 3].iter().all(|&v| v))
+                    || (longer
+                        && supported_center(&a, &b, ends, &good, i)
+                        && unique_center(&a, &b, i))
             }
         })
         .map(|i| (i, i, (hash(s[0], i) ^ hash(s[1], i)).count_ones()))
@@ -341,5 +418,50 @@ mod tests {
         assert!(compare(&a, &a[1..], &clock(), &[]).is_empty());
         assert!(compare(&a, &a, &clock()[1..], &[]).is_empty());
         assert_eq!(dimensions(usize::MAX - 1, H, N), None);
+    }
+    #[test]
+    fn a_frame_between_two_held_neighbors_needs_its_own_evidence() {
+        // Keep the center and the two longer transitions intact. Holding
+        // each adjacent picture removes both three-frame witnesses.
+        let a = reel(251, false, false);
+        let mut b = reel(251, true, false);
+        for (src, dst) in [(8, 9), (12, 11)] {
+            b.copy_within(src * SIZE..(src + 1) * SIZE, dst * SIZE);
+        }
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            let result = compare(x, y, &clock(), &[(0, 0, 0)]);
+            assert!(result.iter().any(|&(i, j, _)| (i, j) == (10, 10)));
+            assert!(result
+                .iter()
+                .all(|&(i, j, _)| i == j && ![0, 8, 9, 11, 12].contains(&i)));
+        }
+        // A distant, exact copy is a stronger rival than this center.
+        let mut repeated = b.clone();
+        repeated[19 * SIZE..20 * SIZE].copy_from_slice(&a[10 * SIZE..11 * SIZE]);
+        for (x, y) in [(&a, &repeated), (&repeated, &a)] {
+            assert!(compare(x, y, &clock(), &[])
+                .iter()
+                .all(|&(i, j, _)| i != 10 && j != 10));
+        }
+        // The same clock and the same surroundings cannot complete an edit.
+        b[10 * SIZE..11 * SIZE].copy_from_slice(&a[14 * SIZE..15 * SIZE]);
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            assert!(compare(x, y, &clock(), &[])
+                .iter()
+                .all(|&(i, j, _)| i != 10 && j != 10));
+        }
+    }
+
+    #[test]
+    fn an_unchanging_background_does_not_supply_a_second_motion_vote() {
+        let mut a = reel(23, false, true);
+        let moving = reel(73, false, false);
+        for i in 0..N {
+            for y in H / 5..H / 2 {
+                let offset = i * SIZE + y * W + W / 6;
+                a[offset..offset + W / 4].copy_from_slice(&moving[offset..offset + W / 4]);
+            }
+        }
+        assert!(compare(&a, &a, &clock(), &[]).is_empty());
     }
 }
