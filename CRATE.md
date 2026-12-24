@@ -2,13 +2,13 @@
 
 Christi Kennedy · [Ensomnia Labs](https://ensomnia.net/lab/)
 
-Preliminary Rust library and command-line tool for locating corresponding pictures across video edits. The matcher can withhold ambiguous pictures. A skipped picture alone cannot establish a deletion or a blend. Check coverage before comparing quality scores.
+Rust library and command-line tool for locating corresponding pictures across video edits. The matcher can withhold ambiguous pictures. A skipped picture alone cannot establish a deletion or a blend. Check coverage before comparing quality scores.
 
-## 0.4.0-dev.1 · Native development
+## 0.4.0 · Native frame matching
 
 Build this checkout with `cargo build --release --locked`. The optional regional pass can use a longer view of motion in compressed recordings and recover ordered pairs when field timing has been reversed. Rebuild the FFmpeg `framealign` filter with the same Rust source to use both changes. [Development evidence and limits](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04).
 
-The [Perception Studio 0.3.0 release](https://github.com/groovybits/videobench/blob/suite-v0.3.0/suite.json) still uses `framealign 0.3.0-beta.10` and `ffmpeg-phalign 0.2.0-beta.10`. The registry examples below use those versions.
+Across [386 fixed comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/1cf06802838c06a83dd5d06029620431906cd1d7/benchmark/experiments/studio04/RESULTS.md), the CLI and the Rust-backed FFmpeg filter recovered 22,840 of 33,719 eligible pairs (67.74%), up from 20,412 (60.54%). They kept every previously correct pair with no wrong or duplicate pairs observed in either input order. On the 210 evaluation cases alone, coverage rose from 58.16% to 63.77%. These results cover optional regional recovery on short files. Browser previews, live inputs and the C `phalign` filter have separate behavior.
 
 ## Beta 10
 
@@ -198,7 +198,7 @@ Tracking runs first. A gap needs four unmatched pictures on each side, or a shor
 Install FFmpeg and ffprobe on PATH for file decoding. The library operates on decoded data without an FFmpeg runtime dependency.
 
 ```sh
-cargo install framealign --version '=0.3.0-beta.10' --locked
+cargo install framealign --version '=0.4.0' --locked
 framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
   --relock --texture --blend-guard --context --guard-replays --guard-chroma \
   reference.mkv candidate.mp4 -o matches.json
@@ -219,7 +219,7 @@ Audio is optional. These commands use the first audio stream in local files and 
 
 ```toml
 [dependencies]
-framealign = "=0.3.0-beta.10"
+framealign = "=0.4.0"
 ```
 
 Call `framealign::align_frames` with each input’s packed thumbnails and presentation timestamps in microseconds. Each thumbnail contains 32 × 32 bytes of full-range gray followed by separate 32 × 32 Cb and Cr planes. Provide one timestamp per thumbnail. The limit is 2,048 pictures per side. This is a bounded batch API. The optional enhanced settings correspond to the command above.
