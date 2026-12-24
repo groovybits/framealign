@@ -1,24 +1,28 @@
 # FrameAlign
 
-**[GroovyVideoBench](https://ensomnia.net/lab/videobench/) · Your video lab. From signal to screen.**
+**[Perception Lab](https://github.com/groovybits/videobench/tree/suite-v0.2.0) · Light, sound, context.**
 
 [Ensomnia Labs](https://ensomnia.net/lab/) · The lab that never sleeps.
 
-FrameAlign is the Rust frame matcher in GroovyVideoBench. Compare a broadcast master with a streaming encode, find the corresponding pictures and inspect the gaps. Check how much of the program matched before you judge the encode.
+FrameAlign is the Rust picture matcher in Perception Lab. Compare a broadcast master with a streaming encode to find corresponding pictures and gaps. A gap means the matcher left pictures unpaired. Check the surrounding frames before concluding that the encoder dropped one.
 
 By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research history and release guide
 
 [Full changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/)
 
-**Current suite · [Beta 12](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0-beta.12)** · [Native build and commands](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/RELEASE.md#recover-pairs-in-completed-files) · [386 fixed comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/beta6/RESULTS.md) · [Broadcast format checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/tests/broadcast/BROADCAST.md) · [Audio on and off](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/audio-assist/RECOVERY.md) · [Release roadmap](https://ensomnia.net/lab/roadmap/)
+**Current suite · [0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)** · [Native build and commands](https://github.com/groovybits/videobench/blob/suite-v0.2.0/RELEASE.md#recover-pairs-in-completed-files) · [Reproduce the frame matching checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0/tests/suite/RC1.md)
 
-The [Beta 12 manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/suite.json) keeps the native packages at [framealign 0.3.0-beta.10](https://github.com/groovybits/framealign/tree/bfa78219eb820e68fef1f4b5ddecbab8479fb59f) and [ffmpeg-phalign 0.2.0-beta.10](https://github.com/groovybits/ffmpeg-phalign/tree/719721a35173b426fb98b5aae87970b044f40fe0). The matching defaults are unchanged.
+[386 fixed comparisons](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/beta6/RESULTS.md) · [Broadcast format checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0/tests/broadcast/BROADCAST.md) · [Audio on and off](https://github.com/groovybits/ffmpeg-phalign/blob/19363470a2092dee390c783d71be6defa2ca12b8/benchmark/experiments/audio-assist/RECOVERY.md) · [Release roadmap](https://ensomnia.net/lab/roadmap/)
 
-Open [Alpine Light in TapeDeck](https://ensomnia.net/hls-video-gallery/bench.html#tape-alpine) and choose **Load both → VMAF → Run VMAF**. GroovyVideoBench fits the 180p encode to the 360p reference for offline scoring. Check how many pairs matched before interpreting the score.
+The [0.2.0 manifest](https://github.com/groovybits/videobench/blob/suite-v0.2.0/suite.json) keeps the native packages at [framealign 0.3.0-beta.10](https://github.com/groovybits/framealign/tree/bfa78219eb820e68fef1f4b5ddecbab8479fb59f) and [ffmpeg-phalign 0.2.0-beta.10](https://github.com/groovybits/ffmpeg-phalign/tree/719721a35173b426fb98b5aae87970b044f40fe0). The matching defaults are unchanged.
 
-[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
+Open [Alpine light](https://ensomnia.net/hls-video-gallery/bench.html#tape-alpine) in TapeDeck, the [VideoBench](https://ensomnia.net/lab/videobench/) archive. Choose **Load both → Compare clips**. Drag the wipe across a mountain ridge to look for a softer edge in the 180p copy. Step through nearby pairs to see when the difference appears and how long it lasts.
 
-**Which version am I reading?** This branch preserves the earlier CLI baseline. The [pinned revision](https://github.com/groovybits/framealign/tree/bfa78219eb820e68fef1f4b5ddecbab8479fb59f) contains the CLI and Rust library shipped with the suite. Its [decoder](https://github.com/groovybits/framealign/blob/bfa78219eb820e68fef1f4b5ddecbab8479fb59f/decode.rs#L85-L102) scales signatures to 32×32. With `--sadd` the CLI can compare different sizes, ranges and 10-bit and 8-bit inputs. Regional recovery needs equal-size, limited-range 8-bit 4:2:0. Cadence reports describe field order. They leave deinterlacing and VMAF preparation to a separate step. [Working pictures and format tests](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/PICTURE-QUALITY.md).
+For a separate measurement, choose **VMAF → Run VMAF**. VideoBench fits the 180p copy to the 360p reference and scores only matched pairs. Check how many pictures were scored, then select **Worst pair**. Does the lowest score occur when the ridge looks softest?
+
+[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v0.2.0/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
+
+**Which version am I reading?** This branch preserves the earlier CLI baseline. The [pinned revision](https://github.com/groovybits/framealign/tree/bfa78219eb820e68fef1f4b5ddecbab8479fb59f) contains the CLI and Rust library shipped with the suite. Its [decoder](https://github.com/groovybits/framealign/blob/bfa78219eb820e68fef1f4b5ddecbab8479fb59f/decode.rs#L85-L102) scales signatures to 32×32. With `--sadd` the CLI can compare different sizes, ranges and 10-bit and 8-bit inputs. Regional recovery needs equal-size, limited-range 8-bit 4:2:0. Cadence reports describe field order. They leave deinterlacing and VMAF preparation to a separate step. [Working pictures and format tests](https://github.com/groovybits/videobench/blob/suite-v0.2.0/PICTURE-QUALITY.md).
 
 [Pair reports](https://github.com/groovybits/framealign/blob/bfa78219eb820e68fef1f4b5ddecbab8479fb59f/README.md#export-a-limited-set-of-pairs) cover output limits, unmatched spans, clocks and field changes. [FFmpeg output tests](https://github.com/groovybits/ffmpeg-phalign/blob/719721a35173b426fb98b5aae87970b044f40fe0/verify_drain.py) show how to trim one output without truncating the other.
 
@@ -44,11 +48,11 @@ For the shared Rust matcher, use the [pinned Rust sources](https://github.com/gr
 
 [Replay test and results](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · The optional replay check withholds ambiguous occurrences before quality scoring.
 
-## Matched quality in the Beta 12 suite
+## Matched quality in Perception Lab 0.2.0
 
 For standalone `framealign --vmaf`, use two tagged, progressive 1080p BT.709 SDR MP4s with 1–64 frames each. Run `framealign --vmaf -o quality.json reference.mp4 encode.mp4`. This mode needs the paired FFmpeg build with libvmaf, the 3H model, Python 3 and FFprobe. Check the [input limits and model setup](https://github.com/groovybits/framealign/blob/bfa78219eb820e68fef1f4b5ddecbab8479fb59f/README.md#score-matched-pictures-with-vmaf) before running it.
 
-In [GroovyVideoBench](https://ensomnia.net/lab/videobench/), choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/NATIVE-VMAF.md).
+In [VideoBench](https://ensomnia.net/lab/videobench/), choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v0.2.0/NATIVE-VMAF.md).
 
 ## Cargo and the VMAF demo
 
@@ -156,7 +160,7 @@ FFmpeg runs as a separate process. The CLI uses the `scale`, `settb`, `showinfo`
 
 Both captures start concurrently. Alignment begins after capture finishes. A trusted URL or a single `-` for standard input defaults to a ten-second sample unless `--duration` or `--frames` is supplied. `--timeout` sets a wall-clock deadline per decoder. Avoid credentials in command arguments. I tested local playlists, pipes and simulated decoder behavior. Remote transport, continuous monitoring and clock synchronization remain outside these results.
 
-The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v0.2.0-beta.12/PICTURE-QUALITY.md) for quality scoring.
+The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v0.2.0/PICTURE-QUALITY.md) for quality scoring.
 
 ## Offline checks
 
