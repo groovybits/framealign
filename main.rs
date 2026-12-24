@@ -66,6 +66,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
   --opencv-phash      Use system OpenCV on the same luma (native Cargo feature)
+  --opencv-native-luma Use OpenCV on source-sized 8-bit luma (limited by default)
   --phash METHOD      DCT pHash threshold: median63 (default) or mean64
   --max-distance N    Maximum different hash bits, 0-63 (default 8)
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
@@ -146,6 +147,7 @@ struct Options {
     single: bool,
     mean64: bool,
     opencv_phash: bool,
+    opencv_native_luma: bool,
     check_mixes: bool,
     recover_overlays: bool,
     radius: usize,
@@ -165,7 +167,9 @@ struct Options {
 
 impl Options {
     fn hash_label(&self) -> &'static str {
-        if self.opencv_phash {
+        if self.opencv_native_luma {
+            "opencv64-native-luma"
+        } else if self.opencv_phash {
             "opencv64"
         } else if self.mean64 {
             "mean64"
@@ -232,6 +236,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut explicit_median = false;
     let mut mean64 = false;
     let mut opencv_phash = false;
+    let mut opencv_native_luma = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
     let mut radius = None;
@@ -315,14 +320,14 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             }
             Some("--guard-replays") => guard_replays = true,
             Some("--scenes") => scenes = true,
-            Some("--opencv-phash") => {
+            Some(flag @ ("--opencv-phash" | "--opencv-native-luma")) => {
                 if !cfg!(all(feature = "opencv-phash", not(target_family = "wasm"))) {
-                    return Err(
-                        "--opencv-phash requires a native build with --features opencv-phash"
-                            .into(),
-                    );
+                    return Err(format!(
+                        "{flag} requires a native build with --features opencv-phash"
+                    ));
                 }
                 opencv_phash = true;
+                opencv_native_luma |= flag == "--opencv-native-luma";
             }
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
@@ -571,6 +576,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         single,
         mean64,
         opencv_phash,
+        opencv_native_luma,
         check_mixes,
         recover_overlays,
         radius,
@@ -1185,6 +1191,10 @@ mod range_tests {
             let o = flag.unwrap();
             assert!(o.mean64 && o.hash_fn().is_some());
             assert_eq!(o.hash_label(), "opencv64");
+            assert!(!o.opencv_native_luma);
+            let native = parsed("--opencv-native-luma --max-distance 20 a b").unwrap();
+            assert_eq!(native.hash_label(), "opencv64-native-luma");
+            assert!(native.opencv_phash && native.opencv_native_luma && native.distance == 20);
             assert_eq!((o.distance, o.margin), (plain.distance, plain.margin));
         } else {
             assert!(flag.err().unwrap().contains("--features opencv-phash"));

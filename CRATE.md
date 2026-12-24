@@ -19,7 +19,9 @@ target/release/framealign --opencv-phash --phash mean64 reference.mov candidate.
 
 For a control, repeat the command without `--opencv-phash`. Both passes use the same 32×32 luma tiles. The selected Rust threshold method still determines low-contrast eligibility. OpenCV supplies the 64-bit fingerprints for tracking, texture recovery, scene checks and reported distances. In JSON, `phash` records `opencv64` and `phash_gate` records the Rust method. Search bounds and distance thresholds stay unchanged.
 
-The option is off by default. Standard builds and WebAssembly require no OpenCV. The switch affects the native CLI only.
+To isolate the resize step, replace `--opencv-phash` with `--opencv-native-luma`. OpenCV then resizes the source-sized 8-bit Y plane. Each decoder still supplies the ordinary tiles for eligibility, image checks and any reconstructed common-aperture pass. The report labels this mode `opencv64-native-luma`. It assumes limited range (16–235) on each side. Declare full range with `--left-range full` or `--right-range full` as needed. Use fixed-size YUV, width 32–8192 pixels, height up to 8192 and at most 35,389,440 pixels per picture. Regional modes retain their existing limited-range YUV420p requirement.
+
+Both options are off by default. Standard builds and WebAssembly require no OpenCV. The switch affects the native CLI only.
 
 ## 0.4.0 · Previous native benchmark
 

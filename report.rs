@@ -107,6 +107,12 @@ pub fn json(
     }
     let method = opts.hash_label();
     if opts.opencv_phash {
+        if opts.opencv_native_luma {
+            for (index, side) in ["left", "right"].iter().enumerate() {
+                let range = opts.ranges[index].unwrap_or("limited");
+                write!(bounds, r#","phash_{side}_range":"{range}""#).unwrap();
+            }
+        }
         let gate = if opts.mean64 { "mean64" } else { "median63" };
         write!(bounds, r#","phash_gate":"{gate}""#).unwrap();
     }

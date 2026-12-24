@@ -94,9 +94,15 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         "scale=32:32:flags=area,format=gray"
     };
     let regional = opts.regional;
+    let native = opts.opencv_native_luma;
     let packed;
     let layout = if regional {
         packed = crate::regional_decode::layout(layout);
+        &packed
+    } else if native {
+        // Interleave untouched source Y and the ordinary comparison tiles
+        // in one pipe, with a single decoder and one timestamp stream.
+        packed = format!("split=2[src][thumb];[src]extractplanes=y[pack];[thumb]{layout}[th];[pack][th]xstack=inputs=2:layout=0_0|0_h0:fill=black,format=gray");
         &packed
     } else {
         layout
@@ -139,7 +145,7 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         "-threads:v",
         "1",
     ]);
-    if regional {
+    if regional || native {
         // A fractional start can round two distinct PTS to one wrapped
         // packet at the nominal frame rate. Keep the microsecond clock
         // through the private Y4M pipe. showinfo remains authoritative.
@@ -150,7 +156,11 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     }
     cmd.args([
         "-f",
-        if regional { "yuv4mpegpipe" } else { "rawvideo" },
+        if regional || native {
+            "yuv4mpegpipe"
+        } else {
+            "rawvideo"
+        },
         "pipe:1",
     ])
     .stdin(if kind == Kind::Stdin {
@@ -180,9 +190,15 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let file_recovery = opts.file_recovery;
     let limit = if trace { crate::trace::MAX } else { MAX_FRAMES };
     let override_hash = opts.hash_fn();
+    #[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
+    let full = opts.ranges[index] == Some("full");
     let worker = std::thread::spawn(move || {
         if regional {
             let decoded = crate::regional_decode::unpack(frames, limit)?;
+            #[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
+            if native {
+                return crate::opencv_phash::regional(decoded, limit, config, file_recovery);
+            }
             let mut data = features::prepare_with_hash(
                 &decoded.small[..],
                 limit,
@@ -194,6 +210,17 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
             data.pictures = decoded.pictures;
             Ok((data, Some((decoded.width, decoded.height))))
         } else {
+            #[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
+            if native {
+                return crate::opencv_phash::decode(
+                    frames,
+                    limit,
+                    config,
+                    trace,
+                    file_recovery,
+                    full,
+                );
+            }
             features::prepare_with_hash(frames, limit, config, trace, file_recovery, override_hash)
                 .map(|f| (f, None))
         }
@@ -240,6 +267,9 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
         return Err(format!("failed decoding {label} ({status}) {note}"));
     }
     let (hashes, shape) = hashes;
+    if native && timing.native_luma_size(hashes.clip.hashes.len()) != shape {
+        return Err("--opencv-native-luma needs fixed-size 8-bit luma and one timestamp per decoded picture".into());
+    }
     if regional && timing.regional_size() != shape {
         return Err("regional recovery requires fixed-size limited-range yuv420p".into());
     }
