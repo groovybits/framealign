@@ -6,6 +6,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## Unreleased · Checking the picture behind moving graphics
+
+* When the other regional searches return no pairs, short recordings of equal length can now be compared behind independently moving lower strips. Both halves of the program must each identify the same unique partner for every picture in both directions. A competing repeat on either side blocks this search. Motion, color and replay checks may still withhold individual pairs.
+* The Rust adapter can request the standalone CLI’s default median63 tracking profile. The matching FFmpeg source exposes it as `framealign=cli_defaults=1`. Existing profiles keep their settings.
+
 ## 0.4.0 · Frame matching in completed files
 
 * Five [variable timestamp cases](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04#variable-timestamps) rose from 220/450 to 424/450 correct pairs. The shorter recording can skip clock ticks. Each new match still requires a unique reciprocal picture match and movement in at least two regions. The FFmpeg Rust bridge now applies interior matches before checking timing, in the same order as the CLI.
