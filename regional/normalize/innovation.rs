@@ -204,10 +204,14 @@ fn same_clock(s: [Source<'_>; 2]) -> bool {
         })
 }
 
-/// Try same-index proposals first. An empty map may instead select one
+/// For unequal lengths, try regular 30/25 Hz conversion. For equal lengths,
+/// try same-index proposals first. An empty map may instead select one
 /// monotone set of reciprocal field matches. Always merge through the
 /// caller's existing exclusion mask.
 pub fn synchronous(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -> Vec<Lock> {
+    if s[0].times.len() != s[1].times.len() {
+        return rate_conversion(s, (w, h), fixed);
+    }
     let n = s[0].times.len();
     if !(12..=256).contains(&n)
         || w < 96
@@ -315,6 +319,221 @@ fn diagonal(s: [Source<'_>; 2], w: usize, h: usize, fixed: &[Lock]) -> Vec<Lock>
         })
         .map(|i| (i, i, (hash(s[0], i) ^ hash(s[1], i)).count_ones()))
         .collect()
+}
+
+// A 30 Hz step spans five ticks at 150 Hz, a 25 Hz step spans six.
+// Accept only regular clocks, allowing 1 ms of timestamp rounding at each
+// position. Clock offsets need not agree, and variable rates abstain.
+fn regular_rate(t: &[i64], hz: i128) -> bool {
+    t.iter().enumerate().all(|(i, &v)| {
+        v != i64::MIN
+            && ((i128::from(v) - i128::from(t[0])) * hz - i as i128 * 1_000_000).abs() <= hz * 1_000
+    })
+}
+
+fn rate_conversion(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -> Vec<Lock> {
+    if w < 96
+        || h < 64
+        || s.iter().any(|d| {
+            let n = d.times.len();
+            !(20..=256).contains(&n)
+                || dimensions(w, h, n) != Some(d.pictures.len())
+                || d.thumbnails.len() != n * STRIDE
+        })
+    {
+        return vec![];
+    }
+    let flip = s[0].times.len() < s[1].times.len();
+    let [fast, slow] = if flip { [s[1], s[0]] } else { s };
+    let (m, n) = (fast.times.len(), slow.times.len());
+    if fixed.len() >= n
+        || (5 * m).abs_diff(6 * n) > 6
+        || !regular_rate(fast.times, 30)
+        || !regular_rate(slow.times, 25)
+    {
+        return vec![];
+    }
+    let [Some(left), Some(right)] = [fast, slow].map(|d| guard::replay_mask(d.pictures, w, h))
+    else {
+        return vec![];
+    };
+    let frame_len = w * h * 3 / 2;
+    let frame = |d: usize, i: usize| &[fast, slow][d].pictures[i * frame_len..(i + 1) * frame_len];
+    let (idx, ends) = lattice(w, h, &Model::default());
+    let [a, b] = [fast, slow].map(|d| {
+        d.pictures
+            .chunks_exact(w * h * 3 / 2)
+            .map(|p| Sample::new(p, w, h, &idx))
+            .collect::<Vec<_>>()
+    });
+    // Neither timestamps nor earlier accepted pairs nominate a winner.
+    let scores: Vec<Vec<_>> = a
+        .iter()
+        .map(|x| b.iter().map(|y| x.spatial(y)).collect())
+        .collect();
+    let mut peaks = vec![];
+    for (j, y) in b.iter().enumerate() {
+        let i = (0..m)
+            .max_by(|&i, &k| scores[i][j].total_cmp(&scores[k][j]))
+            .unwrap();
+        let r = scores[i][j];
+        if !left[i]
+            && !right[j]
+            && r >= 0.95
+            && a[i].consistent(y)
+            && (0..m).all(|k| i == k || r > scores[k][j] + 1e-6)
+            && (0..n).all(|k| j == k || r > scores[i][k] + 1e-6)
+        {
+            if crate::regional::conflict(frame(0, i), frame(1, j), w, h) {
+                continue;
+            }
+            peaks.push((i, j));
+        }
+    }
+    // The nearest fast frame is within two ticks of a slow instant.
+    // Learn the unknown offset from reciprocal pictures. Require strong
+    // support for each residue and a single admissible five-tick window.
+    let tick = |i: usize, j: usize| 5 * i as i32 - 6 * j as i32;
+    let mut votes = std::collections::BTreeMap::new();
+    for &(i, j) in &peaks {
+        *votes.entry(tick(i, j)).or_insert(0usize) += 1;
+    }
+    let mut phases = votes.keys().copied().filter(|&phase| {
+        let counts = [-2, -1, 0, 1, 2].map(|d| votes.get(&(phase + d)).copied().unwrap_or(0));
+        counts.iter().all(|&k| 12 * k >= n) && counts.iter().sum::<usize>() * 5 >= 3 * n
+    });
+    let Some(phase) = phases.next() else {
+        return vec![];
+    };
+    let fits = |i: usize, j: usize| tick(i, j).abs_diff(phase) <= 2;
+    let order = |i, j| if flip { (j, i) } else { (i, j) };
+    if phases.next().is_some()
+        || fixed.iter().any(|&(x, y, _)| {
+            let (i, j) = order(x, y);
+            i >= m || j >= n || !fits(i, j)
+        })
+    {
+        return vec![];
+    }
+    peaks.retain(|&(i, j)| fits(i, j));
+    let mean = Mean64::new();
+    let hash = |d: Source<'_>, i: usize| {
+        mean.raw(
+            d.thumbnails[i * STRIDE..i * STRIDE + 1024]
+                .try_into()
+                .unwrap(),
+        )
+    };
+    let mut out = vec![];
+    for &(i, j) in &peaks {
+        let (x, y) = order(i, j);
+        if fixed.iter().any(|&(u, v, _)| u == x || v == y) {
+            continue;
+        }
+        // Corroborate the candidate's own motion against two nearby
+        // independent pictures, with support in separate quadrants.
+        let support = peaks
+            .iter()
+            .filter(|&&(p, q)| {
+                if !(1..=8).contains(&q.abs_diff(j)) {
+                    return false;
+                }
+                let (r, v) = displacement([&a[i], &a[p]], [&b[j], &b[q]], ends);
+                r >= 0.5 && v >= 2
+            })
+            .nth(1)
+            .is_some();
+        if support {
+            out.push((x, y, (hash(fast, i) ^ hash(slow, j)).count_ones()));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod rate_tests {
+    use super::{rate_conversion, Lock, Source, STRIDE};
+    const W: usize = 96;
+    const H: usize = 64;
+    const F: usize = W * H * 3 / 2;
+
+    // Select nearby originals at a nonzero phase. The two clock origins
+    // themselves are arbitrary, so no timestamp directly labels a picture.
+    fn example(
+        shift: i64,
+        duplicate: bool,
+        vfr: bool,
+        reverse: bool,
+        locks: &[Lock],
+    ) -> (Vec<Lock>, Vec<Lock>) {
+        let mut state = 12345u32;
+        let mut a = vec![128; 36 * F];
+        for f in a.chunks_exact_mut(F) {
+            for p in &mut f[..W * H] {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                *p = 25 + ((state >> 24) % 180) as u8;
+            }
+        }
+        let time: Vec<_> = (0..36).map(|i| i * 1_000_000i64 / 30).collect();
+        let mut pts: Vec<_> = (0..30).map(|i| i * 40_000i64).collect();
+        let mut b = vec![];
+        let mut expected = vec![];
+        for (j, &t) in pts.iter().enumerate() {
+            let i = (0..time.len())
+                .min_by_key(|&i| time[i].abs_diff(t + shift))
+                .unwrap();
+            b.extend_from_slice(&a[i * F..(i + 1) * F]);
+            expected.push(if reverse { (j, i, 0) } else { (i, j, 0) });
+        }
+        if duplicate {
+            b.copy_within(10 * F..11 * F, 11 * F);
+        }
+        if vfr {
+            pts[12] += 3000;
+        }
+        pts.iter_mut().for_each(|v| *v += 8_000_000);
+        let thumbs = vec![0; time.len() * STRIDE];
+        let first = Source {
+            pictures: &a,
+            thumbnails: &thumbs,
+            times: &time,
+            sound: None,
+        };
+        let second = Source {
+            pictures: &b,
+            thumbnails: &thumbs[..pts.len() * STRIDE],
+            times: &pts,
+            sound: None,
+        };
+        let s = if reverse {
+            [second, first]
+        } else {
+            [first, second]
+        };
+        (rate_conversion(s, (W, H), locks), expected)
+    }
+
+    #[test]
+    fn learns_the_phase_and_keeps_existing_locks() {
+        for reverse in [false, true] {
+            for shift in [-7_000, 13_000] {
+                let (found, mut expected) = example(shift, false, false, reverse, &[]);
+                assert_eq!(found, expected);
+                let lock = expected.remove(5);
+                assert_eq!(example(shift, false, false, reverse, &[lock]).0, expected);
+                assert!(example(shift, false, false, reverse, &[(4, 14, 0)])
+                    .0
+                    .is_empty());
+            }
+        }
+    }
+    #[test]
+    fn clocks_cannot_override_variable_pacing_or_duplicate_pictures() {
+        assert!(example(7_000, false, true, false, &[]).0.is_empty());
+        let (found, mut expected) = example(7_000, true, false, false, &[]);
+        expected.drain(10..12);
+        assert_eq!(found, expected);
+    }
 }
 
 #[cfg(test)]

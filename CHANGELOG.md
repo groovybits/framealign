@@ -8,6 +8,8 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## 0.4.0-dev.1 · Native development
 
+* Five separate [30 to 25 fps development cases](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04#frame-rate-conversion) rose from 232 to 452 correct pairs out of 500. The timing pattern must agree with mutual picture matches and neighboring motion. Both input orders retained all 232 pairs with no wrong additions.
+
 * For compressed pictures with matching clocks, compare changes in multiple regions four or eight pictures before and after a candidate. A tied or better distant copy blocks this new recovery path.
 * When the initial map and same-index search are empty, check for reversed field timing. Both sides of each exchange must be identifiable. Emit at most one pair per exchange to keep the result in time order.
 * On [36 fixed development cases](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04), the CLI and Rust-backed filter recovered 600 additional pairs, keeping all 1,229 prior pairs with their original distances. No wrong pairs were observed. The full evaluation is pending.
