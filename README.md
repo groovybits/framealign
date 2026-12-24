@@ -169,6 +169,8 @@ Fresh encodes can change the result. In one repeat, the final 360p segment of Al
 
 The default tracker compares a 63-bit DCT fingerprint and a 16 by 16 luma grid from each 32 by 32 grayscale thumbnail. It requires agreement in both directions and rejects crossings. Tracking searches four frames on either side of its prediction and widens the search to 96 on startup or recovery. `--window` and `--search` set those radii. `--global` and `--hash-only` are separate all-pairs modes. Both exclude `--temporal`.
 
+In development, two consecutive strong observations at the same offset let tracking look ahead up to two frames before widening its search. If the timing holds, the uncertain pictures stay unpaired in this pass. If the prediction fails a third time or the input ends before confirmation, recovery starts at the first miss. Exact challengers, possible short edits and distant sequence hints still receive the usual checks.
+
 | Field | Meaning |
 | --- | --- |
 | `pairs` | Zero-based triples of reference index, candidate index and differing fingerprint bits. |
