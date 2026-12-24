@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Same-clock recovery for a pair of bounded, complete files. A stationary
+//! Clock-supported recovery for a pair of bounded, complete files. A stationary
 //! background or a persistent bug contributes no temporal evidence.
 use super::{border, Data, Model, COLS, ROWS};
 use crate::regional::{dimensions, guard, Mean64, Source, STRIDE};
@@ -204,7 +204,7 @@ fn same_clock(s: [Source<'_>; 2]) -> bool {
         })
 }
 
-/// For unequal lengths, try regular 30/25 Hz conversion. For equal lengths,
+/// For unequal lengths, try 30/25 Hz conversion or preserved sparse timestamps. For equal lengths,
 /// try same-index proposals first. An empty map may instead select one
 /// monotone set of reciprocal field matches. Always merge through the
 /// caller's existing exclusion mask.
@@ -331,6 +331,90 @@ fn regular_rate(t: &[i64], hz: i128) -> bool {
     })
 }
 
+// A recording can preserve presentation times while skipping pictures.
+// Express the shorter file on the longer file's regular clock. Check both
+// individual steps and accumulated rounding to reject drift or clock resets.
+// The origin is arbitrary. It will be established from the pictures.
+fn sparse_grid(fast: &[i64], slow: &[i64]) -> Option<Vec<usize>> {
+    if fast.contains(&i64::MIN) || slow.contains(&i64::MIN) {
+        return None;
+    }
+    let span = i128::from(*fast.last()?) - i128::from(fast[0]);
+    let periods = fast.len() as i128 - 1;
+    if span < 8000 * periods || periods == 0 {
+        return None;
+    }
+    let on_grid = |pts: i64, origin: i64, k: usize| {
+        let elapsed = i128::from(pts) - i128::from(origin);
+        (elapsed * periods - k as i128 * span).abs() <= 1500 * periods
+    };
+    if !fast
+        .iter()
+        .enumerate()
+        .all(|(i, &t)| on_grid(t, fast[0], i))
+    {
+        return None;
+    }
+    let mut ticks = vec![0];
+    let mut steps = [0; 2];
+    for p in slow.windows(2) {
+        let step = if on_grid(p[1], p[0], 1) {
+            1
+        } else if on_grid(p[1], p[0], 2) {
+            2
+        } else {
+            return None;
+        };
+        let tick = ticks.last()? + step;
+        if tick >= fast.len() || !on_grid(p[1], slow[0], tick) {
+            return None;
+        }
+        ticks.push(tick);
+        steps[step - 1] += 1;
+    }
+    // Isolated edits and constant clock conversions use other paths.
+    steps.into_iter().all(|count| count >= 3).then_some(ticks)
+}
+
+// Require a majority of reciprocal picture matches at one offset, with
+// neighboring matches across the short and long intervals independently.
+// Neither the offset nor a time-grid position can create a pair.
+fn sparse_phase(ticks: &[usize], peaks: &[(usize, usize)]) -> Option<i32> {
+    let mut votes = std::collections::BTreeMap::new();
+    for &(i, j) in peaks {
+        *votes.entry(i as i32 - ticks[j] as i32).or_insert(0usize) += 1;
+    }
+    let (&phase, _) = votes.iter().find(|&(_, &v)| 5 * v >= 3 * ticks.len())?;
+    let mut verified = vec![false; ticks.len()];
+    for &(i, j) in peaks {
+        verified[j] = i as i32 == ticks[j] as i32 + phase;
+    }
+    let mut steps = [0; 2];
+    for j in 1..ticks.len() {
+        if verified[j] && verified[j - 1] {
+            steps[ticks[j] - ticks[j - 1] - 1] += 1;
+        }
+    }
+    steps.into_iter().all(|count| count >= 2).then_some(phase)
+}
+
+fn rate_phase(n: usize, peaks: &[(usize, usize)]) -> Option<i32> {
+    // The nearest fast frame is within two ticks of a slow instant.
+    // Learn the unknown offset from reciprocal pictures. Require strong
+    // support for each residue and a single admissible five-tick window.
+    let tick = |i: usize, j: usize| 5 * i as i32 - 6 * j as i32;
+    let mut votes = std::collections::BTreeMap::new();
+    for &(i, j) in peaks {
+        *votes.entry(tick(i, j)).or_insert(0usize) += 1;
+    }
+    let mut phases = votes.keys().copied().filter(|&phase| {
+        let counts = [-2, -1, 0, 1, 2].map(|d| votes.get(&(phase + d)).copied().unwrap_or(0));
+        counts.iter().all(|&k| 12 * k >= n) && counts.iter().sum::<usize>() * 5 >= 3 * n
+    });
+    let phase = phases.next()?;
+    phases.next().is_none().then_some(phase)
+}
+
 fn rate_conversion(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -> Vec<Lock> {
     if w < 96
         || h < 64
@@ -346,13 +430,19 @@ fn rate_conversion(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -
     let flip = s[0].times.len() < s[1].times.len();
     let [fast, slow] = if flip { [s[1], s[0]] } else { s };
     let (m, n) = (fast.times.len(), slow.times.len());
-    if fixed.len() >= n
-        || (5 * m).abs_diff(6 * n) > 6
-        || !regular_rate(fast.times, 30)
-        || !regular_rate(slow.times, 25)
-    {
+    if fixed.len() >= n {
         return vec![];
     }
+    let grid = if (5 * m).abs_diff(6 * n) <= 6
+        && regular_rate(fast.times, 30)
+        && regular_rate(slow.times, 25)
+    {
+        None
+    } else if let Some(ticks) = sparse_grid(fast.times, slow.times) {
+        Some(ticks)
+    } else {
+        return vec![];
+    };
     let [Some(left), Some(right)] = [fast, slow].map(|d| guard::replay_mask(d.pictures, w, h))
     else {
         return vec![];
@@ -390,29 +480,20 @@ fn rate_conversion(s: [Source<'_>; 2], (w, h): (usize, usize), fixed: &[Lock]) -
             peaks.push((i, j));
         }
     }
-    // The nearest fast frame is within two ticks of a slow instant.
-    // Learn the unknown offset from reciprocal pictures. Require strong
-    // support for each residue and a single admissible five-tick window.
-    let tick = |i: usize, j: usize| 5 * i as i32 - 6 * j as i32;
-    let mut votes = std::collections::BTreeMap::new();
-    for &(i, j) in &peaks {
-        *votes.entry(tick(i, j)).or_insert(0usize) += 1;
-    }
-    let mut phases = votes.keys().copied().filter(|&phase| {
-        let counts = [-2, -1, 0, 1, 2].map(|d| votes.get(&(phase + d)).copied().unwrap_or(0));
-        counts.iter().all(|&k| 12 * k >= n) && counts.iter().sum::<usize>() * 5 >= 3 * n
-    });
-    let Some(phase) = phases.next() else {
-        return vec![];
+    let phase = match &grid {
+        Some(ticks) => sparse_phase(ticks, &peaks),
+        None => rate_phase(n, &peaks),
     };
-    let fits = |i: usize, j: usize| tick(i, j).abs_diff(phase) <= 2;
+    let Some(phase) = phase else { return vec![] };
+    let fits = |i: usize, j: usize| match &grid {
+        Some(ticks) => i as i32 == ticks[j] as i32 + phase,
+        None => (5 * i as i32 - 6 * j as i32).abs_diff(phase) <= 2,
+    };
     let order = |i, j| if flip { (j, i) } else { (i, j) };
-    if phases.next().is_some()
-        || fixed.iter().any(|&(x, y, _)| {
-            let (i, j) = order(x, y);
-            i >= m || j >= n || !fits(i, j)
-        })
-    {
+    if fixed.iter().any(|&(x, y, _)| {
+        let (i, j) = order(x, y);
+        i >= m || j >= n || !fits(i, j)
+    }) {
         return vec![];
     }
     peaks.retain(|&(i, j)| fits(i, j));
@@ -682,5 +763,109 @@ mod tests {
             }
         }
         assert!(compare(&a, &a, &clock(), &[]).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod sparse_tests {
+    use super::{sparse_grid, sparse_phase, synchronous, Lock, Source, STRIDE};
+
+    const W: usize = 96;
+    const H: usize = 64;
+    const F: usize = W * H * 3 / 2;
+    const TICKS: [usize; 24] = [
+        0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30,
+    ];
+
+    fn clocks() -> (Vec<i64>, Vec<i64>) {
+        // Independent origins and millisecond rounding of a 30000/1001 clock.
+        let stamp = |i: usize| ((i as i64 * 1001 + 15) / 30) * 1000;
+        let fast = (0..36).map(|i| stamp(i) - 900_000).collect();
+        let slow = TICKS.map(|i| stamp(i) + 8_071_000).to_vec();
+        (fast, slow)
+    }
+
+    #[test]
+    fn mixed_steps_allow_rounding_but_reject_drift_and_jumps() {
+        let (fast, slow) = clocks();
+        assert_eq!(sparse_grid(&fast, &slow).unwrap(), TICKS);
+        assert!(sparse_grid(&fast, &fast[..24]).is_none());
+        let mut jump = slow.clone();
+        jump[10] += 4_000;
+        assert!(sparse_grid(&fast, &jump).is_none());
+        let mut drift = slow.clone();
+        for (j, t) in drift.iter_mut().enumerate() {
+            *t += j as i64 * 150;
+        }
+        assert!(sparse_grid(&fast, &drift).is_none());
+        let mut irregular = fast.clone();
+        irregular[11] += 4_000;
+        assert!(sparse_grid(&irregular, &slow).is_none());
+    }
+
+    #[test]
+    fn phase_needs_a_majority_and_support_across_both_step_sizes() {
+        let peaks: Vec<_> = TICKS.iter().enumerate().map(|(j, i)| (i + 3, j)).collect();
+        assert_eq!(sparse_phase(&TICKS, &peaks), Some(3));
+        let short_only: Vec<_> = peaks.iter().copied().filter(|&(_, j)| j % 3 != 2).collect();
+        assert_eq!(sparse_phase(&TICKS, &short_only), None);
+        let split: Vec<_> = peaks.iter().map(|&(i, j)| (i + j / 12, j)).collect();
+        assert_eq!(sparse_phase(&TICKS, &split), None);
+    }
+
+    #[test]
+    fn sparse_matches_need_unique_pictures_and_respect_locks_in_both_orders() {
+        let (fast, slow) = clocks();
+        let mut a = vec![128; fast.len() * F];
+        let mut state = 117u32;
+        for frame in a.chunks_exact_mut(F) {
+            for p in &mut frame[..W * H] {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                *p = 25 + ((state >> 24) % 180) as u8;
+            }
+        }
+        // The first three fast pictures precede the shorter capture.
+        let mut b = Vec::new();
+        for i in TICKS {
+            b.extend_from_slice(&a[(i + 3) * F..(i + 4) * F]);
+        }
+        let thumbs = vec![0; fast.len() * STRIDE];
+        let check = |a: &[u8], b: &[u8], withheld: &[usize]| {
+            let left = Source {
+                pictures: a,
+                times: &fast,
+                thumbnails: &thumbs,
+                sound: None,
+            };
+            let right = Source {
+                pictures: b,
+                times: &slow,
+                thumbnails: &thumbs[..slow.len() * STRIDE],
+                sound: None,
+            };
+            for reverse in [false, true] {
+                let sources = if reverse {
+                    [right, left]
+                } else {
+                    [left, right]
+                };
+                let pair = |i, j| if reverse { (j, i, 0) } else { (i, j, 0) };
+                let mut expected: Vec<Lock> = TICKS
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| !withheld.contains(j))
+                    .map(|(j, i)| pair(i + 3, j))
+                    .collect();
+                assert_eq!(synchronous(sources, (W, H), &[]), expected);
+                let lock = expected.remove(1);
+                assert_eq!(synchronous(sources, (W, H), &[lock]), expected);
+                assert!(synchronous(sources, (W, H), &[pair(5, 1)]).is_empty());
+            }
+        };
+        check(&a, &b, &[]);
+        b.copy_within(5 * F..6 * F, 6 * F); // A held picture makes both copies ambiguous.
+        b[12 * F..13 * F].copy_from_slice(&a[34 * F..35 * F]); // Unique but off phase.
+        a.copy_within(27 * F..28 * F, 0); // A distant rival for slow picture 18.
+        check(&a, &b, &[5, 6, 12, 18]);
     }
 }

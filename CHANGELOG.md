@@ -8,6 +8,8 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 ## 0.4.0-dev.1 · Native development
 
+* Five [variable timestamp cases](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04#variable-timestamps) rose from 220/450 to 424/450 correct pairs. The shorter recording can skip clock ticks. Each new match still requires a unique reciprocal picture match and movement in at least two regions. The FFmpeg Rust bridge now applies interior matches before checking timing, in the same order as the CLI.
+
 * Five separate [30 to 25 fps development cases](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04#frame-rate-conversion) rose from 232 to 452 correct pairs out of 500. The timing pattern must agree with mutual picture matches and neighboring motion. Both input orders retained all 232 pairs with no wrong additions.
 
 * For compressed pictures with matching clocks, compare changes in multiple regions four or eight pictures before and after a candidate. A tied or better distant copy blocks this new recovery path.
