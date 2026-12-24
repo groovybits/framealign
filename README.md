@@ -207,6 +207,19 @@ With `--sadd`, `static_chunks` groups six or more low-change frames. The mean ab
 
 For local .m3u8 and .m3u inputs, missing files, explicit gaps and discontinuities now stop a direct comparison. The preflight covers the media playlists in a simple variant master. It checks all listed variants, including unselected ones. It cannot validate network delivery or the contents of each segment. A local open playlist needs a timeout. See [streaming tests and the offline period helper](STREAMS.md).
 
+## Optional OpenCV pHash experiment
+
+Install system OpenCV 4 with the contrib `img_hash` module, a C++17 compiler and `pkg-config`. Check that `pkg-config --modversion opencv4` succeeds.
+
+```sh
+cargo build --release --locked --features opencv-phash --bin framealign
+target/release/framealign --opencv-phash --phash mean64 reference.mov candidate.mp4
+```
+
+For a control, repeat the command without `--opencv-phash`. Both passes use the same 32×32 luma tiles. The selected Rust threshold method still determines low-contrast eligibility. OpenCV supplies the 64-bit fingerprints for tracking, texture recovery, scene checks and reported distances. In JSON, `phash` records `opencv64` and `phash_gate` records the Rust method. Search bounds and distance thresholds stay unchanged.
+
+The option is off by default. Standard builds and WebAssembly require no OpenCV. The switch affects the native CLI only.
+
 ## Local footage
 
 Nine eight-second excerpts at 24 fps were tested in both directions. The sweep covers 16 edited downscales per clip across H.264, HEVC, VP9 and AV1, a trim, a freeze and disjoint even and odd frames. The counts below use the forward pass with `--temporal --sadd`. A unique source picture in both inputs counts once per trial. Repeated encodes share source frames.

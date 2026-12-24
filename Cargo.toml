@@ -13,6 +13,9 @@ keywords = ["video", "ffmpeg", "alignment", "phash", "broadcast"]
 categories = ["multimedia::audio", "multimedia::video", "command-line-utilities"]
 include = [
     "/Cargo.toml",
+    "/build.rs",
+    "/opencv_phash.rs",
+    "/opencv_phash.cpp",
     "/Cargo.lock",
     "/adaptive.rs",
     "/audio.rs",
@@ -86,6 +89,10 @@ include = [
     "/timeline.rs",
     "/window.rs",
 ]
+
+[features]
+default = []
+opencv-phash = []
 
 [lib]
 path = "bridge.rs"

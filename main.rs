@@ -17,6 +17,8 @@ mod input;
 pub mod mean64;
 mod mixture;
 mod neighborhood;
+#[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
+mod opencv_phash;
 mod overlay;
 mod rate_repeat;
 mod recovery;
@@ -63,6 +65,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   streams as 48 kHz mono. AV mode runs the full video checks independently.
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
+  --opencv-phash      Use system OpenCV on the same luma (native Cargo feature)
   --phash METHOD      DCT pHash threshold: median63 (default) or mean64
   --max-distance N    Maximum different hash bits, 0-63 (default 8)
   --margin N          Minimum hash lead over runner-up, 1-63 (default 4)
@@ -142,6 +145,7 @@ struct Options {
     regional_clock: bool,
     single: bool,
     mean64: bool,
+    opencv_phash: bool,
     check_mixes: bool,
     recover_overlays: bool,
     radius: usize,
@@ -160,6 +164,24 @@ struct Options {
 }
 
 impl Options {
+    fn hash_label(&self) -> &'static str {
+        if self.opencv_phash {
+            "opencv64"
+        } else if self.mean64 {
+            "mean64"
+        } else {
+            "median63"
+        }
+    }
+
+    fn hash_fn(&self) -> Option<features::HashFn> {
+        #[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
+        if self.opencv_phash {
+            return Some(opencv_phash::hash);
+        }
+        None
+    }
+
     fn output_count(&self, available: usize) -> usize {
         match self.max_pairs {
             0 => available,
@@ -209,6 +231,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut regional_clock = false;
     let mut explicit_median = false;
     let mut mean64 = false;
+    let mut opencv_phash = false;
     let mut check_mixes = false;
     let mut recover_overlays = false;
     let mut radius = None;
@@ -292,6 +315,15 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             }
             Some("--guard-replays") => guard_replays = true,
             Some("--scenes") => scenes = true,
+            Some("--opencv-phash") => {
+                if !cfg!(all(feature = "opencv-phash", not(target_family = "wasm"))) {
+                    return Err(
+                        "--opencv-phash requires a native build with --features opencv-phash"
+                            .into(),
+                    );
+                }
+                opencv_phash = true;
+            }
             Some("--phash") => {
                 mean64 = match args.next().as_deref().and_then(|s| s.to_str()) {
                     Some("mean64") => true,
@@ -538,6 +570,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         regional_clock,
         single,
         mean64,
+        opencv_phash,
         check_mixes,
         recover_overlays,
         radius,
@@ -572,7 +605,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             },
             None,
             [clock.monotonic_pts(n), None],
-            opts.mean64,
+            opts.hash_label(),
         );
         let data = format!("{{\"scenes\":{view},\"left_timing\":{}}}\n", clock.json(n));
         write_report(
@@ -627,7 +660,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     let mut seed = None;
     let mut extra = None;
     if opts.regional {
-        use framealign::regional::{recover, Source};
+        use framealign::regional::{recover_with_hash, Source};
         let (w, h) = lclock
             .regional_size()
             .ok_or("unsupported regional picture layout")?;
@@ -659,7 +692,26 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             .flatten()
             .map(|r| (r.reference as usize, r.candidate as usize))
             .collect();
-        let mut review = recover(sources, w, h, &fixed, &gaps, opts.regional_clock)?;
+        let mut review = recover_with_hash(
+            sources,
+            w,
+            h,
+            &fixed,
+            &gaps,
+            opts.regional_clock,
+            opts.hash_fn(),
+        )?;
+        // Regional gates use pictures. Their reported distances must use the
+        // same cached hash as the primary pass, including low-contrast tiles.
+        let rescore = |pairs: &mut [(usize, usize, u32)]| {
+            if opts.opencv_phash {
+                for (i, j, bits) in pairs {
+                    *bits = (left.clip.raw[*i] ^ right.clip.raw[*j]).count_ones();
+                }
+            }
+        };
+        rescore(&mut review.added);
+        rescore(&mut review.program);
         if let Some(summary) = mixtures.as_mut() {
             summary.recheck_aperture(&mut a, &review.aperture_checked);
         }
@@ -686,9 +738,11 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             added.retain(|&[i, _]| a.left[i] == align::Reason::Matched);
             ticker_added.retain(|&[i, _]| a.left[i] == align::Reason::Matched);
         }
-        let interior = regional::interior(sources, (w, h), &a.pairs);
+        let mut interior = regional::interior(sources, (w, h), &a.pairs);
+        rescore(&mut interior);
         added.extend(a.merge_program(&interior));
-        let sync = regional::synchronous(sources, (w, h), &a.pairs);
+        let mut sync = regional::synchronous(sources, (w, h), &a.pairs);
+        rescore(&mut sync);
         added.extend(a.merge_program(&sync));
         added.sort_unstable();
         let withheld = !repeat_gaps.is_empty()
@@ -893,7 +947,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
                 lclock.monotonic_pts(first.hashes.len()),
                 rclock.monotonic_pts(second.hashes.len()),
             ],
-            opts.mean64,
+            opts.hash_label(),
         );
         data.truncate(data.trim_end().len() - 1);
         data.push_str(&format!(",\n  \"scenes\": {view}\n}}\n"));
@@ -1121,6 +1175,22 @@ mod range_tests {
             Err("expected analysis".into())
         }
     }
+    #[test]
+    fn opencv_is_native_and_opt_in() {
+        let plain = parsed("a b").unwrap();
+        assert_eq!(plain.hash_label(), "median63");
+        assert!(plain.hash_fn().is_none());
+        let flag = parsed("--opencv-phash --phash mean64 a b");
+        if cfg!(all(feature = "opencv-phash", not(target_family = "wasm"))) {
+            let o = flag.unwrap();
+            assert!(o.mean64 && o.hash_fn().is_some());
+            assert_eq!(o.hash_label(), "opencv64");
+            assert_eq!((o.distance, o.margin), (plain.distance, plain.margin));
+        } else {
+            assert!(flag.err().unwrap().contains("--features opencv-phash"));
+        }
+    }
+
     #[test]
     fn range_is_per_input_and_optional() {
         assert_eq!(parsed("a b").unwrap().ranges, [None, None]);

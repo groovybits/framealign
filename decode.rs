@@ -179,15 +179,23 @@ fn decode(opts: &crate::Options, index: usize, stop: &AtomicBool) -> Result<Resu
     let trace = opts.trace_gaps || regional || opts.cadence_recovery;
     let file_recovery = opts.file_recovery;
     let limit = if trace { crate::trace::MAX } else { MAX_FRAMES };
+    let override_hash = opts.hash_fn();
     let worker = std::thread::spawn(move || {
         if regional {
             let decoded = crate::regional_decode::unpack(frames, limit)?;
-            let mut data =
-                features::prepare_batch(&decoded.small[..], limit, config, true, file_recovery)?;
+            let mut data = features::prepare_with_hash(
+                &decoded.small[..],
+                limit,
+                config,
+                true,
+                file_recovery,
+                override_hash,
+            )?;
             data.pictures = decoded.pictures;
             Ok((data, Some((decoded.width, decoded.height))))
         } else {
-            features::prepare_batch(frames, limit, config, trace, file_recovery).map(|f| (f, None))
+            features::prepare_with_hash(frames, limit, config, trace, file_recovery, override_hash)
+                .map(|f| (f, None))
         }
     });
     let start = Instant::now();

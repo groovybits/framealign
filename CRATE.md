@@ -8,6 +8,19 @@ Rust library and command-line tool for locating corresponding pictures across vi
 
 For short, equal-length recordings with different moving graphics, `--sadd --file-recovery --regional-recovery` can use independent picture detail above the graphics when the ordinary searches yield no matches. Repeats and ambiguous pictures can remain unpaired. To compare default tracking with FFmpeg, build [ffmpeg-phalign 0.6.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v0.6.0) against this core and use `framealign=cli_defaults=1` on identical 8-bit working pictures.
 
+## Optional OpenCV pHash experiment
+
+Install system OpenCV 4 with the contrib `img_hash` module, a C++17 compiler and `pkg-config`. Check that `pkg-config --modversion opencv4` succeeds.
+
+```sh
+cargo build --release --locked --features opencv-phash --bin framealign
+target/release/framealign --opencv-phash --phash mean64 reference.mov candidate.mp4
+```
+
+For a control, repeat the command without `--opencv-phash`. Both passes use the same 32×32 luma tiles. The selected Rust threshold method still determines low-contrast eligibility. OpenCV supplies the 64-bit fingerprints for tracking, texture recovery, scene checks and reported distances. In JSON, `phash` records `opencv64` and `phash_gate` records the Rust method. Search bounds and distance thresholds stay unchanged.
+
+The option is off by default. Standard builds and WebAssembly require no OpenCV. The switch affects the native CLI only.
+
 ## 0.4.0 · Previous native benchmark
 
 Build this checkout with `cargo build --release --locked`. The optional regional pass can use a longer view of motion in compressed recordings and recover ordered pairs when field timing has been reversed. Rebuild the FFmpeg `framealign` filter with the same Rust source to use both changes. [Development evidence and limits](https://github.com/groovybits/ffmpeg-phalign/tree/main/benchmark/experiments/studio04).
