@@ -23,6 +23,7 @@ include = [
     "/CRATE.md",
     "/LICENSE",
     "/main.rs",
+    "/position.rs",
     "/vmaf_cli.py",
     "/bridge.rs",
     "/api.rs",

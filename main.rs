@@ -20,6 +20,7 @@ mod neighborhood;
 #[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
 mod opencv_phash;
 mod overlay;
+mod position;
 mod rate_repeat;
 mod recovery;
 mod refine;
@@ -51,7 +52,7 @@ const HELP: &str =
     "FrameAlign - match pictures in two local files, streams or bounded live captures
 
 Usage: framealign [OPTIONS] REFERENCE CANDIDATE
-       framealign --vmaf [-o quality.json] REFERENCE.mp4 CANDIDATE.mp4
+       framealign --vmaf [--alignment off] [-o quality.json] REFERENCE.mp4 CANDIDATE.mp4
        framealign --scenes [OPTIONS] INPUT
        framealign --audio-fingerprints REFERENCE [CANDIDATE]
        framealign --audio-align REFERENCE CANDIDATE
@@ -65,6 +66,9 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   streams as 48 kHz mono. AV mode runs the full video checks independently.
 
   -o, --output FILE   Write a new JSON report. Default is stdout.
+  --alignment on|off  Match by content (on, default) or assume synchronized
+                      inputs (off). Off pairs by decoded position only, labels
+                      both tails, and never reports a verified match.
   --opencv-phash      Use system OpenCV on the same luma (native Cargo feature)
   --opencv-native-luma Use OpenCV on source-sized 8-bit luma (limited by default)
   --phash METHOD      DCT pHash threshold: median63 (default) or mean64
@@ -123,6 +127,7 @@ or FRAMEALIGN_FFMPEG set to its executable. For short clips, up to
 
 #[derive(Debug)]
 struct Options {
+    positional: bool,
     files: [PathBuf; 2],
     output: Option<PathBuf>,
     distance: u32,
@@ -209,6 +214,8 @@ fn number(arg: Option<OsString>, flag: &str, min: u32) -> Result<u32, String> {
 fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut selections = [source::Select::default(), source::Select::default()];
     let (mut duration, mut frames, mut timeout) = (None, None, None);
+    let mut alignment = None;
+    let mut recognition_option = None;
     let mut max_pairs = 0;
     let mut gap_spans = false;
     let mut cadence_report = false;
@@ -245,7 +252,43 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut raw = [None, None];
     let (mut distance, mut margin) = (8, 4);
     while let Some(arg) = args.next() {
+        // Only capture, stream selection and output settings make sense when
+        // recognition is disabled. Catch even explicitly supplied defaults.
+        if let Some(s) = arg.to_str().filter(|s| s.starts_with('-')) {
+            if !matches!(
+                s,
+                "-" | "--"
+                    | "--alignment"
+                    | "--duration"
+                    | "--frames"
+                    | "--max-pairs"
+                    | "--gap-spans"
+                    | "--timeout"
+                    | "--output"
+                    | "-o"
+                    | "--left-raw"
+                    | "--right-raw"
+                    | "--left-video"
+                    | "--right-video"
+                    | "--left-program"
+                    | "--right-program"
+                    | "--left-range"
+                    | "--right-range"
+            ) {
+                recognition_option = Some(s.to_owned());
+            }
+        }
         match arg.to_str() {
+            Some("--alignment") => {
+                if alignment.is_some() {
+                    return Err("duplicate --alignment".into());
+                }
+                alignment = Some(match args.next().as_deref().and_then(|v| v.to_str()) {
+                    Some("on") => false,
+                    Some("off") => true,
+                    _ => return Err("--alignment requires on or off".into()),
+                });
+            }
             Some("-") => files.push(PathBuf::from("-")),
             Some("--duration") => {
                 duration = Some(
@@ -392,6 +435,12 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
                 return Err(format!("unknown option {s}. Use --help for usage"))
             }
             _ => files.push(PathBuf::from(arg)),
+        }
+    }
+    let positional = alignment.unwrap_or(false);
+    if positional {
+        if let Some(flag) = recognition_option {
+            return Err(format!("{flag} cannot be combined with --alignment off"));
         }
     }
     let single = scenes && files.len() == 1;
@@ -552,6 +601,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         return Err("--search must cover --window".into());
     }
     Ok(Action::Run(Box::new(Options {
+        positional,
         files,
         output,
         distance,
@@ -622,6 +672,23 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         return Ok(0);
     }
     let ((left, lclock), (right, rclock)) = decode::both(&opts)?;
+    if opts.positional {
+        let (decode::Capture::Count(l), decode::Capture::Count(r)) = (left, right) else {
+            return Err("expected position counts".into());
+        };
+        let n = l.min(r);
+        let data = position::report(l, r, &lclock, &rclock, opts.output_count(n), opts.gap_spans);
+        write_report(
+            &opts,
+            data.as_bytes(),
+            &format!("alignment off | {n} assumed positions | 0 verified matches"),
+        )?;
+        return Ok(0);
+    }
+    let (decode::Capture::Pictures(left), decode::Capture::Pictures(right)) = (left, right) else {
+        return Err("expected picture features".into());
+    };
+    let (left, right) = (*left, *right);
     let tuning = engine::Tuning {
         distance: opts.distance,
         margin: opts.margin,

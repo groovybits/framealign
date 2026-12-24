@@ -6,6 +6,11 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## Unreleased · Positional comparisons and optional OpenCV
+
+* Use `--alignment off` when both inputs are already synchronized. Reports keep assumed positions separate from verified matches. The corresponding VMAF option requires a patched FFmpeg that supports positional comparison.
+* Native development builds can select OpenCV pHash on the existing tiles or on source-sized 8-bit luma. Both remain optional. Default tracking and WebAssembly retain their existing behavior.
+
 ## 0.6.0 · Checking the picture behind moving graphics
 
 * When the other regional searches return no pairs, short recordings of equal length can now be compared behind independently moving lower strips. Both halves of the program must each identify the same unique partner for every picture in both directions. A competing repeat on either side blocks this search. Motion, color and replay checks may still withhold individual pairs.

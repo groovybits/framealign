@@ -52,6 +52,21 @@ To build from source, use the [Rust sources](https://github.com/groovybits/frame
 
 [Replay test and results](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · The optional replay check withholds ambiguous occurrences before quality scoring.
 
+## Compare synchronized inputs by position (in development)
+
+Use this only when you know the two decodes start on the same picture and have the same cadence. For example, use a controlled re-encode with no inserts or drops.
+
+```sh
+framealign --alignment off --gap-spans master.mov copy.mp4
+framealign --vmaf --alignment off -o positions.json master.mp4 copy.mp4
+```
+
+With alignment off, the first decoded picture pairs with the first, the second with the second, and so on. A dropped picture shifts every subsequent comparison. Even equal lengths can hide a deletion and an insertion. The default `--alignment on` searches by content.
+
+Positional reports store zero-based `positions`, the full `position_count`, and the unused tails on each side. The CLI reports `matched_count: 0`, no recognized pairs and no Hamming distances. The output limit affects the number of positions shown. Neither the matched count nor the limit changes the input lengths. Exit status 0 means positions were produced. Matching options such as `--max-distance` are rejected in this mode.
+
+VMAF still needs the supported short MP4 inputs below and a patched FFmpeg build with the `framealign=alignment=off` option. Its scores describe the assumed positions. Check `alignment.measured` and keep positional scores out of recognition accuracy totals.
+
 ## Matched quality in Perception Studio 0.6.0
 
 For standalone `framealign --vmaf`, use two tagged, progressive 1080p BT.709 SDR MP4s with 1–64 frames each. Run `framealign --vmaf -o quality.json reference.mp4 encode.mp4`. This mode needs the paired FFmpeg build with libvmaf, the 3H model, Python 3 and FFprobe. Check the [input limits and model setup](https://github.com/groovybits/framealign/blob/dafd1d954afe02e0ea36bc1f96efbc04d309e056/README.md#score-matched-pictures-with-vmaf) before running it.

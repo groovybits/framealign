@@ -8,6 +8,10 @@ Rust library and command-line tool for locating corresponding pictures across vi
 
 For short, equal-length recordings with different moving graphics, `--sadd --file-recovery --regional-recovery` can use independent picture detail above the graphics when the ordinary searches yield no matches. Repeats and ambiguous pictures can remain unpaired. To compare default tracking with FFmpeg, build [ffmpeg-phalign 0.6.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v0.6.0) against this core and use `framealign=cli_defaults=1` on identical 8-bit working pictures.
 
+## Compare trusted input positions
+
+Use `framealign --alignment off master.mov copy.mp4` only for synchronized clips. The CLI pairs by index, reports assumed positions and unmatched tails, and claims no recognized matches. An internal drop shifts later comparisons. For positional quality scoring use `framealign --vmaf --alignment off` with the corresponding patched FFmpeg.
+
 ## Optional OpenCV pHash experiment
 
 Install system OpenCV 4 with the contrib `img_hash` module, a C++17 compiler and `pkg-config`. Check that `pkg-config --modversion opencv4` succeeds.
