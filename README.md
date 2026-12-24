@@ -1,10 +1,10 @@
 # FrameAlign
 
-**[Perception Lab](https://github.com/groovybits/videobench/tree/suite-v0.2.0) · Light, sound, context.**
+**[Perception Studio](https://github.com/groovybits/videobench/tree/suite-v0.2.0) · Light, sound, context.**
 
 [Ensomnia Labs](https://ensomnia.net/lab/) · The lab that never sleeps.
 
-FrameAlign is the Rust picture matcher in Perception Lab. Compare a broadcast master with a streaming encode to find corresponding pictures and gaps. A gap means the matcher left pictures unpaired. Check the surrounding frames before concluding that the encoder dropped one.
+FrameAlign is the Rust picture matcher in Perception Studio. Compare a broadcast master with a streaming encode to find corresponding pictures and gaps. A gap means the matcher left pictures unpaired. Check the surrounding frames before concluding that the encoder dropped one.
 
 By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#framealign) · Research history and release guide
 
@@ -48,7 +48,7 @@ For the shared Rust matcher, use the [pinned Rust sources](https://github.com/gr
 
 [Replay test and results](https://github.com/groovybits/ffmpeg-phalign/blob/73609130235376b47df770274174287d3da5871e/REPLAYS.md) · The optional replay check withholds ambiguous occurrences before quality scoring.
 
-## Matched quality in Perception Lab 0.2.0
+## Matched quality in Perception Studio 0.2.0
 
 For standalone `framealign --vmaf`, use two tagged, progressive 1080p BT.709 SDR MP4s with 1–64 frames each. Run `framealign --vmaf -o quality.json reference.mp4 encode.mp4`. This mode needs the paired FFmpeg build with libvmaf, the 3H model, Python 3 and FFprobe. Check the [input limits and model setup](https://github.com/groovybits/framealign/blob/bfa78219eb820e68fef1f4b5ddecbab8479fb59f/README.md#score-matched-pictures-with-vmaf) before running it.
 

@@ -6,7 +6,7 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
-## [Perception Lab 0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)
+## [Perception Studio 0.2.0](https://github.com/groovybits/videobench/releases/tag/suite-v0.2.0)
 
 * The guide shows how to inspect gaps and compare visible detail with scores for matched pictures in VideoBench. [Reproduce the native frame matching checks](https://github.com/groovybits/videobench/blob/suite-v0.2.0/tests/suite/RC1.md). Package versions and matching behavior are unchanged.
 
