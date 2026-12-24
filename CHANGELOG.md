@@ -6,7 +6,7 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
-## Unreleased · Checking the picture behind moving graphics
+## 0.6.0 · Checking the picture behind moving graphics
 
 * When the other regional searches return no pairs, short recordings of equal length can now be compared behind independently moving lower strips. Both halves of the program must each identify the same unique partner for every picture in both directions. A competing repeat on either side blocks this search. Motion, color and replay checks may still withhold individual pairs.
 * The Rust adapter can request the standalone CLI’s default median63 tracking profile. The matching FFmpeg source exposes it as `framealign=cli_defaults=1`. Existing profiles keep their settings.
