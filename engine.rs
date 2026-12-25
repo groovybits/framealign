@@ -846,6 +846,126 @@ mod file_tests {
         }
     }
     #[test]
+    fn rate_map_reuses_only_the_slow_clock_and_preserves_inserted_pictures_as_gaps() {
+        let slow: Vec<_> = (1..=14).map(|i| i * 5).collect();
+        let mut fast: Vec<_> = slow.iter().flat_map(|&v| [v, v]).collect();
+        fast.splice(12..12, [0, 0, 0]);
+        let (a, b) = (cards(&slow), cards(&fast));
+        let ts: Vec<_> = (0..14).map(|i| i * 40000 - 120).collect();
+        let tf: Vec<_> = (0..31).map(|j| j * 20000 + 81).collect();
+        let expected: Vec<_> = (0..28)
+            .map(|j| (j / 2, if j < 12 { j } else { j + 3 }, 0))
+            .collect();
+        let mut out = locks(14, 31, &[(1, 3), (10, 23)]);
+        let add = crate::rate_path::recover([&a, &b], [&ts, &tf], &mut out.map, 8, 16);
+        assert_eq!(add.len(), 26);
+        assert_eq!(out.map.pairs, expected);
+        assert!(out.map.right[12..15]
+            .iter()
+            .all(|&r| r != align::Reason::Matched));
+        let mut rev = locks(31, 14, &[(3, 1), (23, 10)]);
+        crate::rate_path::recover([&b, &a], [&tf, &ts], &mut rev.map, 8, 16);
+        assert!(rev
+            .map
+            .pairs
+            .iter()
+            .map(|&(i, j, d)| (j, i, d))
+            .eq(expected));
+    }
+
+    #[test]
+    fn rate_map_does_not_score_a_surplus_copy_on_rounded_clocks() {
+        let slow: Vec<_> = (0..30).map(|i| i * 2).collect();
+        let mut fast: Vec<_> = slow.iter().flat_map(|&v| [v, v]).collect();
+        fast.insert(32, slow[15]);
+        let (a, b) = (cards(&slow), cards(&fast));
+        for (num, den) in [(30000, 1001), (24, 1), (30, 1)] {
+            let ts: Vec<i64> = (0..30).map(|i| i * 1000000 * den / num).collect();
+            let tf: Vec<i64> = (0..61).map(|j| j * 1000000 * den / (num * 2)).collect();
+            let mut out = locks(30, 61, &[]);
+            crate::rate_path::recover([&a, &b], [&ts, &tf], &mut out.map, 8, 16);
+            assert!(out.map.right[30..33]
+                .iter()
+                .all(|&r| r != align::Reason::Matched));
+            assert_eq!(out.map.pairs.len(), 58);
+            let mut rev = locks(61, 30, &[]);
+            crate::rate_path::recover([&b, &a], [&tf, &ts], &mut rev.map, 8, 16);
+            assert!(rev
+                .map
+                .pairs
+                .iter()
+                .map(|&(i, j, d)| (j, i, d))
+                .eq(out.map.pairs));
+        }
+    }
+
+    #[test]
+    fn rate_map_rejects_touching_phases_with_one_surplus_copy() {
+        let slow: Vec<u8> = (0..24).map(|i| i * 3).collect();
+        let mut fast: Vec<_> = (0..24)
+            .flat_map(|i| (i * 60 / 25..(i + 1) * 60 / 25).map(move |_| (i * 3) as u8))
+            .collect();
+        fast.insert(38, 45);
+        let ts: Vec<i64> = (0..24).map(|i| i * 40000).collect();
+        let tf: Vec<i64> = (0..fast.len() as i64).map(|j| j * 1000000 / 60).collect();
+        let (a, b) = (cards(&slow), cards(&fast));
+        let mut out = locks(ts.len(), tf.len(), &[]);
+        crate::rate_path::recover([&a, &b], [&ts, &tf], &mut out.map, 8, 16);
+        assert!(out.map.right[36..39]
+            .iter()
+            .all(|&r| r != align::Reason::Matched));
+        assert!(out.map.pairs.len() >= 40);
+    }
+
+    #[test]
+    fn rate_map_accepts_individually_rounded_delivery_ticks_only_with_picture_evidence() {
+        // Quantizing the timestamps to milliseconds before resampling shifts
+        // the position of a repeated picture by one tick in some cycles.
+        let ts: Vec<i64> = (0..24).map(|i| ((i * 1000 + 12) / 24) * 1000).collect();
+        let tf: Vec<i64> = (0..30).map(|j| (j * 1000000 + 15) / 30).collect();
+        let slow: Vec<_> = (1..=24).map(|i| i * 3).collect();
+        let mut fast = Vec::new();
+        for (i, &t) in ts.iter().enumerate() {
+            let stop = ts.get(i + 1).copied().unwrap_or(1000000);
+            for _ in (t * 30 + 500000) / 1000000..(stop * 30 + 500000) / 1000000 {
+                fast.push(slow[i]);
+            }
+        }
+        let (a, b) = (cards(&slow), cards(&fast));
+        let mut out = locks(24, 30, &[]);
+        crate::rate_path::recover([&a, &b], [&ts, &tf], &mut out.map, 8, 16);
+        assert_eq!(out.map.pairs.len(), 30);
+        assert!(out.map.pairs.iter().all(|&(i, j, _)| slow[i] == fast[j]));
+        fast[10] = 0;
+        let mut edit = locks(24, 30, &[]);
+        crate::rate_path::recover([&a, &cards(&fast)], [&ts, &tf], &mut edit.map, 8, 16);
+        assert_ne!(edit.map.right[10], align::Reason::Matched);
+    }
+
+    #[test]
+    fn rate_map_preserves_warnings_and_requires_consistent_clocks() {
+        let slow: Vec<_> = (1..=12).map(|v| 5 * v).collect();
+        let fast: Vec<_> = slow.iter().flat_map(|&v| [v, v]).collect();
+        let (a, b) = (cards(&slow), cards(&fast));
+        let ts: Vec<_> = (0..12).map(|i| i * 40000).collect();
+        let mut tf: Vec<_> = (0..24).map(|i| i * 20000).collect();
+        let mut out = locks(12, 24, &[(1, 3)]);
+        out.map.right[10] = align::Reason::ChromaConflict;
+        tf[7] += 5000;
+        assert!(crate::rate_path::recover([&a, &b], [&ts, &tf], &mut out.map, 8, 16).is_empty());
+        assert_eq!(out.map.pairs, [(1, 3, 0)]);
+        tf[7] -= 5000;
+        crate::rate_path::recover([&a, &b], [&ts, &tf], &mut out.map, 8, 16);
+        assert_eq!(out.map.right[10], align::Reason::ChromaConflict);
+        assert_eq!(out.map.pairs.len(), 22);
+        let mut out = locks(12, 24, &[]);
+        let slate = cards(&[6; 24]);
+        assert!(
+            crate::rate_path::recover([&a, &slate], [&ts, &tf], &mut out.map, 8, 16).is_empty()
+        );
+    }
+
+    #[test]
     fn repeated_pictures_follow_equal_runs_and_relative_clocks_only() {
         let clip = cards(&[0, 0, 0, 20, 20, 0, 0]);
         let t = [0, 40, 80, 120, 160, 200, 240];

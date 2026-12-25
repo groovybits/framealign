@@ -50,6 +50,7 @@ include = [
     "/overlay.rs",
     "/recovery.rs",
     "/repeat_runs.rs",
+    "/rate_path.rs",
     "/rate_repeat.rs",
     "/seed.rs",
     "/regional.rs",

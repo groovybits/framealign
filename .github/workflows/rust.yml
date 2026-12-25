@@ -21,6 +21,6 @@ jobs:
       - name: Check formatting
         run: cargo fmt --check
       - name: Test tracking and file recovery
-        run: 'cargo test --locked --offline --lib -- window::tests:: engine::file_tests::'
+        run: 'cargo test --locked --offline --lib -- window::tests:: engine::file_tests:: bridge_tests::'
       - name: Test position reports and output limits
-        run: 'cargo test --locked --offline --bin framealign -- position::tests:: output_limit_preserves_input_gaps_and_status'
+        run: 'cargo test --locked --offline --bin framealign -- position::tests:: report::tests::'
