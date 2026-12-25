@@ -4,6 +4,14 @@
 
 Each entry below points to an existing source tag. A suite release can reuse the same component. Older entries also cover source tags without standalone packages.
 
+## suite-v1.0.0
+
+**Keep the order of quiet pictures at clip boundaries**
+
+Completed-file recovery checks motion between adjacent pictures and across two picture intervals. A quiet sequence must agree in both directions beside an established match with steady timestamps. The matcher stops when motion or timing conflicts, leaving uncertain pictures unscored.
+
+[Suite release](https://github.com/groovybits/videobench/releases/tag/suite-v1.0.0) · [Source versions](https://github.com/groovybits/videobench/blob/suite-v1.0.0/suite.json) · [Tagged source](https://github.com/groovybits/framealign/tree/suite-v1.0.0)
+
 ## suite-v0.9.0
 
 **Check motion in compressed sequences**
