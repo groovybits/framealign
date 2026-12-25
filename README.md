@@ -1,5 +1,7 @@
 # FrameAlign
 
+[Perceptual Studio manuals](https://ensomnia.net/lab/manuals/) · [Architecture, runbooks and documentation source](https://github.com/groovybits/videobench/tree/main/docs/studio)
+
 FrameAlign finds the same pictures in two videos, even when an edit shifts their timestamps. The Rust command-line tool writes a JSON map of matching frames and gaps. Both recordings stay unchanged.
 
 [Try the live bench](https://ensomnia.net/lab/videobench/) without your own footage. Choose **Test Signals → Quick test card → Run reel** to step through 23 matched pairs and one missing picture in the browser.
