@@ -76,13 +76,9 @@ fn confirm_order(
     };
     let offset = |i: usize, j: usize| i128::from(ta[i]) - i128::from(tb[j]);
 
-    let eligible = |i: usize, j: usize| {
+    let eligible = |map: &align::Alignment, i: usize, j: usize| {
         let bits = (a.clip.hashes[i]? ^ b.clip.hashes[j]?).count_ones();
-        (out.map.left[i] == Ambiguous
-            && out.map.right[j] == Ambiguous
-            && ua[i]
-            && ub[j]
-            && bits <= cutoff)
+        (map.left[i] == Ambiguous && map.right[j] == Ambiguous && ua[i] && ub[j] && bits <= cutoff)
             .then_some(bits)
     };
     let mut add = Vec::new();
@@ -108,7 +104,7 @@ fn confirm_order(
             if i == u {
                 break;
             }
-            let Some(bits) = eligible(i, j) else {
+            let Some(bits) = eligible(&out.map, i, j) else {
                 continue 'gap;
             };
             let best = cost(i, j);
@@ -147,82 +143,98 @@ fn confirm_order(
     // can leave the two anchors on different diagonals. Stop at their
     // boundaries and discard incompatible proposals instead of bridging it.
     const RUN: usize = crate::recovery::RUN;
-    let pairs = &out.map.pairs;
-    let winner = |i: usize, j: usize| {
-        let bits = eligible(i, j)?;
-        let best = cost(i, j);
-        if best > 4 * N as u32
-            || (i.saturating_sub(radius)..(i + radius + 1).min(ta.len()))
-                .any(|k| k != i && cost(k, j) <= best)
-            || (j.saturating_sub(radius)..(j + radius + 1).min(tb.len()))
-                .any(|k| k != j && cost(i, k) <= best)
-        {
-            return None;
-        }
-        Some((i, j, bits))
-    };
-    for pos in 0..=pairs.len() {
-        let (l, r) = pos
-            .checked_sub(1)
-            .map_or((0, 0), |p| (pairs[p].0 + 1, pairs[p].1 + 1));
-        let (u, v) = pairs.get(pos).map_or((ta.len(), tb.len()), |p| (p.0, p.1));
-        let n = u.saturating_sub(l).min(v.saturating_sub(r));
-        if n < RUN {
-            continue;
-        }
-        let mut found = Vec::new();
-        for back in [false, true] {
-            let locked = if back {
-                pairs.get(pos..pos + RUN)
-            } else {
-                pos.checked_sub(RUN).map(|p| &pairs[p..pos])
-            };
-            if !locked.is_some_and(diagonal) {
-                continue;
-            }
-            let (x, y) = if back { (u, v) } else { (l - 1, r - 1) };
-            if ta[x] == i64::MIN || tb[y] == i64::MIN {
-                continue;
-            }
-            let mut pending = Vec::new();
-            let (mut last_a, mut last_b) = (x, y);
-            for d in 1..=n {
-                let (i, j) = if back { (x - d, y - d) } else { (x + d, y + d) };
-                let direction = if back { -1 } else { 1 };
-                let step = (direction * (i128::from(ta[i]) - i128::from(ta[last_a])))
-                    .min(direction * (i128::from(tb[j]) - i128::from(tb[last_b])));
-                if ta[i] == i64::MIN
-                    || tb[j] == i64::MIN
-                    || step <= 0
-                    || 4 * (offset(i, j) - offset(x, y)).abs() >= step
-                {
-                    break;
-                }
-                (last_a, last_b) = (i, j);
-                if let Some(row) = winner(i, j) {
-                    pending.push(row);
-                } else {
-                    if pending.len() >= RUN {
-                        found.append(&mut pending);
-                    }
-                    pending.clear();
-                }
-            }
-            if pending.len() >= RUN {
-                found.extend(pending);
-            }
-        }
-        found.sort_unstable();
-        found.dedup();
-        if found.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1) {
-            add.extend(found);
-        }
+    let mut original = vec![false; ta.len()];
+    for &(i, _, _) in &out.map.pairs {
+        original[i] = true;
     }
+    let extend = |map: &align::Alignment, revisit: bool| {
+        let mut more = Vec::new();
+        let pairs = &map.pairs;
+        let winner = |i: usize, j: usize| {
+            let bits = eligible(map, i, j)?;
+            let best = cost(i, j);
+            if best > 4 * N as u32
+                || (i.saturating_sub(radius)..(i + radius + 1).min(ta.len()))
+                    .any(|k| k != i && cost(k, j) <= best)
+                || (j.saturating_sub(radius)..(j + radius + 1).min(tb.len()))
+                    .any(|k| k != j && cost(i, k) <= best)
+            {
+                return None;
+            }
+            Some((i, j, bits))
+        };
+        for pos in 0..=pairs.len() {
+            let (l, r) = pos
+                .checked_sub(1)
+                .map_or((0, 0), |p| (pairs[p].0 + 1, pairs[p].1 + 1));
+            let (u, v) = pairs.get(pos).map_or((ta.len(), tb.len()), |p| (p.0, p.1));
+            let n = u.saturating_sub(l).min(v.saturating_sub(r));
+            if n < RUN {
+                continue;
+            }
+            let mut found = Vec::new();
+            for back in [false, true] {
+                let locked = if back {
+                    pairs.get(pos..pos + RUN)
+                } else {
+                    pos.checked_sub(RUN).map(|p| &pairs[p..pos])
+                };
+                let Some(lock) = locked.filter(|rows| diagonal(rows)) else {
+                    continue;
+                };
+                // Only revisit an original boundary whose four-picture
+                // support was completed by the first, screened pass.
+                if revisit {
+                    let edge = if back { lock[0] } else { lock[RUN - 1] };
+                    if !original[edge.0] || lock.iter().all(|p| original[p.0]) {
+                        continue;
+                    }
+                }
+                let (x, y) = if back { (u, v) } else { (l - 1, r - 1) };
+                if ta[x] == i64::MIN || tb[y] == i64::MIN {
+                    continue;
+                }
+                let mut pending = Vec::new();
+                let (mut last_a, mut last_b) = (x, y);
+                for d in 1..=n {
+                    let (i, j) = if back { (x - d, y - d) } else { (x + d, y + d) };
+                    let direction = if back { -1 } else { 1 };
+                    let step = (direction * (i128::from(ta[i]) - i128::from(ta[last_a])))
+                        .min(direction * (i128::from(tb[j]) - i128::from(tb[last_b])));
+                    if ta[i] == i64::MIN
+                        || tb[j] == i64::MIN
+                        || step <= 0
+                        || 4 * (offset(i, j) - offset(x, y)).abs() >= step
+                    {
+                        break;
+                    }
+                    (last_a, last_b) = (i, j);
+                    if let Some(row) = winner(i, j) {
+                        pending.push(row);
+                    } else {
+                        if pending.len() >= RUN {
+                            found.append(&mut pending);
+                        }
+                        pending.clear();
+                    }
+                }
+                if pending.len() >= RUN {
+                    found.extend(pending);
+                }
+            }
+            found.sort_unstable();
+            found.dedup();
+            if found.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1) {
+                more.extend(found);
+            }
+        }
+        more
+    };
     // Joining two runs can shift their median luma error. Finish the
     // existing spike checks before screening the new three-picture gaps.
-    for mut batch in [add, triples] {
+    let screen = |out: &mut Outcome, mut batch: Vec<Match>| {
         if batch.is_empty() {
-            continue;
+            return;
         }
         batch.sort_unstable();
         batch.dedup();
@@ -234,6 +246,14 @@ fn confirm_order(
             new[i] = true;
         }
         screen_spikes(out, &new, &a.thumbnails, &b.thumbnails);
+    };
+    add.extend(extend(&out.map, false));
+    let count = out.map.pairs.len();
+    screen(out, add);
+    screen(out, triples);
+    if out.map.pairs.len() > count {
+        let extra = extend(&out.map, true);
+        screen(out, extra);
     }
 }
 
@@ -808,6 +828,30 @@ mod file_tests {
             assert_eq!(out.map.resolved_left.len(), 8);
         }
     }
+    #[test]
+    fn recovered_neighbors_complete_a_short_lock_in_either_direction() {
+        let ids: Vec<_> = (0..14).map(|i| i * 5).collect();
+        let mut shifted = vec![71, 76];
+        shifted.extend_from_slice(&ids);
+        let (a, b) = (cards(&ids), cards(&shifted));
+        let t: Vec<i64> = (0..16).map(|i| i * 40).collect();
+        for bounds in [[0, 1, 2, 3, 8, 9], [4, 5, 10, 11, 12, 13]] {
+            let anchors: Vec<_> = bounds.iter().map(|&i| (i, i + 2)).collect();
+            let mut out = locks(14, 16, &anchors);
+            confirm_order([&a, &b], [&t[..14], &t], 8, 4, &mut out);
+            assert_eq!(
+                out.map.pairs,
+                (0..14).map(|i| (i, i + 2, 0)).collect::<Vec<_>>()
+            );
+            assert_eq!(out.map.resolved_left.len(), 8);
+
+            let mut blocked = locks(14, 16, &anchors);
+            blocked.map.right[8] = align::Reason::ChromaConflict;
+            confirm_order([&a, &b], [&t[..14], &t], 8, 4, &mut blocked);
+            assert_eq!(blocked.map.pairs.len(), anchors.len());
+        }
+    }
+
     #[test]
     fn gap_policy() {
         let a = [(0, 0, 0), (4, 4, 0)];
