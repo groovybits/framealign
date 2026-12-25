@@ -948,6 +948,23 @@ mod file_tests {
     }
 
     #[test]
+    fn levels_tolerate_independent_color_rounding_but_not_color_ties() {
+        let a = color_cards((0..16).map(|i| (i + 30, i * 4)));
+        let b = color_cards((0..16).map(|i| (i, i * 4 + 1)));
+        let times: Vec<i64> = (0..16).map(|i| i * 40000).collect();
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            let mut out = locks(16, 16, &[]);
+            crate::level_runs::recover([x, y], [&times, &times], &mut out.map, 20);
+            assert_eq!(out.map.pairs.len(), 16);
+            assert!(out.map.pairs.iter().all(|&(i, j, _)| i == j));
+        }
+        let ambiguous = color_cards((0..16).map(|i| (i, i * 4 + 2)));
+        let mut out = locks(16, 16, &[]);
+        crate::level_runs::recover([&a, &ambiguous], [&times, &times], &mut out.map, 20);
+        assert!(out.map.pairs.is_empty());
+    }
+
+    #[test]
     fn rate_map_rejects_touching_phases_with_one_surplus_copy() {
         let slow: Vec<u8> = (0..24).map(|i| i * 3).collect();
         let mut fast: Vec<_> = (0..24)
