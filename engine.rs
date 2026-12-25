@@ -116,7 +116,7 @@ fn confirm_order(
         (map.left[i] == Ambiguous && map.right[j] == Ambiguous && ua[i] && ub[j] && bits <= cutoff)
             .then_some(bits)
     };
-    let screen = |out: &mut Outcome, mut batch: Vec<Match>| {
+    let screen = |out: &mut Outcome, mut batch: Vec<Match>, min_run| {
         if batch.is_empty() {
             return;
         }
@@ -129,7 +129,7 @@ fn confirm_order(
         for [i, _] in accepted {
             new[i] = true;
         }
-        screen_spikes(out, &new, &a.thumbnails, &b.thumbnails);
+        screen_spikes(out, &new, &a.thumbnails, &b.thumbnails, min_run);
     };
 
     if out.map.pairs.is_empty() {
@@ -160,7 +160,7 @@ fn confirm_order(
             run.push((i, i, bits));
         }
         if only_diagonal(&a.thumbnails, &b.thumbnails, N, &direct) {
-            screen(out, run);
+            screen(out, run, ta.len());
         }
         return;
     }
@@ -368,16 +368,16 @@ fn confirm_order(
     // existing spike checks before screening the new three-picture gaps.
     add.extend(extend(&out.map, Pass::Original));
     let count = out.map.pairs.len();
-    screen(out, add);
-    screen(out, triples);
+    screen(out, add, 1);
+    screen(out, triples, MAX_RUN);
     if out.map.pairs.len() > count {
         let extra = extend(&out.map, Pass::Completed);
-        screen(out, extra);
+        screen(out, extra, RUN);
     }
     let edited = extend(&out.map, Pass::Edited);
-    screen(out, edited);
+    screen(out, edited, CONFIRM);
     let edges = extend(&out.map, Pass::Boundary);
-    screen(out, edges);
+    screen(out, edges, 1);
 }
 
 pub(crate) fn compare_prepared(
@@ -503,7 +503,13 @@ fn compare_tracked(
         withhold_unsupported(&local.map, &mut retry.map, |i, j| {
             same(i, j) || supported[i]
         });
-        screen_spikes(&mut retry, &supported, &left.thumbnails, &right.thumbnails);
+        screen_spikes(
+            &mut retry,
+            &supported,
+            &left.thumbnails,
+            &right.thumbnails,
+            1,
+        );
         if retry.map.pairs == local.map.pairs {
             return Ok((local, "withheld"));
         }
@@ -541,7 +547,7 @@ fn withhold_unsupported(
     }
 }
 
-fn screen_spikes(out: &mut Outcome, supported: &[bool], a: &[u8], b: &[u8]) {
+fn screen_spikes(out: &mut Outcome, supported: &[bool], a: &[u8], b: &[u8], min_run: usize) {
     const PLANE: usize = crate::hash::SIDE * crate::hash::SIDE;
     const BYTES: usize = 3 * PLANE;
     let mut begin = 0;
@@ -570,8 +576,24 @@ fn screen_spikes(out: &mut Outcome, supported: &[bool], a: &[u8], b: &[u8]) {
                 .select_nth_unstable(rows.len() / 2)
                 .1
                 .saturating_mul(2);
-            for (&(i, j, _), peak) in rows.iter().zip(peaks) {
-                if supported[i] && peak > ceiling {
+            // Recheck the length of each surviving proposal. Existing
+            // locks delimit new runs and can never be removed here.
+            let mut pos = 0;
+            while pos < rows.len() {
+                if !supported[rows[pos].0] {
+                    pos += 1;
+                    continue;
+                }
+                let start = pos;
+                while pos < rows.len() && supported[rows[pos].0] && peaks[pos] <= ceiling {
+                    pos += 1;
+                }
+                if pos - start >= min_run {
+                    continue;
+                }
+                // An isolated spike also needs to advance the cursor.
+                pos = pos.max(start + 1);
+                for &(i, j, _) in &rows[start..pos] {
                     map.left[i] = align::Reason::Ambiguous;
                     map.right[j] = align::Reason::Ambiguous;
                 }
@@ -1087,6 +1109,24 @@ mod file_tests {
     }
 
     #[test]
+    fn spiking_picture_cannot_leave_fragments_of_an_unverified_lock() {
+        let a = cards(&[0, 6, 12, 18, 24, 30, 36, 42]);
+        let b = cards(&[0, 7, 12, 18, 24, 30, 36, 42]);
+        let t: Vec<i64> = (0..8).map(|i| i * 40).collect();
+        let mut out = locks(8, 8, &[]);
+        confirm_order([&a, &b], [&t, &t], 8, 4, &mut out);
+        assert!(out.map.pairs.is_empty());
+        assert!(out.map.resolved_left.is_empty());
+        let b = cards(&[0, 6, 12, 18, 70, 72, 24, 31, 36, 42, 48, 54, 60, 66]);
+        let a = cards(&[0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66]);
+        let t: Vec<i64> = (0..14).map(|i| i * 40).collect();
+        let mut out = locks(12, 14, &[(0, 0), (1, 1), (2, 2), (3, 3)]);
+        confirm_order([&a, &b], [&t[..12], &t], 8, 4, &mut out);
+        assert_eq!(out.map.pairs, [(0, 0, 0), (1, 1, 0), (2, 2, 0), (3, 3, 0)]);
+        assert!(out.map.resolved_left.is_empty());
+    }
+
+    #[test]
     fn gap_policy() {
         let a = [(0, 0, 0), (4, 4, 0)];
         assert!(!needs_index(&a, [5, 500], 96));
@@ -1122,7 +1162,7 @@ mod file_tests {
             overlay: None,
             review: None,
         };
-        screen_spikes(&mut out, &[false, true, false, true], &[], &[]);
+        screen_spikes(&mut out, &[false, true, false, true], &[], &[], 1);
         assert_eq!(out.map.pairs, [(0, 0, 0), (1, 1, 0)]);
         assert_eq!(out.map.left, [Matched, Matched, Ambiguous, ChromaConflict]);
         assert_eq!(out.map.right, [Matched, Matched, Ambiguous, Ambiguous]);
