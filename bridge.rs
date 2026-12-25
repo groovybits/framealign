@@ -33,6 +33,7 @@ mod rate_repeat;
 mod recovery;
 mod refine;
 pub mod regional;
+mod repeat_runs;
 mod replay;
 mod sadd;
 mod scenes;

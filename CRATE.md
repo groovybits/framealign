@@ -206,6 +206,10 @@ This pass needs at least 128×96 pixels, 16–128 frames per input, steady caden
 
 ## Conditional file recovery
 
+With `--sadd --file-recovery`, the CLI can report `matching_holds` for completed clips with up to 4,096 pictures per side. Consecutive copies of one Y/Cb/Cr thumbnail form a run. Both inputs must contain the same ordered sequence of distinct runs and at least one transition. Each record gives zero-based, end-exclusive `left` and `right` ranges, a `shared` picture count and `extra` counts in left, right order. These are picture counts. Different frame rates can also change them.
+
+When every run length and relative timestamp agrees, the matcher can pair ambiguous textured copies by position. The CLI records these additions in `resolved_left`. If a hold lasts longer on one tape, the range tells you how many extra copies it contains. Identical pictures cannot establish which copy was inserted. A single unchanging slate cannot establish an alignment. Existing matches and warnings are preserved.
+
 Build this checkout with `cargo build --release --locked`. The registry command below installs the earlier bridge.12 profile. For two completed local files run
 
 ```sh

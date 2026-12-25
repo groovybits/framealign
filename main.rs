@@ -25,6 +25,7 @@ mod rate_repeat;
 mod recovery;
 mod refine;
 mod regional_decode;
+mod repeat_runs;
 mod replay;
 mod report;
 mod sadd;
@@ -708,6 +709,7 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     };
     let (
         engine::Outcome {
+            holds,
             map: mut a,
             mut context,
             mut detail,
@@ -1004,6 +1006,20 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
     if opts.file_recovery {
         data.truncate(data.trim_end().len() - 1);
         data.push_str(&format!(",\n  \"file_recovery\": \"{recovery}\"\n}}\n"));
+    }
+    if !holds.is_empty() {
+        use std::fmt::Write;
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(",\n  \"matching_holds\": [");
+        let mut sep = "";
+        for hold in holds {
+            let [a, b] = hold.left;
+            let [c, d] = hold.right;
+            let shared = (b - a).min(d - c);
+            write!(data, "{sep}{{\"left\":[{a},{b}],\"right\":[{c},{d}],\"shared\":{shared},\"extra\":[{},{}]}}", b-a-shared,d-c-shared).unwrap();
+            sep = ",";
+        }
+        data.push_str("]\n}\n");
     }
     if opts.relock || opts.file_recovery {
         let steps = cadence::observe(
