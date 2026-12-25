@@ -4,6 +4,14 @@
 
 Each entry below points to an existing source tag. A suite release can reuse the same component. Older entries also cover source tags without standalone packages.
 
+## suite-v0.8.0
+
+**Check motion and cadence across edits**
+
+Use the optional file rate map to follow frame rate changes and review repeats. File recovery now checks whether matching color detail supports a change in brightness and whether motion agrees in both directions. Review unresolved frames separately from verified scores.
+
+[Suite release](https://github.com/groovybits/videobench/releases/tag/suite-v0.8.0) · [Source versions](https://github.com/groovybits/videobench/blob/suite-v0.8.0/suite.json) · [Tagged source](https://github.com/groovybits/framealign/tree/suite-v0.8.0)
+
 ## suite-v0.7.0
 
 Perception Studio 0.7.0 pairs FrameAlign 0.7.0 with VideoBench 0.7.0.
