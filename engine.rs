@@ -29,6 +29,41 @@ pub struct Outcome {
     pub review: Option<mixture::Review>,
 }
 
+// Check every off-diagonal pair once. Stop accumulating error as soon
+// as that pair cannot qualify. Bound the total work even for quiet clips.
+fn only_diagonal(a: &[u8], b: &[u8], bytes: usize, direct: &[u32]) -> bool {
+    let mut budget = features::MAX_COMPARISONS;
+    for (i, x) in a.chunks_exact(bytes).enumerate() {
+        for (j, y) in b.chunks_exact(bytes).enumerate() {
+            if i == j {
+                continue;
+            }
+            // Require every alternative to be more than twice as far
+            // as either direct match. The stored costs are squared.
+            let limit = 4 * direct[i].max(direct[j]);
+            let mut error = 0u32;
+            for (u, v) in x.chunks(32).zip(y.chunks(32)) {
+                if budget == 0 {
+                    return false;
+                }
+                budget -= 1;
+                error += u
+                    .iter()
+                    .zip(v)
+                    .map(|(&p, &q)| u32::from(p.abs_diff(q)).pow(2))
+                    .sum::<u32>();
+                if error > limit {
+                    break;
+                }
+            }
+            if error <= limit {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// Revisit ambiguity around independently matched runs of
 /// pictures. A quiet pair can be hard to separate at 16x16, even when the
 /// original three planes still show the same motion on both sides.
@@ -49,7 +84,7 @@ fn confirm_order(
             && clip.thumbnails.len() == n * N
             && clip.signatures.len() == n
     };
-    if !ready(a, ta.len()) || !ready(b, tb.len()) || out.map.pairs.len() < 2 {
+    if !ready(a, ta.len()) || !ready(b, tb.len()) {
         return;
     }
     let unique = |clip: &features::Prepared| {
@@ -81,6 +116,57 @@ fn confirm_order(
         (map.left[i] == Ambiguous && map.right[j] == Ambiguous && ua[i] && ub[j] && bits <= cutoff)
             .then_some(bits)
     };
+    let screen = |out: &mut Outcome, mut batch: Vec<Match>| {
+        if batch.is_empty() {
+            return;
+        }
+        batch.sort_unstable();
+        batch.dedup();
+        let accepted = out.map.merge_program(&batch);
+        out.map.resolved_left.extend(accepted.iter().map(|p| p[0]));
+        out.map.resolved_left.sort_unstable();
+        let mut new = vec![false; ta.len()];
+        for [i, _] in accepted {
+            new[i] = true;
+        }
+        screen_spikes(out, &new, &a.thumbnails, &b.thumbnails);
+    };
+
+    if out.map.pairs.is_empty() {
+        // No starting lock. Require every picture to be the only close
+        // candidate in the entire other file, in both directions. A single
+        // repeated picture, veto, time jump, or alternative blocks this path.
+        if ta.len() != tb.len() || ta.len() < CONFIRM {
+            return;
+        }
+        let mut run = Vec::with_capacity(ta.len());
+        let mut direct = Vec::with_capacity(ta.len());
+        for i in 0..ta.len() {
+            let Some(bits) = eligible(&out.map, i, i) else {
+                return;
+            };
+            let distance = cost(i, i);
+            if ta[i] == i64::MIN || tb[i] == i64::MIN || distance > 4 * N as u32 {
+                return;
+            }
+            if i > 0 {
+                let step = (i128::from(ta[i]) - i128::from(ta[i - 1]))
+                    .min(i128::from(tb[i]) - i128::from(tb[i - 1]));
+                if step <= 0 || 4 * (offset(i, i) - offset(0, 0)).abs() >= step {
+                    return;
+                }
+            }
+            direct.push(distance);
+            run.push((i, i, bits));
+        }
+        if only_diagonal(&a.thumbnails, &b.thumbnails, N, &direct) {
+            screen(out, run);
+        }
+        return;
+    }
+    if out.map.pairs.len() < 2 {
+        return;
+    }
     let mut add = Vec::new();
     let mut triples = Vec::new();
     'gap: for anchors in out.map.pairs.windows(2) {
@@ -280,21 +366,6 @@ fn confirm_order(
     };
     // Joining two runs can shift their median luma error. Finish the
     // existing spike checks before screening the new three-picture gaps.
-    let screen = |out: &mut Outcome, mut batch: Vec<Match>| {
-        if batch.is_empty() {
-            return;
-        }
-        batch.sort_unstable();
-        batch.dedup();
-        let accepted = out.map.merge_program(&batch);
-        out.map.resolved_left.extend(accepted.iter().map(|p| p[0]));
-        out.map.resolved_left.sort_unstable();
-        let mut new = vec![false; ta.len()];
-        for [i, _] in accepted {
-            new[i] = true;
-        }
-        screen_spikes(out, &new, &a.thumbnails, &b.thumbnails);
-    };
     add.extend(extend(&out.map, Pass::Original));
     let count = out.map.pairs.len();
     screen(out, add);
@@ -976,6 +1047,43 @@ mod file_tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn no_lock_requires_unambiguous_picture_evidence_across_the_entire_file() {
+        let ids: Vec<u8> = (0..12).map(|i| 6 * i).collect();
+        let a = cards(&ids);
+        let t: Vec<i64> = (0..12).map(|i| i * 40).collect();
+        let check = |other: &[u8], times: &[i64]| {
+            let mut out = locks(ids.len(), other.len(), &[]);
+            confirm_order([&a, &cards(other)], [&t, times], 8, 4, &mut out);
+            out.map.pairs
+        };
+        let other: Vec<u8> = ids.iter().map(|i| i + 1).collect();
+        assert_eq!(
+            check(&other, &t),
+            (0..12).map(|i| (i, i, 0)).collect::<Vec<_>>()
+        );
+        let mut pts = t.clone();
+        pts[8] += 31;
+        assert!(check(&other, &pts).is_empty());
+        assert!(check(&other[..11], &t[..11]).is_empty());
+        let mut repeat = other.clone();
+        repeat[11] = repeat[0];
+        assert!(check(&repeat, &t).is_empty());
+        let mut cut = other.clone();
+        cut[4] = 75;
+        assert!(check(&cut, &t).is_empty());
+        let mut close = ids.clone();
+        close[11] = 2;
+        let c = cards(&close);
+        let d = cards(&close.iter().map(|n| n + 1).collect::<Vec<_>>());
+        let mut out = locks(12, 12, &[]);
+        confirm_order([&c, &d], [&t, &t], 8, 4, &mut out);
+        assert!(out.map.pairs.is_empty());
+        out.map.right[2] = align::Reason::ChromaConflict;
+        confirm_order([&a, &a], [&t, &t], 8, 4, &mut out);
+        assert!(out.map.pairs.is_empty());
     }
 
     #[test]
