@@ -1,0 +1,26 @@
+name: Rust checks
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+  push:
+    branches: [main, 'release/*']
+    tags: ['suite-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Test tracking and file recovery
+        run: 'cargo test --locked --offline --lib -- window::tests:: engine::file_tests::'
+      - name: Test position reports and output limits
+        run: 'cargo test --locked --offline --bin framealign -- position::tests:: output_limit_preserves_input_gaps_and_status'
