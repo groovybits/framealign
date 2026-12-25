@@ -14,16 +14,16 @@ framealign program.mp4 airing.mp4 -o report.json
 
 ![Program frames 0–95 match the same frames in the airing. After a 48-frame insert, program frames 96–239 match airing frames 144–287.](frame-map.svg)
 
-[Generate the two recordings](https://github.com/groovybits/videobench/blob/main/EXPERIMENTS.md#find-a-break-in-a-program) or substitute your own files. In this run, FrameAlign found all **240 program frames** and left **48 airing frames** unpaired. The first two columns of `pairs` jump from `[95, 95]` to `[96, 144]`. A gap alone cannot tell you whether a picture was dropped.
+[Generate the two recordings](https://github.com/groovybits/videobench/blob/suite-v0.7.0/EXPERIMENTS.md#find-a-break-in-a-program) or substitute your own files. In this run, FrameAlign found all **240 program frames** and left **48 airing frames** unpaired. The first two columns of `pairs` jump from `[95, 95]` to `[96, 144]`. A gap alone cannot tell you whether a picture was dropped.
 
-**[Perception Studio 0.6.0](https://github.com/groovybits/videobench/blob/suite-v0.6.0/suite.json)** includes the CLI and Rust library. **0.7.0 is in development.** This checkout adds [unscored suggestions](#review-close-pictures-without-losing-the-gaps-in-development) and [comparison by position](#compare-synchronized-inputs-by-position-in-development).
+**[Perception Studio 0.7.0](https://github.com/groovybits/videobench/blob/suite-v0.7.0/suite.json)** includes the CLI and Rust library. Keep content matching on to [review uncertain pictures](#review-close-pictures-without-losing-the-gaps) without scoring them. Use [comparison by position](#compare-synchronized-inputs-by-position) only after independently verifying the frame order.
 
 ## Install the CLI
 
-With Rust 1.75 or newer, install [framealign 0.6.0](https://crates.io/crates/framealign/0.6.0). Put FFmpeg and FFprobe on `PATH`.
+With Rust 1.75 or newer, install [framealign 0.7.0](https://crates.io/crates/framealign/0.7.0). Put FFmpeg and FFprobe on `PATH`.
 
 ```sh
-cargo install framealign --version '=0.6.0' --locked
+cargo install framealign --version '=0.7.0' --locked
 ```
 
 Use a new path for `-o` or omit it to print JSON. To inspect the map, download [FrameAlign.html](FrameAlign.html) from this repository, open it locally and choose **Open JSON**.
@@ -69,16 +69,16 @@ Use `--gap-spans` to group unmatched pictures and `--cadence-report` to see fiel
 | --- | --- |
 | Compare a master and an encode | Start with `framealign master.mov copy.mp4`. Try `--sadd` to inspect color changes across sizes, ranges or bit depths. |
 | Check a program under changing graphics | Try `--sadd --file-recovery --regional-recovery` on two short, completed files of equal dimensions in limited-range 8-bit 4:2:0. For sound support, replace `--regional-recovery` with `--regional-audio`. |
-| Track the same pictures in FFmpeg | Build both 0.6.0 tools together and use [`framealign=cli_defaults=1`](https://github.com/groovybits/ffmpeg-phalign/blob/main/README.md#standalone-tracking-profile) with identical decoded working pictures. |
+| Track the same pictures in FFmpeg | Build both 0.7.0 tools together and use [`framealign=cli_defaults=1`](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.7.0/README.md#standalone-tracking-profile) with identical decoded working pictures. |
 | Measure audio or A/V timing | Use `--audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to check how sync changed. Use clips of up to 12 seconds per side. |
 
-Leave file recovery off for live inputs. The [decoder](decode.rs) builds 32×32 thumbnails. Prepare deinterlacing separately and keep full-depth originals for quality comparisons. See [working pictures and format checks](https://github.com/groovybits/videobench/blob/main/PICTURE-QUALITY.md).
+Leave file recovery off for live inputs. The [decoder](decode.rs) builds 32×32 thumbnails. Prepare deinterlacing separately and keep full-depth originals for quality comparisons. See [working pictures and format checks](https://github.com/groovybits/videobench/blob/suite-v0.7.0/PICTURE-QUALITY.md).
 
-## Matched quality in Perception Studio 0.6.0
+## Matched quality in Perception Studio 0.7.0
 
 For standalone `framealign --vmaf`, use two tagged, progressive 1080p BT.709 SDR MP4s with 1–64 frames each. Run `framealign --vmaf -o quality.json reference.mp4 encode.mp4`. This mode needs the paired FFmpeg build with libvmaf, the 3H model, Python 3 and FFprobe. Check the [input limits and model setup](https://github.com/groovybits/framealign/blob/dafd1d954afe02e0ea36bc1f96efbc04d309e056/README.md#score-matched-pictures-with-vmaf) before running it.
 
-In VideoBench, choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/main/NATIVE-VMAF.md).
+In VideoBench, choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v0.7.0/NATIVE-VMAF.md).
 
 <details>
 <summary>Compare the recordings visually in VideoBench</summary>
@@ -87,7 +87,7 @@ For a visual check, open VideoBench and drop one recording on each deck. The bro
 
 For a separate measurement on supported recordings, choose **VMAF → Run VMAF**. Check how many pictures contributed to the score, then select **Worst pair**. The browser preview and VMAF use different capture paths. Their pair counts can differ.
 
-[Run an encoding experiment](https://github.com/groovybits/videobench/blob/main/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
+[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v0.7.0/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
 
 The AWS Media Blog describes a cloud approach in [Automatically compare two videos to find common content](https://aws.amazon.com/blogs/media/automatically-compare-two-videos-to-find-common-content/).
 
@@ -99,30 +99,30 @@ FFmpeg runs as a separate process. The CLI uses the `scale`, `settb`, `showinfo`
 
 Both captures start concurrently. Alignment begins after capture finishes. A trusted URL or a single `-` for standard input defaults to a ten-second sample unless `--duration` or `--frames` is supplied. `--timeout` sets a wall-clock deadline per decoder. Avoid credentials in command arguments. I tested local playlists, pipes and simulated decoder behavior. Remote transport, continuous monitoring and clock synchronization remain outside these results.
 
-The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/main/PICTURE-QUALITY.md) for quality scoring.
+The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v0.7.0/PICTURE-QUALITY.md) for quality scoring.
 
 ## Development
 
-[FrameAlign package and API](CRATE.md) · [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/main/crate-test)
+[FrameAlign package and API](CRATE.md) · [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v0.7.0/crate-test)
 
 I used AI to write and test the Rust matcher, the report viewer and the sample comparisons.
 
 [Changelog](CHANGELOG.md) · [Reproduce the tests](CHANGELOG.md#reproduce-the-results) · [All commits](https://github.com/groovybits/framealign/commits/main/) · [Development roadmap](https://github.com/groovybits/videobench/blob/main/ROADMAP.md)
 
-In development, two consecutive strong observations at the same offset let tracking look ahead up to two frames before widening its search. If the timing holds, the uncertain pictures stay unpaired in this pass. If the prediction fails a third time or the input ends before confirmation, recovery starts at the first miss. Exact challengers, possible short edits and distant sequence hints still receive the usual checks.
+Two consecutive strong observations at the same offset let tracking look ahead up to two frames before widening its search. If the timing holds, the uncertain pictures stay unpaired in this pass. If the prediction fails a third time or the input ends before confirmation, recovery starts at the first miss. Exact challengers, possible short edits and distant sequence hints still receive the usual checks.
 
 <details>
-<summary>Review uncertain matches or compare by position in a development build</summary>
+<summary>Review uncertain matches or compare by position</summary>
 
-## Review close pictures without losing the gaps (in development)
+## Review close pictures without losing the gaps
 
 Keep alignment on for normal comparisons. Run `framealign --gap-spans master.mov copy.mp4` to see the full gaps and, when both tracking clocks are usable, `likely_pairs_unscored`. Each row contains the zero-based A index, B index and Hamming distance. An empty array means no eligible suggestions. An absent field means this review was unavailable.
 
 Look for a run between accepted pairs with the same offset. Each candidate must be an ambiguous picture on both sides, close in appearance and uniquely preferred in both local searches. An exact grid repeat, inconsistent timing or conflicting evidence blocks the run. You can ignore this list while keeping the underlying gap reasons, clocks and candidate IDs. Suggestions never change the confirmed map, scores or exit status.
 
-## Compare synchronized inputs by position (in development)
+## Compare synchronized inputs by position
 
-Use this only when you know the two decodes start on the same picture and have the same cadence. For example, use a controlled re-encode with no inserts or drops.
+Use this only after independently verifying that every picture in the comparison has the same position in both decodes. A controlled re-encode with no inserts or drops is one example. Equal counts or matching timestamps alone cannot establish correspondence.
 
 ```sh
 framealign --alignment off --gap-spans master.mov copy.mp4
@@ -164,19 +164,19 @@ Both options are off by default. Standard builds and WebAssembly require no Open
 
 The [audio-enabled release](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) pairs the standalone CLI with the custom FFmpeg build. Picture alignment still works without audio. Use `framealign --audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to measure how the sync changed between two copies. Audio inputs are limited to 12 seconds per side. The [tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py) check both input orders and the aligned samples.
 
-For an isolated installation, use [framealign 0.6.0](https://crates.io/crates/framealign/0.6.0). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
+For an isolated installation, use [framealign 0.7.0](https://crates.io/crates/framealign/0.7.0). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
 
 ```sh
-cargo install framealign --version '=0.6.0' --locked --root ./demo-tools
+cargo install framealign --version '=0.7.0' --locked --root ./demo-tools
 ```
 
 ```toml
 [dependencies]
-framealign = "=0.6.0"
-ffmpeg-phalign = "=0.6.0"
+framealign = "=0.7.0"
+ffmpeg-phalign = "=0.7.0"
 ```
 
-[ffmpeg-phalign 0.6.0](https://crates.io/crates/ffmpeg-phalign/0.6.0) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
+[ffmpeg-phalign 0.7.0](https://crates.io/crates/ffmpeg-phalign/0.7.0) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
 
 **AudioAlign and AVAlign source**
 
@@ -292,6 +292,16 @@ The packaging checks compare frame maps before and after remuxing as TS HLS, fra
 <summary>Offline verification commands</summary>
 
 ## Offline checks
+
+Check tracking, file recovery, position reports and VMAF log validation from this checkout with Cargo and Python 3.10+. These focused checks use generated inputs and require no media downloads.
+
+```sh
+cargo test --locked --offline --lib -- window::tests:: engine::file_tests::
+cargo test --locked --offline --bin framealign -- position::tests:: output_limit_preserves_input_gaps_and_status
+python3 -B -m unittest test_vmaf_cli
+```
+
+For the wider checks below, build the [release binary](#run-the-five-second-demo) first.
 
 Alpha.8 passed 74 Rust tests, 12 edit cases, 22 error cases and 17 stream checks including four over loopback HTTP. The earlier alpha.4 tests also included 20 checks with a simulated decoder. The 25 ordinary format trials recovered all 1,705 eligible pairs. A 101-frame leader exceeded the default search radius and left 80 pairs unresolved. Increasing `--search` to 101 recovered all 80.
 

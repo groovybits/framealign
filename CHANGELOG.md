@@ -6,13 +6,13 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
-## Unreleased · Gap review, file recovery and optional OpenCV
+## 0.7.0 · Gap review, file recovery and optional OpenCV
 
 * Review likely pairs between matching anchors with `--gap-spans`. Each suggestion keeps the two frame numbers and hash distance. The original gaps, verified scores and pair counts stay intact.
-* In optional file recovery, an isolated uncertain picture no longer discards a separate supported sequence. The complete retry still has to preserve every existing pair.
-
-* Use `--alignment off` when both inputs are already synchronized. Reports keep assumed positions separate from verified matches. The corresponding VMAF option requires a patched FFmpeg that supports positional comparison.
-* Native development builds can select OpenCV pHash on the existing tiles or on source-sized 8-bit luma. Both remain optional. Default tracking and WebAssembly retain their existing behavior.
+* A stable frame offset lets the tracker wait up to two pictures for confirmation before widening the search. The wait alone never establishes a match.
+* With optional file recovery, the matcher checks picture detail and timing near accepted pairs. An isolated uncertain picture no longer discards a separate supported sequence. Every retry must preserve existing pairs.
+* Use `--alignment off` only after independently verifying the same picture order in both inputs. Reports keep assumed positions separate from verified matches. The corresponding VMAF option requires a patched FFmpeg that supports positional comparison.
+* Native CLI builds with the optional `opencv-phash` feature can use OpenCV on existing tiles or source-sized 8-bit luma. Default builds and WebAssembly require no OpenCV.
 
 ## 0.6.0 · Checking the picture behind moving graphics
 
