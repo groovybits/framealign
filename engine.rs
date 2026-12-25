@@ -404,6 +404,7 @@ pub(crate) fn compare_prepared(
             opts.search,
         ) {
             crate::level_runs::recover([left, right], clocks, &mut result.map, opts.distance);
+            crate::motion_runs::recover([left, right], clocks, &mut result.map, opts.distance);
         }
         result.holds = crate::repeat_runs::scan([left, right], clocks, &mut result.map);
         if result.map.pairs.len() > count {
@@ -962,6 +963,68 @@ mod file_tests {
         let mut out = locks(16, 16, &[]);
         crate::level_runs::recover([&a, &ambiguous], [&times, &times], &mut out.map, 20);
         assert!(out.map.pairs.is_empty());
+    }
+
+    #[test]
+    fn motion_can_identify_a_run_after_an_edit_with_a_stable_lock() {
+        let ids = [
+            4, 21, 55, 12, 45, 38, 5, 34, 46, 9, 13, 70, 25, 14, 42, 17, 7, 25, 14, 52, 64, 30, 19,
+            62,
+        ];
+        let a = cards(&ids);
+        let mut edited = vec![35, 22, 40];
+        edited.extend_from_slice(&ids);
+        let b = cards(&edited);
+        let times: Vec<i64> = (0..edited.len() as i64).map(|i| i * 40000).collect();
+        let source = &times[..ids.len()];
+        for reversed in [false, true] {
+            let (clips, t, anchors) = if reversed {
+                (
+                    [&b, &a],
+                    [&times[..], source],
+                    [(23, 20), (24, 21), (25, 22), (26, 23)],
+                )
+            } else {
+                (
+                    [&a, &b],
+                    [source, &times[..]],
+                    [(20, 23), (21, 24), (22, 25), (23, 26)],
+                )
+            };
+            let mut out = locks(t[0].len(), t[1].len(), &anchors);
+            crate::motion_runs::recover(clips, t, &mut out.map, 20);
+            assert_eq!(out.map.pairs.len(), ids.len());
+            assert!(out.map.pairs.iter().all(|&(i, j, _)| if reversed {
+                i == j + 3
+            } else {
+                j == i + 3
+            }));
+            let mut warned = locks(t[0].len(), t[1].len(), &anchors);
+            warned.map.left[9] = align::Reason::PossibleReplay;
+            crate::motion_runs::recover(clips, t, &mut warned.map, 20);
+            assert_eq!(warned.map.left[9], align::Reason::PossibleReplay);
+            assert_eq!(warned.map.pairs.len(), anchors.len());
+            let mut empty = locks(t[0].len(), t[1].len(), &[]);
+            crate::motion_runs::recover(clips, t, &mut empty.map, 20);
+            assert!(empty.map.pairs.is_empty());
+        }
+    }
+
+    #[test]
+    fn motion_rejects_equal_cycles_and_another_background() {
+        let ids = [
+            4, 21, 55, 12, 45, 38, 5, 34, 46, 9, 13, 70, 25, 14, 42, 17, 7, 25, 14, 52, 64, 30, 19,
+            62,
+        ];
+        let cycle = cards(&[2, 30].repeat(12));
+        let a = cards(&ids);
+        let b = color_cards(ids.iter().map(|&id| (id, id + 25)));
+        let times: Vec<_> = (0..24).map(|i| i * 40000).collect();
+        for clips in [[&cycle, &cycle], [&a, &b]] {
+            let mut out = locks(24, 24, &[(20, 20), (21, 21), (22, 22), (23, 23)]);
+            crate::motion_runs::recover(clips, [&times, &times], &mut out.map, 20);
+            assert_eq!(out.map.pairs.len(), 4);
+        }
     }
 
     #[test]

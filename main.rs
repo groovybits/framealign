@@ -17,6 +17,7 @@ mod input;
 mod level_runs;
 pub mod mean64;
 mod mixture;
+mod motion_runs;
 mod neighborhood;
 #[cfg(all(feature = "opencv-phash", not(target_family = "wasm")))]
 mod opencv_phash;

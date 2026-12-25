@@ -46,6 +46,7 @@ include = [
     "/input.rs",
     "/mean64.rs",
     "/mixture.rs",
+    "/motion_runs.rs",
     "/neighborhood.rs",
     "/trace.rs",
     "/overlay.rs",

@@ -27,6 +27,7 @@ mod hash;
 mod level_runs;
 mod mean64;
 mod mixture;
+mod motion_runs;
 mod neighborhood;
 mod trace;
 pub use trace::GapHint;
