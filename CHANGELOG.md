@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## 0.8.0 · Check motion and cadence across edits
+
+Use the optional file rate map to follow frame rate changes and review repeats. File recovery now checks whether matching color detail supports a change in brightness and whether motion agrees in both directions. Review unresolved frames separately from verified scores.
+
 ## 0.7.0 · Gap review, file recovery and optional OpenCV
 
 * Review likely pairs between matching anchors with `--gap-spans`. Each suggestion keeps the two frame numbers and hash distance. The original gaps, verified scores and pair counts stay intact.
