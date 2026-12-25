@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## 1.0.0 · Keep the order of quiet pictures at clip boundaries
+
+Completed-file recovery checks motion between adjacent pictures and across two picture intervals. A quiet sequence must agree in both directions beside an established match with steady timestamps. The matcher stops when motion or timing conflicts, leaving uncertain pictures unscored.
+
 ## 0.9.0 · Check motion in compressed sequences
 
 Compare short runs of moving pictures at two scales on completed files. Recovery requires agreement in both directions beside verified matches. Ambiguous pictures remain separate from measured pairs.

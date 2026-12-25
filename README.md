@@ -16,16 +16,16 @@ framealign program.mp4 airing.mp4 -o report.json
 
 ![Program frames 0–95 match the same frames in the airing. After a 48-frame insert, program frames 96–239 match airing frames 144–287.](frame-map.svg)
 
-[Generate the two recordings](https://github.com/groovybits/videobench/blob/suite-v0.9.0/EXPERIMENTS.md#find-a-break-in-a-program) or substitute your own files. In this run, FrameAlign found all **240 program frames** and left **48 airing frames** unpaired. The first two columns of `pairs` jump from `[95, 95]` to `[96, 144]`. A gap alone cannot tell you whether a picture was dropped.
+[Generate the two recordings](https://github.com/groovybits/videobench/blob/suite-v1.0.0/EXPERIMENTS.md#find-a-break-in-a-program) or substitute your own files. In this run, FrameAlign found all **240 program frames** and left **48 airing frames** unpaired. The first two columns of `pairs` jump from `[95, 95]` to `[96, 144]`. A gap alone cannot tell you whether a picture was dropped.
 
-**[Perception Studio 0.9.0](https://github.com/groovybits/videobench/blob/suite-v0.9.0/suite.json)** includes the CLI and Rust library. Keep content matching on to [review uncertain pictures](#review-close-pictures-without-losing-the-gaps) without scoring them. Use [comparison by position](#compare-synchronized-inputs-by-position) only after independently verifying the frame order.
+**[Perception Studio 1.0.0](https://github.com/groovybits/videobench/blob/suite-v1.0.0/suite.json)** includes the CLI and Rust library. Keep content matching on to [review uncertain pictures](#review-close-pictures-without-losing-the-gaps) without scoring them. Use [comparison by position](#compare-synchronized-inputs-by-position) only after independently verifying the frame order.
 
 ## Install the CLI
 
-With Rust 1.75 or newer, install [framealign 0.9.0](https://crates.io/crates/framealign/0.9.0). Put FFmpeg and FFprobe on `PATH`.
+With Rust 1.75 or newer, install [framealign 1.0.0](https://crates.io/crates/framealign/1.0.0). Put FFmpeg and FFprobe on `PATH`.
 
 ```sh
-cargo install framealign --version '=0.9.0' --locked
+cargo install framealign --version '=1.0.0' --locked
 ```
 
 Use a new path for `-o` or omit it to print JSON. To inspect the map, download [FrameAlign.html](FrameAlign.html) from this repository, open it locally and choose **Open JSON**.
@@ -71,16 +71,16 @@ Use `--gap-spans` to group unmatched pictures and `--cadence-report` to see fiel
 | --- | --- |
 | Compare a master and an encode | Start with `framealign master.mov copy.mp4`. Try `--sadd` to inspect color changes across sizes, ranges or bit depths. |
 | Check a program under changing graphics | Try `--sadd --file-recovery --regional-recovery` on two short, completed files of equal dimensions in limited-range 8-bit 4:2:0. For sound support, replace `--regional-recovery` with `--regional-audio`. |
-| Track the same pictures in FFmpeg | Build both 0.9.0 tools together and use [`framealign=cli_defaults=1`](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v0.9.0/README.md#standalone-tracking-profile) with identical decoded working pictures. |
+| Track the same pictures in FFmpeg | Build both 1.0.0 tools together and use [`framealign=cli_defaults=1`](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v1.0.0/README.md#standalone-tracking-profile) with identical decoded working pictures. |
 | Measure audio or A/V timing | Use `--audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to check how sync changed. Use clips of up to 12 seconds per side. |
 
-Leave file recovery off for live inputs. The [decoder](decode.rs) builds 32×32 thumbnails. Prepare deinterlacing separately and keep full-depth originals for quality comparisons. See [working pictures and format checks](https://github.com/groovybits/videobench/blob/suite-v0.9.0/PICTURE-QUALITY.md).
+Leave file recovery off for live inputs. The [decoder](decode.rs) builds 32×32 thumbnails. Prepare deinterlacing separately and keep full-depth originals for quality comparisons. See [working pictures and format checks](https://github.com/groovybits/videobench/blob/suite-v1.0.0/PICTURE-QUALITY.md).
 
-## Matched quality in Perception Studio 0.9.0
+## Matched quality in Perception Studio 1.0.0
 
 For standalone `framealign --vmaf`, use two tagged, progressive 1080p BT.709 SDR MP4s with 1–64 frames each. Run `framealign --vmaf -o quality.json reference.mp4 encode.mp4`. This mode needs the paired FFmpeg build with libvmaf, the 3H model, Python 3 and FFprobe. Check the [input limits and model setup](https://github.com/groovybits/framealign/blob/dafd1d954afe02e0ea36bc1f96efbc04d309e056/README.md#score-matched-pictures-with-vmaf) before running it.
 
-In VideoBench, choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v0.9.0/NATIVE-VMAF.md).
+In VideoBench, choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v1.0.0/NATIVE-VMAF.md).
 
 <details>
 <summary>Compare the recordings visually in VideoBench</summary>
@@ -89,7 +89,7 @@ For a visual check, open VideoBench and drop one recording on each deck. The bro
 
 For a separate measurement on supported recordings, choose **VMAF → Run VMAF**. Check how many pictures contributed to the score, then select **Worst pair**. The browser preview and VMAF use different capture paths. Their pair counts can differ.
 
-[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v0.9.0/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
+[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v1.0.0/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
 
 The AWS Media Blog describes a cloud approach in [Automatically compare two videos to find common content](https://aws.amazon.com/blogs/media/automatically-compare-two-videos-to-find-common-content/).
 
@@ -101,11 +101,11 @@ FFmpeg runs as a separate process. The CLI uses the `scale`, `settb`, `showinfo`
 
 Both captures start concurrently. Alignment begins after capture finishes. A trusted URL or a single `-` for standard input defaults to a ten-second sample unless `--duration` or `--frames` is supplied. `--timeout` sets a wall-clock deadline per decoder. Avoid credentials in command arguments. I tested local playlists, pipes and simulated decoder behavior. Remote transport, continuous monitoring and clock synchronization remain outside these results.
 
-The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v0.9.0/PICTURE-QUALITY.md) for quality scoring.
+The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v1.0.0/PICTURE-QUALITY.md) for quality scoring.
 
 ## Development
 
-[FrameAlign package and API](CRATE.md) · [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v0.9.0/crate-test)
+[FrameAlign package and API](CRATE.md) · [Check both packages against a known edit](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.0.0/crate-test)
 
 I used AI to write and test the Rust matcher, the report viewer and the sample comparisons.
 
@@ -166,19 +166,19 @@ Both options are off by default. Standard builds and WebAssembly require no Open
 
 The [audio-enabled release](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) pairs the standalone CLI with the custom FFmpeg build. Picture alignment still works without audio. Use `framealign --audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to measure how the sync changed between two copies. Audio inputs are limited to 12 seconds per side. The [tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py) check both input orders and the aligned samples.
 
-For an isolated installation, use [framealign 0.9.0](https://crates.io/crates/framealign/0.9.0). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
+For an isolated installation, use [framealign 1.0.0](https://crates.io/crates/framealign/1.0.0). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
 
 ```sh
-cargo install framealign --version '=0.9.0' --locked --root ./demo-tools
+cargo install framealign --version '=1.0.0' --locked --root ./demo-tools
 ```
 
 ```toml
 [dependencies]
-framealign = "=0.9.0"
-ffmpeg-phalign = "=0.9.0"
+framealign = "=1.0.0"
+ffmpeg-phalign = "=1.0.0"
 ```
 
-[ffmpeg-phalign 0.9.0](https://crates.io/crates/ffmpeg-phalign/0.9.0) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
+[ffmpeg-phalign 1.0.0](https://crates.io/crates/ffmpeg-phalign/1.0.0) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
 
 **AudioAlign and AVAlign source**
 
