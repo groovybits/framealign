@@ -42,7 +42,7 @@ fn confirm_order(
     use align::Reason::Ambiguous;
     const PLANE: usize = crate::hash::SIDE * crate::hash::SIDE;
     const N: usize = PLANE * 3;
-    const MAX_RUN: usize = 2;
+    const MAX_RUN: usize = 3;
     let ready = |clip: &features::Prepared, n| {
         n <= features::FILE_CHECK_LIMIT
             && clip.clip.hashes.len() == n
@@ -86,13 +86,15 @@ fn confirm_order(
             .then_some(bits)
     };
     let mut add = Vec::new();
+    let mut triples = Vec::new();
     'gap: for anchors in out.map.pairs.windows(2) {
         let (l, r, _) = anchors[0];
         let (u, v, _) = anchors[1];
         if u <= l + 1 || v <= r + 1 || u - l != v - r || u - l > MAX_RUN + 1 {
             continue;
         }
-        let mut run = Vec::new();
+        let missing = u - l - 1;
+        let mut run = Vec::with_capacity(missing);
         if ta[l] == i64::MIN || tb[r] == i64::MIN {
             continue;
         }
@@ -121,13 +123,25 @@ fn confirm_order(
                 continue 'gap;
             }
             for &(p, q, _) in &run {
-                if cost(i, q) + cost(p, j) <= best + cost(p, q) {
+                let (cross_a, cross_b, prior) = (cost(i, q), cost(p, j), cost(p, q));
+                // Pairwise swaps cannot rule out a cheaper three-cycle.
+                // For three holes each cross-match must lose to both
+                // diagonal pairs, giving strict winners in both directions.
+                if missing == 3 {
+                    if cross_a.min(cross_b) <= best.max(prior) {
+                        continue 'gap;
+                    }
+                } else if cross_a + cross_b <= best + prior {
                     continue 'gap;
                 }
             }
             run.push((i, j, bits));
         }
-        add.extend(run);
+        if missing == 3 {
+            triples.extend(run);
+        } else {
+            add.extend(run);
+        }
     }
     // Extend each stable lock into the preceding and following gaps. A cut
     // can leave the two anchors on different diagonals. Stop at their
@@ -204,10 +218,15 @@ fn confirm_order(
             add.extend(found);
         }
     }
-    add.sort_unstable();
-    add.dedup();
-    if !add.is_empty() {
-        let accepted = out.map.merge_program(&add);
+    // Joining two runs can shift their median luma error. Finish the
+    // existing spike checks before screening the new three-picture gaps.
+    for mut batch in [add, triples] {
+        if batch.is_empty() {
+            continue;
+        }
+        batch.sort_unstable();
+        batch.dedup();
+        let accepted = out.map.merge_program(&batch);
         out.map.resolved_left.extend(accepted.iter().map(|p| p[0]));
         out.map.resolved_left.sort_unstable();
         let mut new = vec![false; ta.len()];
@@ -609,13 +628,17 @@ fn compare_inner(
 mod file_tests {
     use super::*;
     fn cards(ids: &[u8]) -> features::Prepared {
+        color_cards(ids.iter().map(|&id| (id, id)))
+    }
+
+    fn color_cards(levels: impl IntoIterator<Item = (u8, u8)>) -> features::Prepared {
         let mut bytes = vec![];
-        for &id in ids {
+        for (y, u) in levels {
             for i in 0..1024 {
                 let level = if (i / 8 + i / 256) % 2 == 0 { 45 } else { 175 };
-                bytes.push(level + id);
+                bytes.push(level + y);
             }
-            bytes.extend(vec![115 + id; 1024]);
+            bytes.extend(vec![115 + u; 1024]);
             bytes.extend(vec![132; 1024]);
         }
         features::prepare_batch(
@@ -674,6 +697,86 @@ mod file_tests {
         out.map.right[1] = align::Reason::ChromaConflict;
         confirm_order([&a, &a], [&t, &t], 8, 4, &mut out);
         assert_eq!(out.map.pairs, [(0, 0, 0), (3, 3, 0)]);
+    }
+
+    #[test]
+    fn three_picture_gap_requires_reciprocal_winners_and_stable_time() {
+        let ids = [0, 10, 12, 14, 20];
+        let a = cards(&ids);
+        let t = [0, 40, 80, 120, 160];
+        for (other, clock, accept) in [
+            ([0, 10, 12, 15, 20], t, true),
+            ([0, 11, 12, 14, 20], t, false), // tied with another interior ID
+            ([0, 12, 13, 14, 20], t, false), // closer to a different ID
+            ([0, 10, 10, 14, 20], t, false),
+            ([0, 12, 10, 14, 20], t, false),
+            (ids, [0, 40, 80, 80, 160], false),
+            (ids, [0, 40, 80, 120, 170], false),
+        ] {
+            let b = cards(&other);
+            for (clips, clocks) in [([&a, &b], [&t, &clock]), ([&b, &a], [&clock, &t])] {
+                let mut out = locks(5, 5, &[(0, 0), (4, 4)]);
+                confirm_order(clips, clocks.map(|ts| ts.as_slice()), 20, 4, &mut out);
+                let want = if accept { &[1, 2, 3][..] } else { &[] };
+                assert_eq!(out.map.resolved_left, want, "{other:?} {clock:?}");
+                assert_eq!(out.map.pairs.len(), 2 + want.len());
+                assert!(out.map.pairs.iter().all(|&(i, j, _)| i == j));
+            }
+        }
+    }
+
+    #[test]
+    fn three_picture_gap_does_not_change_a_neighboring_spike_check() {
+        let ids: Vec<u8> = (0..12).map(|i| 5 * i).collect();
+        let mut other = ids.clone();
+        // The last eight pictures have a median peak of one. Joining
+        // four exact pictures lowers it to zero and would veto ID 9.
+        for id in &mut other[8..] {
+            *id += 1;
+        }
+        other[9] += 1;
+        let t: Vec<i64> = (0..12).map(|i| i * 40).collect();
+        let anchors = [0, 4, 5, 6, 7, 8, 10, 11].map(|i| (i, i));
+        let mut out = locks(12, 12, &anchors);
+        confirm_order([&cards(&ids), &cards(&other)], [&t, &t], 20, 4, &mut out);
+        assert_eq!(out.map.resolved_left, [1, 2, 3, 9]);
+    }
+
+    #[test]
+    fn three_picture_gap_keeps_the_whole_interval_open_on_a_veto() {
+        use align::Reason::{Ambiguous, ChromaConflict};
+        let ids = [0, 10, 12, 14, 20];
+        let a = cards(&ids);
+        let mut b = cards(&ids);
+        let t = [0, 40, 80, 120, 160];
+        let hash = a.clip.hashes[2].unwrap();
+        for (other, reason) in [
+            (None, Ambiguous),
+            (Some(hash ^ ((1 << 21) - 1)), Ambiguous),
+            (Some(hash), ChromaConflict),
+        ] {
+            b.clip.hashes[2] = other;
+            let mut out = locks(5, 5, &[(0, 0), (4, 4)]);
+            out.map.right[2] = reason;
+            confirm_order([&a, &b], [&t, &t], 20, 4, &mut out);
+            assert_eq!(out.map.pairs, [(0, 0, 0), (4, 4, 0)]);
+            assert_eq!(out.map.right[2], reason);
+            assert!(out.map.resolved_left.is_empty());
+        }
+    }
+
+    #[test]
+    fn three_picture_gap_rejects_a_cheaper_cycle_even_when_every_swap_loses() {
+        // In units of one plane, the diagonal costs 17, each swap costs 19
+        // and assigning the interior pictures in order 3, 1, 2 costs 15.
+        let a = color_cards([(0, 0), (10, 10), (10, 11), (11, 11), (20, 20)]);
+        let b = color_cards([(0, 0), (10, 12), (12, 13), (13, 10), (20, 20)]);
+        let t = [0, 40, 80, 120, 160];
+        for clips in [[&a, &b], [&b, &a]] {
+            let mut out = locks(5, 5, &[(0, 0), (4, 4)]);
+            confirm_order(clips, [&t, &t], 20, 4, &mut out);
+            assert_eq!(out.map.pairs, [(0, 0, 0), (4, 4, 0)]);
+        }
     }
 
     #[test]
