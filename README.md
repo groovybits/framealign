@@ -20,7 +20,9 @@ By Christi Kennedy · [Interactive frame map](https://ensomnia.net/lab/#frameali
 
 Pair `framealign 0.6.0` with `ffmpeg-phalign 0.6.0` and build the filter against that same core. For another suite version, follow its [manifest](https://github.com/groovybits/videobench/blob/main/suite.json) to reproduce the exact native tools. The matching defaults are unchanged.
 
-In [VideoBench](https://ensomnia.net/lab/videobench/), open [TapeDeck](https://github.com/groovybits/tapedeck/tree/suite-v0.6.0) or choose a reference and an encode from your files. Select **Compare clips**, drag the wipe across an edge and step through nearby pairs. Turn on **Show gaps** to inspect unmatched pictures.
+**Find shared footage locally.** Imagine two airings of the same show with different-length ad breaks. The AWS Media Blog demonstrates a cloud approach in [Automatically compare two videos to find common content](https://aws.amazon.com/blogs/media/automatically-compare-two-videos-to-find-common-content/). With FrameAlign, run `framealign program.mp4 airing.mp4 -o report.json` on your own computer with FFmpeg and FFprobe installed. The frame map shows which pictures matched across the break. [Try the two-second insert example](https://github.com/groovybits/videobench/blob/main/EXPERIMENTS.md#find-a-break-in-a-program).
+
+For a visual check, open [VideoBench](https://ensomnia.net/lab/videobench/) and drop one recording on each deck. The browser compares local files on your device. If automatic analysis is off, select **Analyze**. Use **Next gap**, step through adjacent pairs and drag the wipe across the picture.
 
 For a separate measurement on supported recordings, choose **VMAF → Run VMAF**. Check how many pictures contributed to the score, then select **Worst pair**. The browser preview and VMAF use different capture paths. Their pair counts can differ.
 
