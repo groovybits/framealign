@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="212" viewBox="0 0 840 212" role="img" aria-labelledby="title desc">
+  <title id="title">The same program resumes two seconds later in the airing</title>
+  <desc id="desc">At 24 frames per second, frames 0 through 95 match at the same time. The airing inserts 48 pictures, numbered 96 through 143. Program frame 96 at four seconds matches airing frame 144 at six seconds. All 240 program pictures have a partner.</desc>
+  <defs>
+    <pattern id="break" patternUnits="userSpaceOnUse" width="10" height="10">
+      <rect width="10" height="10" fill="#472f1b"/>
+      <path d="M-1 1 1-1M0 10 10 0M9 11 11 9" stroke="#71502b" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="840" height="212" rx="14" fill="#0e1b2c"/>
+  <g font-family="system-ui, sans-serif" font-size="18" fill="#f6f9fc">
+    <g font-size="16" fill="#bacbdc">
+      <text x="22" y="29">24 fps</text>
+      <text x="144" y="29">0 s</text>
+      <text x="368" y="29" text-anchor="middle">4 s</text>
+      <text x="704" y="29" text-anchor="end">10 s</text>
+    </g>
+    <path fill="#1b364f" d="M144 85H368V127H144Z"/>
+    <path fill="#103d41" d="M368 85H704L816 127H480Z"/>
+    <g stroke="#77e6cd" stroke-width="2" fill="none">
+      <path d="M368 85 480 127 M704 85 816 127" stroke-dasharray="4 4"/>
+    </g>
+    <path d="M144 40H366V85H144Z M144 127H366V172H144Z" fill="#83b7fc"/>
+    <path d="M370 40H704V85H370Z M482 127H816V172H482Z" fill="#74dfc8"/>
+    <rect x="370" y="127" width="108" height="45" fill="url(#break)" stroke="#f3bb6c"/>
+    <g font-weight="600">
+      <text x="22" y="69">Program</text>
+      <text x="22" y="156">Airing</text>
+    </g>
+    <g text-anchor="middle" fill="#071d2b" font-weight="700">
+      <text x="255" y="69">0–95</text>
+      <text x="537" y="69">96–239</text>
+      <text x="255" y="156">0–95</text>
+      <text x="649" y="156">144–287</text>
+      <text x="424" y="156" fill="#ffdfae">96–143</text>
+    </g>
+    <g font-size="16" fill="#bacbdc">
+      <text x="144" y="197">0 s</text>
+      <text x="368" y="197" text-anchor="end">4 s</text>
+      <text x="424" y="197" text-anchor="middle" font-weight="600" fill="#ffcd85">Insert</text>
+      <text x="480" y="197">6 s</text>
+      <text x="816" y="197" text-anchor="end">12 s</text>
+    </g>
+  </g>
+</svg>
