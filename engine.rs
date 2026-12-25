@@ -21,6 +21,7 @@ pub struct Tuning {
 
 pub struct Outcome {
     pub map: align::Alignment,
+    pub holds: Vec<crate::repeat_runs::Hold>,
     pub context: Vec<usize>,
     pub detail: Vec<usize>,
     pub recovered: Vec<usize>,
@@ -397,6 +398,7 @@ pub(crate) fn compare_prepared(
             opts.radius,
             &mut result,
         );
+        result.holds = crate::repeat_runs::scan([left, right], clocks, &mut result.map);
         if result.map.pairs.len() > count {
             return Ok((result, "recovered"));
         }
@@ -779,6 +781,7 @@ fn compare_inner(
         }
     }
     Ok(Outcome {
+        holds: Vec::new(),
         map: a,
         context,
         detail,
@@ -832,6 +835,7 @@ mod file_tests {
         };
         map.merge_program(&anchors.iter().map(|&(i, j)| (i, j, 0)).collect::<Vec<_>>());
         Outcome {
+            holds: Vec::new(),
             map,
             context: vec![],
             detail: vec![],
@@ -841,6 +845,77 @@ mod file_tests {
             review: None,
         }
     }
+    #[test]
+    fn repeated_pictures_follow_equal_runs_and_relative_clocks_only() {
+        let clip = cards(&[0, 0, 0, 20, 20, 0, 0]);
+        let t = [0, 40, 80, 120, 160, 200, 240];
+        let u = t.map(|time| time + 1032);
+        let mut out = locks(7, 7, &[(3, 3)]);
+        let spans = crate::repeat_runs::scan([&clip, &clip], [&t, &u], &mut out.map);
+        assert_eq!(spans.len(), 3);
+        assert_eq!(spans[1].left, [3, 5]);
+        assert_eq!(out.map.resolved_left, [0, 1, 2, 4, 5, 6]);
+        assert!(out
+            .map
+            .pairs
+            .iter()
+            .enumerate()
+            .all(|(i, &xy)| xy == (i, i, 0)));
+        let mut bad_clock = u;
+        bad_clock[4] += 1;
+        let mut off = locks(7, 7, &[]);
+        crate::repeat_runs::scan([&clip, &clip], [&t, &bad_clock], &mut off.map);
+        assert!(off.map.pairs.is_empty());
+        off.map.right[4] = align::Reason::ChromaConflict;
+        crate::repeat_runs::scan([&clip, &clip], [&t, &u], &mut off.map);
+        assert!(off.map.pairs.is_empty());
+        let mut prior = locks(7, 7, &[(0, 1)]);
+        assert!(crate::repeat_runs::scan([&clip, &clip], [&t, &u], &mut prior.map).is_empty());
+        assert_eq!(prior.map.pairs, [(0, 1, 0)]);
+    }
+
+    #[test]
+    fn a_longer_hold_has_a_span_but_no_guessed_insert_position() {
+        let a = cards(&[2, 5, 7, 8, 9]);
+        let b = cards(&[2, 5, 7, 7, 7, 7, 8, 9]);
+        let t = [0, 40, 80, 120, 160];
+        let u = [0, 40, 80, 120, 160, 200, 240, 280];
+        let mut out = locks(5, 8, &[(1, 1), (3, 6)]);
+        let spans = crate::repeat_runs::scan([&a, &b], [&t, &u], &mut out.map);
+        assert_eq!(
+            spans,
+            [crate::repeat_runs::Hold {
+                left: [2, 3],
+                right: [2, 6]
+            }]
+        );
+        assert_eq!(out.map.pairs, [(1, 1, 0), (3, 6, 0)]);
+        let mut back = locks(8, 5, &[(1, 1), (6, 3)]);
+        let reverse = crate::repeat_runs::scan([&b, &a], [&u, &t], &mut back.map);
+        assert_eq!(reverse[0].left, spans[0].right);
+        assert_eq!(back.map.pairs.len(), 2);
+    }
+
+    #[test]
+    fn constant_slates_and_different_transitions_are_not_anchors() {
+        let t = [0, 40, 80, 120, 160];
+        let mut out = locks(5, 5, &[]);
+        let a = cards(&[3; 5]);
+        let b = cards(&[3, 3, 12, 3, 3]);
+        let c = color_cards([(3, 3), (3, 3), (12, 13), (3, 3), (3, 3)]);
+        for (x, y) in [(&a, &a), (&a, &b), (&b, &c)] {
+            assert!(crate::repeat_runs::scan([x, y], [&t, &t], &mut out.map).is_empty());
+            assert!(out.map.pairs.is_empty());
+        }
+        let mut flash = cards(&[3, 3, 12, 3, 3]);
+        flash.clip.hashes[2] = None;
+        out.map.left[2] = align::Reason::Flat;
+        out.map.right[2] = align::Reason::Flat;
+        crate::repeat_runs::scan([&flash, &flash], [&t, &t], &mut out.map);
+        assert_eq!(out.map.resolved_left, [0, 1, 3, 4]);
+        assert_eq!(out.map.left[2], align::Reason::Flat);
+    }
+
     #[test]
     fn order_requires_picture_evidence_and_matching_clocks() {
         let a = cards(&[0, 10, 11, 20]);
@@ -1154,6 +1229,7 @@ mod file_tests {
         };
         withhold_unsupported(&local, &mut retry, |i, _| i == 1 || i == 3);
         let mut out = Outcome {
+            holds: Vec::new(),
             map: retry,
             context: vec![],
             detail: vec![1, 2],
