@@ -21,6 +21,7 @@ mod neighborhood;
 mod opencv_phash;
 mod overlay;
 mod position;
+mod rate_path;
 mod rate_repeat;
 mod recovery;
 mod refine;
@@ -80,6 +81,7 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
   --context           Check motion before and after a pair (temporal, check-mixes)
   --blend-guard       Review persistent fractional offsets (requires --check-mixes)
   --texture           Review fine detail beyond the hash cutoff (mean64, check-mixes)
+  --rate-map          Map verified repeated frames at different rates (needs --file-recovery)
   --file-recovery     Retry distant gaps on two local files with --sadd (off by default)
   --relock            Seek distant matching sequences and report timed steps
   --guard-chroma      Withhold persistent color timing conflicts (experimental)
@@ -137,6 +139,7 @@ struct Options {
     global: bool,
     relock: bool,
     file_recovery: bool,
+    rate_map: bool,
     texture: bool,
     blend_guard: bool,
     context: bool,
@@ -228,6 +231,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     let mut global = false;
     let mut relock = false;
     let mut file_recovery = false;
+    let mut rate_map = false;
     let mut texture = false;
     let mut blend_guard = false;
     let mut context = false;
@@ -343,6 +347,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
             Some("--version" | "-V") => return Ok(Action::Version),
             Some("--hash-only") => refine = false,
             Some("--global") => global = true,
+            Some("--rate-map") => rate_map = true,
             Some("--file-recovery") => file_recovery = true,
             Some("--relock") => relock = true,
             Some("--texture") => texture = true,
@@ -560,6 +565,11 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
     if blend_guard && !check_mixes {
         return Err("--blend-guard requires --check-mixes".into());
     }
+    if rate_map && (!file_recovery || regional || cadence_recovery) {
+        return Err(
+            "--rate-map requires --file-recovery without regional or cadence recovery".into(),
+        );
+    }
     if file_recovery {
         if global || relock || single || !sadd {
             return Err(
@@ -611,6 +621,7 @@ fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String> {
         global,
         relock,
         file_recovery,
+        rate_map,
         texture,
         blend_guard,
         context,
@@ -729,6 +740,18 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
         ],
     )?;
+    let rate_added = opts.rate_map.then(|| {
+        rate_path::recover(
+            [&left, &right],
+            [
+                lclock.monotonic_pts(left.colors.len()).unwrap_or_default(),
+                rclock.monotonic_pts(right.colors.len()).unwrap_or_default(),
+            ],
+            &mut a,
+            opts.distance,
+            opts.search,
+        )
+    });
     let mut hints = (opts.trace_gaps || opts.regional).then(|| {
         trace::review(
             &left,
@@ -1031,6 +1054,10 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
         );
         cadence::append(&mut data, &steps[..emitted]);
     }
+    if let Some(added) = rate_added {
+        data.truncate(data.trim_end().len() - 1);
+        data.push_str(&format!(",\n  \"rate_added\": {added:?}\n}}\n"));
+    }
     if let Some(added) = cadence_added {
         data.truncate(data.trim_end().len() - 1);
         data.push_str(&format!(",\n  \"cadence_added\": {added:?}\n}}\n"));
@@ -1084,8 +1111,14 @@ fn compute(opts: Options, sound: Option<audio_cli::Measurement>) -> Result<u8, S
             "{} | {} pairs{output_note} | {} reference gaps | {} candidate gaps",
             report::status(&a),
             a.pairs.len(),
-            a.left.len() - a.pairs.len(),
-            a.right.len() - a.pairs.len()
+            a.left
+                .iter()
+                .filter(|&&r| r != align::Reason::Matched)
+                .count(),
+            a.right
+                .iter()
+                .filter(|&&r| r != align::Reason::Matched)
+                .count()
         ),
     )?;
     Ok(if a.pairs.is_empty() { 2 } else { 0 })
