@@ -4,7 +4,7 @@ FrameAlign finds the same pictures in two videos, even when an edit shifts their
 
 [Try the live bench](https://ensomnia.net/lab/videobench/) without your own footage. Choose **Test Signals → Quick test card → Run reel** to step through 23 matched pairs and one missing picture in the browser.
 
-[Install the CLI](#install-the-cli) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report)
+[Install the CLI](#install-the-cli) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
 
 ```sh
 framealign program.mp4 airing.mp4 -o report.json
