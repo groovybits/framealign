@@ -6,6 +6,10 @@ By [Christi Kennedy](https://github.com/groovybits)
 
 [Research log](https://github.com/groovybits/framealign/blob/81a3f732f99a17faf115a33eaed98af72646006e/RESEARCH.md) · [Interactive frame map](https://ensomnia.net/lab/#framealign)
 
+## 0.9.0 · Check motion in compressed sequences
+
+Compare short runs of moving pictures at two scales on completed files. Recovery requires agreement in both directions beside verified matches. Ambiguous pictures remain separate from measured pairs.
+
 ## 0.8.0 · Check motion and cadence across edits
 
 Use the optional file rate map to follow frame rate changes and review repeats. File recovery now checks whether matching color detail supports a change in brightness and whether motion agrees in both directions. Review unresolved frames separately from verified scores.
