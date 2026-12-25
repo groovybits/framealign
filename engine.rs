@@ -147,7 +147,14 @@ fn confirm_order(
     for &(i, _, _) in &out.map.pairs {
         original[i] = true;
     }
-    let extend = |map: &align::Alignment, revisit: bool| {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Pass {
+        Original,
+        Completed,
+        Edited,
+        Boundary,
+    }
+    let extend = |map: &align::Alignment, pass: Pass| {
         let mut more = Vec::new();
         let pairs = &map.pairs;
         let winner = |i: usize, j: usize| {
@@ -169,7 +176,21 @@ fn confirm_order(
                 .map_or((0, 0), |p| (pairs[p].0 + 1, pairs[p].1 + 1));
             let (u, v) = pairs.get(pos).map_or((ta.len(), tb.len()), |p| (p.0, p.1));
             let n = u.saturating_sub(l).min(v.saturating_sub(r));
-            if n < RUN {
+            if pass == Pass::Boundary {
+                // A short remnant next to an insertion can belong to
+                // either lock. Require both locks, an actual offset change,
+                // and a complete set of independent winners on one side.
+                if !(1..RUN).contains(&n)
+                    || (u - l).abs_diff(v - r) == 0
+                    || (u - l).abs_diff(v - r) > radius
+                    || pos < RUN
+                    || pos + RUN > pairs.len()
+                    || !diagonal(&pairs[pos - RUN..pos])
+                    || !diagonal(&pairs[pos..pos + RUN])
+                {
+                    continue;
+                }
+            } else if n < RUN {
                 continue;
             }
             let mut found = Vec::new();
@@ -184,7 +205,7 @@ fn confirm_order(
                 };
                 // Only revisit an original boundary whose four-picture
                 // support was completed by the first, screened pass.
-                if revisit {
+                if pass == Pass::Completed {
                     let edge = if back { lock[0] } else { lock[RUN - 1] };
                     if !original[edge.0] || lock.iter().all(|p| original[p.0]) {
                         continue;
@@ -194,32 +215,59 @@ fn confirm_order(
                 if ta[x] == i64::MIN || tb[y] == i64::MIN {
                     continue;
                 }
-                let mut pending = Vec::new();
-                let (mut last_a, mut last_b) = (x, y);
-                for d in 1..=n {
-                    let (i, j) = if back { (x - d, y - d) } else { (x + d, y + d) };
-                    let direction = if back { -1 } else { 1 };
-                    let step = (direction * (i128::from(ta[i]) - i128::from(ta[last_a])))
-                        .min(direction * (i128::from(tb[j]) - i128::from(tb[last_b])));
-                    if ta[i] == i64::MIN
-                        || tb[j] == i64::MIN
-                        || step <= 0
-                        || 4 * (offset(i, j) - offset(x, y)).abs() >= step
-                    {
-                        break;
+                // Try a small change in either direction only after the
+                // original offset has had both chances. Require twice the
+                // evidence to start a new run across an edit.
+                let edited = pass == Pass::Edited;
+                let limit = if edited { radius.min(RUN) as isize } else { 0 };
+                let needed = match pass {
+                    Pass::Boundary => n,
+                    Pass::Edited => CONFIRM,
+                    _ => RUN,
+                };
+                for shift in -limit..=limit {
+                    if edited && shift == 0 {
+                        continue;
                     }
-                    (last_a, last_b) = (i, j);
-                    if let Some(row) = winner(i, j) {
-                        pending.push(row);
-                    } else {
-                        if pending.len() >= RUN {
-                            found.append(&mut pending);
+                    let (da, db) = ((-shift).max(0) as usize, shift.max(0) as usize);
+                    let len = (u - l).saturating_sub(da).min((v - r).saturating_sub(db));
+                    if len < needed {
+                        continue;
+                    }
+                    let (mut last_a, mut last_b) = (x, y);
+                    let mut expected = offset(x, y);
+                    let mut pending = Vec::new();
+                    for d in 1..=len {
+                        let (i, j) = if back {
+                            (x - d - da, y - d - db)
+                        } else {
+                            (x + d + da, y + d + db)
+                        };
+                        let direction = if back { -1 } else { 1 };
+                        let step = (direction * (i128::from(ta[i]) - i128::from(ta[last_a])))
+                            .min(direction * (i128::from(tb[j]) - i128::from(tb[last_b])));
+                        if ta[i] == i64::MIN || tb[j] == i64::MIN || step <= 0 {
+                            break;
                         }
-                        pending.clear();
+                        if edited && d == 1 {
+                            expected = offset(i, j);
+                        }
+                        if 4 * (offset(i, j) - expected).abs() >= step {
+                            break;
+                        }
+                        (last_a, last_b) = (i, j);
+                        if let Some(row) = winner(i, j) {
+                            pending.push(row);
+                        } else {
+                            if pending.len() >= needed {
+                                found.append(&mut pending);
+                            }
+                            pending.clear();
+                        }
                     }
-                }
-                if pending.len() >= RUN {
-                    found.extend(pending);
+                    if pending.len() >= needed {
+                        found.extend(pending);
+                    }
                 }
             }
             found.sort_unstable();
@@ -247,14 +295,18 @@ fn confirm_order(
         }
         screen_spikes(out, &new, &a.thumbnails, &b.thumbnails);
     };
-    add.extend(extend(&out.map, false));
+    add.extend(extend(&out.map, Pass::Original));
     let count = out.map.pairs.len();
     screen(out, add);
     screen(out, triples);
     if out.map.pairs.len() > count {
-        let extra = extend(&out.map, true);
+        let extra = extend(&out.map, Pass::Completed);
         screen(out, extra);
     }
+    let edited = extend(&out.map, Pass::Edited);
+    screen(out, edited);
+    let edges = extend(&out.map, Pass::Boundary);
+    screen(out, edges);
 }
 
 pub(crate) fn compare_prepared(
@@ -849,6 +901,80 @@ mod file_tests {
             blocked.map.right[8] = align::Reason::ChromaConflict;
             confirm_order([&a, &b], [&t[..14], &t], 8, 4, &mut blocked);
             assert_eq!(blocked.map.pairs.len(), anchors.len());
+        }
+    }
+
+    #[test]
+    fn shifted_run_requires_independent_picture_and_time_evidence() {
+        let ids: Vec<_> = (0..16).map(|i| i * 4).collect();
+        let mut edit = ids.clone();
+        edit.splice(4..4, [70, 72]);
+        let t: Vec<i64> = (0..18).map(|i| i * 40).collect();
+        let anchors: Vec<_> = (0..4).map(|i| (i, i)).collect();
+        let a = cards(&ids);
+        for reverse in [false, true] {
+            let check = |other: &[u8], times: &[i64]| {
+                let b = cards(other);
+                let [x, y] = if reverse { [&b, &a] } else { [&a, &b] };
+                let ts = if reverse {
+                    [times, &t[..16]]
+                } else {
+                    [&t[..16], times]
+                };
+                let mut out = locks(x.colors.len(), y.colors.len(), &anchors);
+                confirm_order([x, y], ts, 8, 4, &mut out);
+                out.map.pairs
+            };
+            let expected: Vec<_> = (0..16)
+                .map(|i| {
+                    let j = if i < 4 { i } else { i + 2 };
+                    if reverse {
+                        (j, i, 0)
+                    } else {
+                        (i, j, 0)
+                    }
+                })
+                .collect();
+            assert_eq!(check(&edit, &t), expected);
+            let mut repeated = edit.clone();
+            repeated[12] = repeated[11];
+            assert_eq!(check(&repeated, &t).len(), 4);
+            let mut jump = t.clone();
+            jump[12] += 40;
+            assert_eq!(check(&edit, &jump).len(), 4);
+            let unrelated = [70; 18];
+            assert_eq!(check(&unrelated, &t).len(), 4);
+        }
+    }
+
+    #[test]
+    fn a_short_remnant_needs_two_locks_and_a_unique_side() {
+        let a = cards(&[0, 5, 10, 15, 20, 25, 30, 35, 40]);
+        let t: Vec<i64> = (0..11).map(|i| i * 40).collect();
+        let anchors = [
+            (0, 0),
+            (1, 1),
+            (2, 2),
+            (3, 3),
+            (5, 7),
+            (6, 8),
+            (7, 9),
+            (8, 10),
+        ];
+        for (extra, expected) in [
+            ([20, 60, 70], Some(4)),
+            ([60, 70, 20], Some(6)),
+            ([20, 60, 20], None),
+            ([60, 20, 70], None),
+        ] {
+            let mut ids = [0, 5, 10, 15, 0, 0, 0, 25, 30, 35, 40];
+            ids[4..7].copy_from_slice(&extra);
+            let mut out = locks(9, 11, &anchors);
+            confirm_order([&a, &cards(&ids)], [&t[..9], &t], 8, 4, &mut out);
+            assert_eq!(
+                out.map.pairs.iter().find(|p| p.0 == 4).map(|p| p.1),
+                expected
+            );
         }
     }
 
