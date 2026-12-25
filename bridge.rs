@@ -24,6 +24,7 @@ mod exposure;
 mod features;
 pub mod fingerprints;
 mod hash;
+mod level_runs;
 mod mean64;
 mod mixture;
 mod neighborhood;

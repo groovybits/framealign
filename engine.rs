@@ -398,6 +398,13 @@ pub(crate) fn compare_prepared(
             opts.radius,
             &mut result,
         );
+        if needs_index(
+            &result.map.pairs,
+            [clocks[0].len(), clocks[1].len()],
+            opts.search,
+        ) {
+            crate::level_runs::recover([left, right], clocks, &mut result.map, opts.distance);
+        }
         result.holds = crate::repeat_runs::scan([left, right], clocks, &mut result.map);
         if result.map.pairs.len() > count {
             return Ok((result, "recovered"));
@@ -897,6 +904,47 @@ mod file_tests {
                 .map(|&(i, j, d)| (j, i, d))
                 .eq(out.map.pairs));
         }
+    }
+
+    #[test]
+    fn levels_require_two_way_color_identity_and_keep_unadjusted_values() {
+        let a = color_cards((0..20).map(|i| (i + 30, i)));
+        let b = color_cards((0..20).map(|i| (i, i)));
+        let times: Vec<i64> = (0..20).map(|i| i * 40000).collect();
+        for (x, y) in [(&a, &b), (&b, &a)] {
+            let mut out = locks(20, 20, &[(10, 10)]);
+            out.map.left[3] = align::Reason::ChromaConflict;
+            crate::level_runs::recover([x, y], [&times, &times], &mut out.map, 20);
+            assert_eq!(out.map.pairs.len(), 19);
+            assert!(out.map.pairs.iter().all(|&(i, j, _)| i == j && i != 3));
+            assert_eq!(out.map.resolved_left.len(), 18);
+            assert_eq!(out.map.left[3], align::Reason::ChromaConflict);
+        }
+        assert_eq!(a.thumbnails[0].abs_diff(b.thumbnails[0]), 30);
+        assert_eq!(a.colors[2][0][0].abs_diff(b.colors[2][0][0]), 30);
+        let mut crossed = locks(20, 20, &[(3, 4)]);
+        crate::level_runs::recover([&a, &b], [&times, &times], &mut crossed.map, 20);
+        assert_eq!(crossed.map.pairs, [(3, 4, 0)]);
+    }
+
+    #[test]
+    fn levels_do_not_cover_a_cut_or_claim_a_repeated_color_tile() {
+        let a = color_cards((0..24).map(|i| (i + 25, i)));
+        let b = color_cards((0..24).map(|i| (i, i)).chain([(3, 10)]));
+        let times: Vec<i64> = (0..25).map(|i| i * 40000).collect();
+        let mut out = locks(24, 25, &[]);
+        crate::level_runs::recover([&a, &b], [&times[..24], &times], &mut out.map, 20);
+        assert_eq!(out.map.pairs.len(), 23);
+        assert!(out.map.pairs.iter().all(|&(i, j, _)| i == j && i != 10));
+
+        let cut = color_cards((0..24).map(|i| (if i == 7 { 70 } else { i }, i)));
+        let mut out = locks(24, 24, &[]);
+        let t = &times[..24];
+        crate::level_runs::recover([&a, &cut], [t, t], &mut out.map, 20);
+        assert!(out.map.pairs.is_empty());
+        let flat = color_cards((0..24).map(|i| (i, 0)));
+        crate::level_runs::recover([&a, &flat], [t, t], &mut out.map, 20);
+        assert!(out.map.pairs.is_empty());
     }
 
     #[test]

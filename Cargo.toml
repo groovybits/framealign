@@ -40,6 +40,7 @@ include = [
     "/features.rs",
     "/fingerprints.rs",
     "/hash.rs",
+    "/level_runs.rs",
     "/hls.rs",
     "/holds.rs",
     "/input.rs",

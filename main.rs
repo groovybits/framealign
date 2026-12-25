@@ -14,6 +14,7 @@ mod hash;
 mod hls;
 mod holds;
 mod input;
+mod level_runs;
 pub mod mean64;
 mod mixture;
 mod neighborhood;
