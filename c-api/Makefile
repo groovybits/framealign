@@ -26,7 +26,7 @@ endif
 .PHONY: all install uninstall check
 all: $(OUT)/built
 
-$(OUT)/built: $(SOURCES) Makefile
+$(OUT)/built: $(SOURCES) ../Cargo.toml Makefile
 	mkdir -p $(OUT)
 	$(RUSTC) --edition=2021 --crate-name framealign --crate-type=staticlib,cdylib \
 	    -O -C panic=unwind $(LINK_FLAGS) --out-dir $(OUT) --print native-static-libs \
@@ -54,4 +54,4 @@ uninstall:
 check: all
 	$(MAKE) install PREFIX="$(abspath $(OUT))/test" LIBDIR="$(abspath $(OUT))/test/lib" \
 	    INCLUDEDIR="$(abspath $(OUT))/test/include" DESTDIR=
-	PKG_CONFIG="$(PKG_CONFIG)" CC="$(CC)" RUSTC="$(RUSTC)" sh check.sh "$(abspath $(OUT))"
+	PKG_CONFIG="$(PKG_CONFIG)" CC="$(CC)" RUSTC="$(RUSTC)" sh check.sh "$(abspath $(OUT))" "$(VERSION)"

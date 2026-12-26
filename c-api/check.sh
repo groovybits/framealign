@@ -3,7 +3,7 @@
 set -eu
 out=$1
 export PKG_CONFIG_PATH="$out/test/lib/pkgconfig"
-"$PKG_CONFIG" --atleast-version=1.0.0 libframealign
+"$PKG_CONFIG" --exact-version="$2" libframealign
 ccflags="-Wall -Wextra -Werror -pedantic $("$PKG_CONFIG" --cflags libframealign)"
 # Check both dynamic loading and an explicitly selected archive. With both
 # installed, pkg-config --static alone can still resolve the shared object.
