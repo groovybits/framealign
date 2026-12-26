@@ -1,15 +1,15 @@
 # FrameAlign
 
-[Perceptual Studio manuals](https://ensomnia.net/lab/manuals/) · [Architecture, runbooks and documentation source](https://github.com/groovybits/videobench/tree/main/docs/studio)
+[Perception Studio](https://ensomnia.net/lab/) · [Install](https://ensomnia.net/lab/#install) · [Manuals](https://ensomnia.net/lab/manuals/) · [Support](https://ensomnia.net/lab/support/) · [Architecture and runbooks](https://github.com/groovybits/videobench/tree/main/docs/studio)
 
 FrameAlign finds the same pictures in two videos, even when an edit shifts their timestamps. The Rust command-line tool writes a JSON map of matching frames and gaps. Both recordings stay unchanged.
 
-[Try the live bench](https://ensomnia.net/lab/videobench/) without your own footage. Choose **Test Signals → Quick test card → Run reel** to step through 23 matched pairs and one missing picture in the browser.
+[Try VideoBench in your browser](https://ensomnia.net/lab/videobench/). Choose **Test Signals → Quick test card → Run reel** for 23 matched pairs and one gap. The browser samples pictures. The commands below work with decoded frames.
 
 [Install the CLI](#install-the-cli) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
 
 ```sh
-framealign program.mp4 airing.mp4 -o report.json
+framealign --gap-spans --cadence-report program.mp4 airing.mp4 -o report.json
 ```
 
 **Where does the show resume after a break?** In this 24 fps example, the picture at 4 seconds in the program returns at 6 seconds in the airing.
@@ -22,26 +22,33 @@ framealign program.mp4 airing.mp4 -o report.json
 
 ## Install the CLI
 
-With Rust 1.75 or newer, install [framealign 1.0.0](https://crates.io/crates/framealign/1.0.0). Put FFmpeg and FFprobe on `PATH`.
+On macOS, the [Ensomnia Homebrew tap](https://github.com/groovybits/homebrew-ensomnia) builds the CLI and installs its FFmpeg dependency.
+
+```sh
+brew tap groovybits/ensomnia
+brew install groovybits/ensomnia/framealign
+```
+
+Alternatively, use Rust 1.75 or newer with Cargo to install [FrameAlign 1.0.0](https://crates.io/crates/framealign/1.0.0). Install FFmpeg and FFprobe separately and put both on `PATH`.
 
 ```sh
 cargo install framealign --version '=1.0.0' --locked
 ```
 
-Use a new path for `-o` or omit it to print JSON. To inspect the map, download [FrameAlign.html](FrameAlign.html) from this repository, open it locally and choose **Open JSON**.
+Check `framealign --version`, `ffmpeg -version` and `ffprobe -version` in the same terminal. The CLI uses ordinary FFmpeg for matching. Add the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign#build) for native VMAF scoring.
+
+Put the reference first and the copy second. Choose a new filename for `-o` or omit it to print JSON. Download [FrameAlign.html](FrameAlign.html), open it locally and choose **Open JSON** to inspect the map. For a visual comparison in [VideoBench](https://ensomnia.net/lab/videobench/), load the same files into **A** and **B** in that order.
 
 ## Run the five-second demo
 
-From the repository root, build the source and run [motion.py](motion.py) with Python 3.10+ and FFmpeg with FFV1, libx264 and `testsrc2`. The script creates both videos and two reports in a new `demo` directory. The default build needs no external Rust crates.
+From the repository root, run [motion.py](motion.py) with Python 3.10+ and FFmpeg with FFV1, libx264 and `testsrc2`. The script creates two videos and two reports in a new `demo` directory. If the CLI is already installed, run `python3 motion.py "$(command -v framealign)" --generate demo`. To test a source build instead, run
 
 ```sh
 cargo build --locked --offline --release
 python3 motion.py target/release/framealign --generate demo
 ```
 
-In the viewer, load `demo/edits.json` to see all 119 matches, or `demo/hash-only.json` for the hash-only result.
-
-In the recorded run I got 119 correct pairs. Reference 28 paired with candidate 27. After the black insert, reference 78 paired with candidate 78 again. The two gaps were reference 27 and candidate 77. The edit list identifies the dropped frame and black insert. A gap alone cannot establish the cause.
+Look for `PASS` and 119 shared pictures. Load `demo/edits.json` in the viewer. Reference 28 pairs with candidate 27. After the black insert, reference 78 pairs with candidate 78 again. The two gaps are reference 27 and candidate 77. Compare `demo/hash-only.json` to see what thumbnail matching added.
 
 To use this build with your own videos, substitute your file names.
 
@@ -263,7 +270,7 @@ python3 review.py target/release/framealign
 
 The review script uses NumPy, FFV1 and libx264. On 24 generated comparisons, the two experimental checks together left 1,419 of 1,575 eligible pairs matched. False accepts fell from 120 on alpha.7 to 48 on alpha.8. All 48 were blends. The corner badge accounted for 153 of 156 misses. Both input orders agreed even when wrong. The tests reuse one scene family across treatments and compression levels. Inspect suspect sections before grading a video.
 
-See [Ensomnia Labs](https://ensomnia.net/lab/) for the interactive examples. [PHAlign](https://github.com/groovybits/ffmpeg-phalign) applies a frame map to quality measurements. [TapeDeck](https://ensomnia.net/hls-video-gallery/) lets you inspect renditions and their quality reports.
+See [Ensomnia Labs](https://ensomnia.net/lab/) for the interactive examples. [PHAlign](https://github.com/groovybits/ffmpeg-phalign) applies a frame map to quality measurements. [TapeDeck](https://github.com/groovybits/tapedeck) lets you inspect renditions and their quality reports.
 
 ## Local footage
 
@@ -346,9 +353,11 @@ By Christi Kennedy · [Perception Studio](https://github.com/groovybits/videoben
 
 ## Get involved
 
-Have a small edit that exposes a timing or matching problem? The [contributor guide](CONTRIBUTING.md) shows how to reproduce it with generated pictures and run the local checks.
+[Ask a setup question](https://github.com/groovybits/videobench/discussions/categories/q-a) or [report a FrameAlign bug](https://github.com/groovybits/framealign/issues/new/choose). Include your OS, tool versions, the command with sample filenames and the first unexpected zero-based pair or gap. Explain how you checked the expected match.
 
-[Report a problem](https://github.com/groovybits/framealign/issues/new/choose) · [Project wiki](https://github.com/groovybits/framealign/wiki) · [Perception Studio discussions](https://github.com/groovybits/videobench/discussions)
+Reports are public. Use [generated pictures](CONTRIBUTING.md) and remove personal paths, stream URLs and credentials. For a browser-only problem, use [VideoBench support](https://ensomnia.net/lab/support/).
+
+[Contributor guide](CONTRIBUTING.md) · [Project wiki](https://github.com/groovybits/framealign/wiki)
 
 ## License
 

@@ -1,5 +1,6 @@
 name: Report a FrameAlign bug
 description: Tell us what happened so we can reproduce it.
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -8,8 +9,9 @@ body:
   - type: input
     id: environment
     attributes:
-      label: FrameAlign version, OS and FFmpeg version
-      description: If you are unsure, tell us how you started the tool.
+      label: FrameAlign and FFmpeg versions, OS and CPU architecture
+      description: >-
+        Run `framealign --version` and copy the first line of `ffmpeg -version`. If you set `FRAMEALIGN_FFMPEG`, check that executable instead. For a library build, include the crate version.
     validations:
       required: true
   - type: textarea
