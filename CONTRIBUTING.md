@@ -1,5 +1,7 @@
 # Contributing to FrameAlign
 
+Maintaining a release? Follow the [branch, verification and handoff steps](RELEASING.md).
+
 A useful first change is a small edit with a known answer. For example, trim a generated clip and check which picture should match immediately after the cut.
 
 ## Run a local check
