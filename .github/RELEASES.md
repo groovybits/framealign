@@ -4,6 +4,14 @@
 
 Each entry below points to an existing source tag. A suite release can reuse the same component. Older entries also cover source tags without standalone packages.
 
+## suite-v1.1.0
+
+**Check distant partial replays before scoring**
+
+With `--guard-replays`, FrameAlign checks whether part of a moving scene appears again across a long edit. It can withhold those uncertain pairs. Replays shorter than six pictures can still pass. The optional C library provides a versioned header, static and shared libraries, and pkg-config metadata.
+
+[Suite release](https://github.com/groovybits/videobench/releases/tag/suite-v1.1.0) · [Source versions](https://github.com/groovybits/videobench/blob/suite-v1.1.0/suite.json) · [Tagged source](https://github.com/groovybits/framealign/tree/suite-v1.1.0)
+
 ## suite-v1.0.0
 
 **Keep the order of quiet pictures at clip boundaries**
