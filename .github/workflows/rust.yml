@@ -20,6 +20,8 @@ jobs:
           persist-credentials: false
       - name: Check formatting
         run: cargo fmt --check
+      - name: Test installed static and shared C libraries
+        run: make -C c-api check
       - name: Test tracking and file recovery
         run: 'cargo test --locked --offline --lib -- window::tests:: engine::file_tests:: bridge_tests::'
       - name: Test position reports and output limits

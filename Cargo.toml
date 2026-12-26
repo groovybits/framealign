@@ -13,6 +13,7 @@ keywords = ["video", "ffmpeg", "alignment", "phash", "broadcast"]
 categories = ["multimedia::audio", "multimedia::video", "command-line-utilities"]
 include = [
     "/Cargo.toml",
+    "/c-api/",
     "/build.rs",
     "/opencv_phash.rs",
     "/opencv_phash.cpp",

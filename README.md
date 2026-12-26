@@ -6,7 +6,7 @@ FrameAlign finds the same pictures in two videos, even when an edit shifts their
 
 [Try VideoBench in your browser](https://ensomnia.net/lab/videobench/). Choose **Test Signals → Quick test card → Run reel** for 23 matched pairs and one gap. The browser samples pictures. The commands below work with decoded frames.
 
-[Install the CLI](#install-the-cli) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
+[Install the CLI](#install-the-cli) · [Build the C library](c-api/README.md) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
 
 ```sh
 framealign --gap-spans --cadence-report program.mp4 airing.mp4 -o report.json
