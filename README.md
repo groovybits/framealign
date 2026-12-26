@@ -1,12 +1,24 @@
 # FrameAlign
 
-[Perception Studio](https://ensomnia.net/lab/) · [Install](https://ensomnia.net/lab/#install) · [Manuals](https://ensomnia.net/lab/manuals/) · [Support](https://ensomnia.net/lab/support/) · [Architecture and runbooks](https://github.com/groovybits/videobench/tree/main/docs/studio)
+[Perception Studio](https://ensomnia.net/lab/) · [Downloads](https://ensomnia.net/lab/#downloads) · [Devices](https://ensomnia.net/lab/#devices) · [Use cases](https://ensomnia.net/lab/features/#use-cases) · [Manuals](https://ensomnia.net/lab/manuals/) · [Support](https://ensomnia.net/lab/support/)
 
-FrameAlign finds the same pictures in two videos, even when an edit shifts their timestamps. The Rust command-line tool writes a JSON map of matching frames and gaps. Both recordings stay unchanged.
+FrameAlign finds the same pictures in two videos even when an edit shifts their timestamps. Use the Rust library in your own software, or run the command-line tool to write a JSON map of matching frames and gaps. Both recordings stay unchanged.
 
-[Try VideoBench in your browser](https://ensomnia.net/lab/videobench/). Choose **Test Signals → Quick test card → Run reel** for 23 matched pairs and one gap. The browser samples pictures. The commands below work with decoded frames.
+**See where a picture goes missing.** [Open VideoBench](https://ensomnia.net/lab/videobench/) and choose **Test Signals → Quick test card → Run reel**. You’ll see 23 matched pairs and one gap. On pair 10, **Scopes** shows A at 1.250 seconds and B at 1.125. Turn on **Gaps** and step back once to see the picture missing from B. The preview samples pictures. The CLI checks decoded frames.
 
 [Install the CLI](#install-the-cli) · [Build the C library](c-api/README.md) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
+
+<details>
+<summary>Run VideoBench on Windows, Android, Mac, iPhone or iPad</summary>
+
+- **Windows** · Open the [web player](https://ensomnia.net/lab/videobench/) in Chrome or Edge. Install it from the browser menu if offered, or bookmark it.
+- **Android** · Open the [web player](https://ensomnia.net/lab/videobench/) in Chrome. Choose **Add to Home screen** from the menu if available, or bookmark the page.
+- **Mac** · For the full Mac app on Intel or Apple silicon with macOS 14 or later, open the [signed and notarized VideoBench 1.1.0 DMG](https://ensomnia.net/lab/downloads/VideoBench-macOS-1.1.0-96d8903f.dmg) and drag **VideoBench** to **Applications**.
+- **iPhone and iPad** · Use the [web player](https://ensomnia.net/lab/videobench/). The native app requires a TestFlight invitation and iOS or iPadOS 18 or later.
+
+The U.S. App Store listing is pending. The planned listing covers iPhone, iPad and compatible Apple silicon Macs running macOS 15 or later. [Check App Store availability](https://ensomnia.net/lab/#apple-store) or [get setup help for your device](https://ensomnia.net/lab/support/#devices).
+
+</details>
 
 ```sh
 framealign --gap-spans --cadence-report program.mp4 airing.mp4 -o report.json
@@ -359,7 +371,7 @@ By Christi Kennedy · [Perception Studio](https://github.com/groovybits/videoben
 
 Reports are public. Use [generated pictures](CONTRIBUTING.md) and remove personal paths, stream URLs and credentials. For a browser-only problem, use [VideoBench support](https://ensomnia.net/lab/support/).
 
-[Contributor guide](CONTRIBUTING.md) · [Project wiki](https://github.com/groovybits/framealign/wiki)
+[Architecture and runbooks](https://github.com/groovybits/videobench/tree/main/docs/studio) · [Contributor guide](CONTRIBUTING.md) · [Project wiki](https://github.com/groovybits/framealign/wiki)
 
 ## License
 
