@@ -371,7 +371,7 @@ By Christi Kennedy · [Perception Studio](https://github.com/groovybits/videoben
 
 Reports are public. Use [generated pictures](CONTRIBUTING.md) and remove personal paths, stream URLs and credentials. For a browser-only problem, use [VideoBench support](https://ensomnia.net/lab/support/).
 
-[Architecture and runbooks](https://github.com/groovybits/videobench/tree/main/docs/studio) · [Contributor guide](CONTRIBUTING.md) · [Project wiki](https://github.com/groovybits/framealign/wiki)
+[Architecture and runbooks](https://github.com/groovybits/videobench/tree/main/docs/studio) · [Contributor guide](CONTRIBUTING.md) · [Release guide](RELEASING.md) · [Project wiki](https://github.com/groovybits/framealign/wiki)
 
 ## License
 
