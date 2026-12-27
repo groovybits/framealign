@@ -8,6 +8,10 @@ FrameAlign finds the same pictures in two videos even when an edit shifts their 
 
 [Install the CLI](#install-the-cli) · [Build the C library](c-api/README.md) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
 
+![VideoBench shows the test card split between the reference and copy. On pair 10, A reads 1.250 seconds and B reads 1.125 seconds.](docs/videobench-quick-card.png)
+
+*VideoBench 1.8.3 shows the reference on the left and the copy on the right. The copy reaches this picture 125 ms earlier.*
+
 <details>
 <summary>Run VideoBench on Windows, Android, Mac, iPhone or iPad</summary>
 
