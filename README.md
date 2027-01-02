@@ -4,7 +4,7 @@
 
 FrameAlign finds the same pictures in two videos even when an edit shifts their timestamps. Use the Rust library in your own software, or run the command-line tool to write a JSON map of matching frames and gaps. Both recordings stay unchanged.
 
-[Perception Studio 2.0.0](https://github.com/groovybits/videobench/releases/tag/suite-v2.0.0) uses **FrameAlign 1.1.0** for the command-line tool and Rust library. [Check the component versions](https://github.com/groovybits/videobench/blob/suite-v2.0.0/suite.json).
+[Perception Studio 2.1.0](https://github.com/groovybits/videobench/releases/tag/suite-v2.1.0) uses **FrameAlign 1.1.0** for the command-line tool and Rust library. [Check the component versions](https://github.com/groovybits/videobench/blob/suite-v2.1.0/suite.json).
 
 **See where a picture goes missing.** [Open VideoBench](https://ensomnia.net/lab/videobench/) and choose **Test Tapes → Quick test card → Run reel**. You’ll see 23 matched pairs and one gap. On pair 10, **Scopes** shows A at 1.250 seconds and B at 1.125. Turn on **Gaps** and step back once to see the picture missing from B. The preview samples pictures. The CLI checks decoded frames.
 
@@ -19,10 +19,10 @@ FrameAlign finds the same pictures in two videos even when an edit shifts their 
 
 - **Windows** · Open the [web player](https://ensomnia.net/lab/videobench/) in Chrome or Edge. Install it from the browser menu if offered, or bookmark it.
 - **Android** · Open the [web player](https://ensomnia.net/lab/videobench/) in Chrome. Choose **Add to Home screen** from the menu if available, or bookmark the page.
-- **Mac** · For the full Mac app on Intel or Apple silicon with macOS 14 or later, open the [signed and notarized VideoBench 2.0.0 disk image](https://ensomnia.net/lab/downloads/#mac-download) and drag **VideoBench** to **Applications**.
+- **Mac** · For the full Mac app on Intel or Apple silicon with macOS 14 or later, open the [signed and notarized VideoBench 2.1.0 disk image](https://ensomnia.net/lab/downloads/#mac-download) and drag **VideoBench** to **Applications**.
 - **iPhone and iPad** · Use the [web player](https://ensomnia.net/lab/videobench/). The native app requires iOS or iPadOS 18 or later.
 
-[TestFlight 2.0.0 (73)](https://ensomnia.net/lab/downloads/#apple-store) is available to internal testers on iPhone, iPad and Mac Catalyst.
+[TestFlight 2.1.0 (74)](https://ensomnia.net/lab/downloads/#apple-store) is available to internal testers on iPhone, iPad and Mac Catalyst.
 
 </details>
 
@@ -34,7 +34,7 @@ framealign --gap-spans --cadence-report program.mp4 airing.mp4 -o report.json
 
 ![Program frames 0–95 match the same frames in the airing. After a 48-frame insert, program frames 96–239 match airing frames 144–287.](frame-map.svg)
 
-[Generate the two recordings](https://github.com/groovybits/videobench/blob/suite-v2.0.0/EXPERIMENTS.md#find-a-break-in-a-program) or substitute your own files. In this run, FrameAlign found all **240 program frames** and left **48 airing frames** unpaired. The first two columns of `pairs` jump from `[95, 95]` to `[96, 144]`. A gap alone cannot tell you whether a picture was dropped.
+[Generate the two recordings](https://github.com/groovybits/videobench/blob/suite-v2.1.0/EXPERIMENTS.md#find-a-break-in-a-program) or substitute your own files. In this run, FrameAlign found all **240 program frames** and left **48 airing frames** unpaired. The first two columns of `pairs` jump from `[95, 95]` to `[96, 144]`. A gap alone cannot tell you whether a picture was dropped.
 
 Keep content matching on to [review uncertain pictures](#review-close-pictures-without-losing-the-gaps) without scoring them. Use [comparison by position](#compare-synchronized-inputs-by-position) only after independently verifying the frame order.
 
@@ -101,13 +101,13 @@ Use `--gap-spans` to group unmatched pictures and `--cadence-report` to see fiel
 | Track the same pictures in FFmpeg | Build both 1.1.0 tools together and use [`framealign=cli_defaults=1`](https://github.com/groovybits/ffmpeg-phalign/blob/suite-v1.1.0/README.md#standalone-tracking-profile) with identical decoded working pictures. |
 | Measure audio or A/V timing | Use `--audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to check how sync changed. Use clips of up to 12 seconds per side. |
 
-Leave file recovery off for live inputs. The [decoder](decode.rs) builds 32×32 thumbnails. Prepare deinterlacing separately and keep full-depth originals for quality comparisons. See [working pictures and format checks](https://github.com/groovybits/videobench/blob/suite-v2.0.0/PICTURE-QUALITY.md).
+Leave file recovery off for live inputs. The [decoder](decode.rs) builds 32×32 thumbnails. Prepare deinterlacing separately and keep full-depth originals for quality comparisons. See [working pictures and format checks](https://github.com/groovybits/videobench/blob/suite-v2.1.0/PICTURE-QUALITY.md).
 
-## Matched quality in Perception Studio 2.0.0
+## Matched quality in Perception Studio 2.1.0
 
 For standalone `framealign --vmaf`, use two tagged, progressive 1080p BT.709 SDR MP4s with 1–64 frames each. Run `framealign --vmaf -o quality.json reference.mp4 encode.mp4`. This mode needs the paired FFmpeg build with libvmaf, the 3H model, Python 3 and FFprobe. Check the [input limits and model setup](https://github.com/groovybits/framealign/blob/dafd1d954afe02e0ea36bc1f96efbc04d309e056/README.md#score-matched-pictures-with-vmaf) before running it.
 
-In VideoBench, choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v2.0.0/NATIVE-VMAF.md).
+In VideoBench, choose **VMAF → Open a saved report → Choose report…** and select `quality.json`. Check the matched counts and gaps before comparing scores. [Read the report](https://github.com/groovybits/videobench/blob/suite-v2.1.0/NATIVE-VMAF.md).
 
 <details>
 <summary>Compare the recordings visually in VideoBench</summary>
@@ -116,7 +116,7 @@ For a visual check, open VideoBench and drop one recording on each deck. The bro
 
 For a separate measurement on supported recordings, choose **VMAF → Run VMAF**. Check how many pictures contributed to the score, then select **Worst pair**. The browser preview and VMAF use different capture paths. Their pair counts can differ.
 
-[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v2.0.0/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
+[Run an encoding experiment](https://github.com/groovybits/videobench/blob/suite-v2.1.0/EXPERIMENTS.md) on Mac or from the command line. Choose a clip or a full master, compare H.264 or HEVC settings and repeat a saved run. Each encode can have its own size, frame rate and AAC bitrate.
 
 The AWS Media Blog describes a cloud approach in [Automatically compare two videos to find common content](https://aws.amazon.com/blogs/media/automatically-compare-two-videos-to-find-common-content/).
 
@@ -128,7 +128,7 @@ FFmpeg runs as a separate process. The CLI uses the `scale`, `settb`, `showinfo`
 
 Both captures start concurrently. Alignment begins after capture finishes. A trusted URL or a single `-` for standard input defaults to a ten-second sample unless `--duration` or `--frames` is supplied. `--timeout` sets a wall-clock deadline per decoder. Avoid credentials in command arguments. I tested local playlists, pipes and simulated decoder behavior. Remote transport, continuous monitoring and clock synchronization remain outside these results.
 
-The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v2.0.0/PICTURE-QUALITY.md) for quality scoring.
+The CLI retains up to 100,000 pictures per side as signatures. The global and temporal searches each enforce a 100-million-comparison budget. Interpolation, heavy reframing, native HDR and field-level matching remain unvalidated. This CLI does not automatically deinterlace or change frame rates. Thumbnail scaling and range handling happen during matching. See the [picture preparation guide](https://github.com/groovybits/videobench/blob/suite-v2.1.0/PICTURE-QUALITY.md) for quality scoring.
 
 ## Development
 
