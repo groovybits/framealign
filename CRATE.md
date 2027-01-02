@@ -251,7 +251,7 @@ For the separate index retry, a gap needs four unmatched pictures on each side, 
 Install FFmpeg and ffprobe on PATH for file decoding. The library operates on decoded data without an FFmpeg runtime dependency.
 
 ```sh
-cargo install framealign --version '=1.2.0' --locked
+cargo install --git https://github.com/groovybits/framealign.git --tag suite-v1.2.0 --locked framealign
 framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
   --relock --texture --blend-guard --context --guard-replays --guard-chroma \
   reference.mkv candidate.mp4 -o matches.json
@@ -272,7 +272,7 @@ Audio is optional. These commands use the first audio stream in local files and 
 
 ```toml
 [dependencies]
-framealign = "=1.2.0"
+framealign = { git = "https://github.com/groovybits/framealign.git", tag = "suite-v1.2.0" }
 ```
 
 Call `framealign::align_frames` with each input’s packed thumbnails and presentation timestamps in microseconds. Each thumbnail contains 32 × 32 bytes of full-range gray followed by separate 32 × 32 Cb and Cr planes. Provide one timestamp per thumbnail. The limit is 2,048 pictures per side. This is a bounded batch API. The optional enhanced settings correspond to the command above.

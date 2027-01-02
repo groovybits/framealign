@@ -6,8 +6,6 @@ FrameAlign finds the same pictures in two videos even when an edit shifts their 
 
 **FrameAlign 1.2.0** pairs with [FFmpeg PHAlign 1.2.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.2.0) for [standalone VMAF scoring](#score-matched-pictures-with-vmaf) up to 345 frames per input.
 
-[Perception Studio 2.1.0](https://github.com/groovybits/videobench/releases/tag/suite-v2.1.0) uses **FrameAlign 1.1.0** for the command-line tool and Rust library. [Check the component versions](https://github.com/groovybits/videobench/blob/suite-v2.1.0/suite.json).
-
 **See where a picture goes missing.** [Open VideoBench](https://ensomnia.net/lab/videobench/) and choose **Test Tapes → Quick test card → Run reel**. You’ll see 23 matched pairs and one gap. On pair 10, **Scopes** shows A at 1.250 seconds and B at 1.125. Turn on **Gaps** and step back once to see the picture missing from B. The preview samples pictures. The CLI checks decoded frames.
 
 [Install the CLI](#install-the-cli) · [Build the C library](c-api/README.md) · [Run the five-second demo](#run-the-five-second-demo) · [Read a report](#read-a-report) · [Credits & contributions](https://ensomnia.net/lab/credits/)
@@ -51,10 +49,10 @@ brew tap groovybits/ensomnia
 brew install groovybits/ensomnia/framealign
 ```
 
-Alternatively, use Rust 1.75 or newer with Cargo to install [FrameAlign 1.2.0](https://crates.io/crates/framealign/1.2.0). Install FFmpeg and FFprobe separately and put both on `PATH`.
+Alternatively, use Rust 1.75 or newer with Cargo to install [FrameAlign 1.2.0](https://github.com/groovybits/framealign/tree/suite-v1.2.0). Install FFmpeg and FFprobe separately and put both on `PATH`.
 
 ```sh
-cargo install framealign --version '=1.2.0' --locked
+cargo install --git https://github.com/groovybits/framealign.git --tag suite-v1.2.0 --locked framealign
 ```
 
 Check `framealign --version`, `ffmpeg -version` and `ffprobe -version` in the same terminal. The CLI uses ordinary FFmpeg for matching. Add the [paired FFmpeg build](https://github.com/groovybits/ffmpeg-phalign#build) for native VMAF scoring.
@@ -199,19 +197,19 @@ Both options are off by default. Standard builds and WebAssembly require no Open
 
 The [audio-enabled release](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/AUDIO.md) pairs the standalone CLI with the custom FFmpeg build. Picture alignment still works without audio. Use `framealign --audio-align` for sound, `--audio-fingerprints` for acoustic landmarks or `--av-align` to measure how the sync changed between two copies. Audio inputs are limited to 12 seconds per side. The [tests](https://github.com/groovybits/ffmpeg-phalign/blob/0981b6b36eb3594bfc217462cfe1cc549d4d50e1/test_audioalign.py) check both input orders and the aligned samples.
 
-For an isolated installation, use [framealign 1.2.0](https://crates.io/crates/framealign/1.2.0). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
+For an isolated installation, use [framealign 1.2.0](https://github.com/groovybits/framealign/tree/suite-v1.2.0). File decoding requires FFmpeg and ffprobe on PATH. For a Rust project, add the dependencies below to Cargo.toml.
 
 ```sh
-cargo install framealign --version '=1.2.0' --locked --root ./demo-tools
+cargo install --git https://github.com/groovybits/framealign.git --tag suite-v1.2.0 --locked --root ./demo-tools framealign
 ```
 
 ```toml
 [dependencies]
-framealign = "=1.2.0"
-ffmpeg-phalign = "=1.2.0"
+framealign = { git = "https://github.com/groovybits/framealign.git", tag = "suite-v1.2.0" }
+ffmpeg-phalign = { git = "https://github.com/groovybits/ffmpeg-phalign.git", tag = "suite-v1.2.0" }
 ```
 
-[ffmpeg-phalign 1.2.0](https://crates.io/crates/ffmpeg-phalign/1.2.0) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
+[ffmpeg-phalign 1.2.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.2.0) builds graphs for a patched FFmpeg with libvmaf. Cargo leaves your system FFmpeg unchanged. [Watch the demo and download both videos](https://github.com/groovybits/ffmpeg-phalign/releases/tag/v0.1.0-alpha.3) or [run the comparison](https://github.com/groovybits/ffmpeg-phalign/blob/d27498a12d40538e8653872e1af95dcb637e0ba8/VMAF-DEMO.md). The same 136 surviving delivery frames scored 44.80 by timestamp and 98.12 after matching. Eight source pictures were still missing.
 
 **AudioAlign and AVAlign source**
 
