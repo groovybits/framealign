@@ -64,7 +64,8 @@ Usage: framealign [OPTIONS] REFERENCE CANDIDATE
        framealign --av-align REFERENCE CANDIDATE
 
   --vmaf              Score matched frames via ffmpeg-phalign and libvmaf.
-                      Two trusted local SDR clips, 1-64 frames per side.
+                      Two local 1080p SDR MP4s, 1-345 frames per side at up to 30 fps.
+                      Regional recovery requires both clips to fit within 64 frames.
                       Requires Python 3, ffprobe and VMAF models. See --vmaf --help.
 
   Audio modes require two local files up to 12 seconds. Measure the first audio

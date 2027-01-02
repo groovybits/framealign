@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Validation for measured and positional VMAF paths. Uses no external tools."""
+import json
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -22,6 +24,41 @@ def scores():
 
 
 class VmafModeTests(unittest.TestCase):
+    def test_full_probe_checks_limits_and_last_frame(self):
+        def probe(n, last=None, declared=None):
+            stream = dict(avg_frame_rate='30/1')
+            if declared is not None:
+                stream['nb_frames'] = str(declared)
+            frames = [cli.FORMAT] * n
+            if last:
+                frames[-1] = dict(cli.FORMAT, **last)
+            info = json.dumps(dict(streams=[stream], frames=frames)).encode()
+            result = subprocess.CompletedProcess([], 0, info, b'')
+            with patch.object(cli.subprocess, 'run', return_value=result) as run:
+                count = cli.probe('ffprobe', 'input.mp4', 'reference', '.')
+                self.assertNotIn('-read_intervals', run.call_args.args[0])
+                return count
+
+        self.assertEqual(cli.LIMIT, 256 * 1024**2)
+        self.assertEqual(probe(129), 129)
+        self.assertEqual(probe(345, declared=345), 345)
+        for args in [(0,), (346,), (345, dict(color_transfer='unknown')), (345, None, 346)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                probe(*args)
+
+    def test_regional_recovery_is_bounded_on_both_sides(self):
+        route, short = cli.scoring_route((64, 64), 'on')
+        self.assertEqual(route, 'full-frame+regional')
+        self.assertIn('regional_recovery=1:', short)
+        for counts in [(64, 65), (65, 64), (345, 345)]:
+            with self.subTest(counts=counts):
+                route, long = cli.scoring_route(counts, 'on')
+                self.assertEqual(route, 'full-frame')
+                self.assertEqual(long, short.replace('regional_recovery=1:', ''))
+                self.assertEqual(cli.scoring_route(counts, 'off'), ('index', cli.INDEX_GRAPH))
+        with self.assertRaisesRegex(ValueError, 'Decoded counts'):
+            cli.mapping((345, 345), MEASURED, 'on')
+
     def test_default_requires_matching(self):
         result = scores()
         cli.validate(result, (1, 2), MEASURED, END)

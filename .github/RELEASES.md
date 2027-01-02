@@ -4,6 +4,14 @@
 
 Each entry below points to an existing source tag. A suite release can reuse the same component. Older entries also cover source tags without standalone packages.
 
+## suite-v1.2.0
+
+**FrameAlign 1.2.0 · Score longer 1080p clips with VMAF**
+
+Score up to 345 frames per clip with `framealign --vmaf` and [FFmpeg PHAlign 1.2.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.2.0). That covers 11.5 seconds at 30 fps. FrameAlign checks the decoded inputs through the final picture and records the scoring route in JSON. It enables regional recovery only when both clips fit within 64 frames. The matching algorithm and 256 MiB file limit are unchanged.
+
+[FrameAlign source](https://github.com/groovybits/framealign/tree/suite-v1.2.0) · [FrameAlign crate](https://crates.io/crates/framealign/1.2.0)
+
 ## suite-v1.1.0
 
 **Check distant partial replays before scoring**
