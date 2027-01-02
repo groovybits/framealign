@@ -16,7 +16,10 @@ import sys
 import tempfile
 
 LIMIT = 256 * 1024**2
-PROFILE = ('1-64 progressive frames per input, 1920x1080 YUV420P 8-bit limited-range '
+# Split the paired filter's 2048 MiB packed picture budget evenly between inputs.
+MAX_FRAMES = (2048 * 1024**2) // (2 * (1920 * 1080 * 3 // 2))
+REGIONAL_FRAMES = 64
+PROFILE = (f'1-{MAX_FRAMES} progressive frames per input, 1920x1080 YUV420P 8-bit limited-range '
            'BT.709 SDR, up to 30 fps, 256 MiB per file maximum')
 FORMAT = dict(width=1920, height=1080, pix_fmt='yuv420p', color_range='tv',
               color_space='bt709', color_transfer='bt709', color_primaries='bt709',
@@ -36,10 +39,11 @@ QUALITY = (
     'log_fmt=json:log_path=quality.json[q]'
 )
 
-GRAPH = (
-    '[0:v:0][1:v:0]framealign=file_recovery=1:regional_recovery=1:texture=1:'
+FULL_GRAPH = (
+    '[0:v:0][1:v:0]framealign=file_recovery=1:texture=1:'
     'blend_guard=1:context=1:guard_chroma=1:guard_replays=1[vr][vc];' + QUALITY
 )
+GRAPH = FULL_GRAPH.replace('file_recovery=1:', 'file_recovery=1:regional_recovery=1:')
 INDEX_GRAPH = '[0:v:0][1:v:0]framealign=alignment=off[vr][vc];' + QUALITY
 PREFIX = rb'^\[Parsed_framealign_0 @ [^]]+\] '
 
@@ -70,14 +74,16 @@ def copy_model(folder):
 
 
 def probe(ffprobe, path, side, folder):
+    # Read through EOF. A packet interval can hide later pictures, especially
+    # in fragmented MP4s without a declared frame count.
     cmd = [ffprobe, '-v', 'error', *INPUT, '-select_streams', 'v:0',
-           '-read_intervals', '%+#128', '-show_entries',
+           '-show_entries',
            'stream=avg_frame_rate,nb_frames:frame=' + ','.join(FORMAT), '-of', 'json', path]
     result = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=30)
     require(result.returncode == 0 and not result.stderr, f'{side} MP4 decode failed.')
     info = json.loads(result.stdout)
     frames = info.get('frames', [])
-    require(1 <= len(frames) <= 64, f'{side} requires {PROFILE}.')
+    require(1 <= len(frames) <= MAX_FRAMES, f'{side} requires {PROFILE}.')
     stream = info['streams'][0]
     rate = stream.get('avg_frame_rate', '0/0')
     require(rate != '0/0' and 0 < Fraction(rate) <= 30 and
@@ -85,6 +91,15 @@ def probe(ffprobe, path, side, folder):
             all(f.get(k) == v for f in frames for k, v in FORMAT.items()),
             f'{side} requires {PROFILE}.')
     return len(frames)
+
+
+def scoring_route(counts, alignment):
+    if alignment == 'off':
+        return 'index', INDEX_GRAPH
+    require(alignment == 'on', 'Invalid alignment mode.')
+    if max(counts) <= REGIONAL_FRAMES:
+        return 'full-frame+regional', GRAPH
+    return 'full-frame', FULL_GRAPH
 
 
 def mapping(counts, log, alignment):
@@ -200,10 +215,11 @@ def score(inputs, folder, alignment='on'):
         copy, digest = snapshot(source, side, folder)
         counts.append(probe(ffprobe, copy, side, folder))
         digests.append(digest)
+    route, graph = scoring_route(counts, alignment)
     cmd = [patched, '-hide_banner', '-nostdin', '-nostats', '-xerror', '-noauto_conversion_filters',
            '-filter_complex_threads', '1', '-progress', 'pipe:1',
            *INPUT, '-i', 'reference.mp4', *INPUT, '-i', 'candidate.mp4',
-           '-filter_complex', INDEX_GRAPH if alignment == 'off' else GRAPH,
+           '-filter_complex', graph,
            '-map', '[q]', '-fps_mode', 'passthrough', '-f', 'null', '-']
     result = subprocess.run(cmd, cwd=folder, capture_output=True, timeout=180)
     if alignment == 'on' and re.search(
@@ -218,13 +234,16 @@ def score(inputs, folder, alignment='on'):
             'Missing or oversized VMAF report.')
     data = json.loads(report.read_bytes())
     validate(data, tuple(counts), result.stderr, result.stdout, alignment)
+    data['scoring_route'] = route
     data['source_sha256'] = digests
     return json.dumps(data, allow_nan=False, separators=(',', ':')) + '\n'
 
 
 def main():
     parser = argparse.ArgumentParser(prog='framealign --vmaf', description=__doc__, allow_abbrev=False,
-                                     epilog=PROFILE + '. Set FRAMEALIGN_PATCHED, FRAMEALIGN_FFPROBE or '
+                                     epilog=PROFILE + '. Matching uses full frames and adds regional '
+                                     'recovery only when both clips have at most 64 frames. '
+                                     'Set FRAMEALIGN_PATCHED, FRAMEALIGN_FFPROBE or '
                                      'FRAMEALIGN_VMAF_MODEL to override the two executables or 3H model.')
     parser.add_argument('-o', '--output', type=Path, action='append', help='New JSON file, default stdout')
     parser.add_argument('--alignment', choices=['on', 'off'], action='append',

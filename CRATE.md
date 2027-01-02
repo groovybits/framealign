@@ -2,9 +2,9 @@
 
 Christi Kennedy · [Ensomnia Labs](https://ensomnia.net/lab/)
 
-**1.1.0 · Check distant partial replays before scoring**
+**1.2.0 · Score longer 1080p clips with VMAF**
 
-With `--guard-replays`, FrameAlign checks whether part of a moving scene appears again across a long edit. It can withhold those uncertain pairs. Replays shorter than six pictures can still pass. The optional C library provides a versioned header, static and shared libraries, and pkg-config metadata.
+Score up to 345 frames per clip with `framealign --vmaf` and [FFmpeg PHAlign 1.2.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.2.0). That covers 11.5 seconds at 30 fps. FrameAlign checks the decoded inputs through the final picture and records the scoring route in JSON. It enables regional recovery only when both clips fit within 64 frames. The matching algorithm and 256 MiB file limit are unchanged.
 
 Rust library and command-line tool for locating corresponding pictures across video edits. The matcher can withhold ambiguous pictures. A skipped picture alone cannot establish a deletion or a blend. Check coverage before comparing quality scores.
 
@@ -16,7 +16,7 @@ When a tracking prediction fails briefly, the tracker can wait up to two picture
 
 ## Tracking and regional recovery
 
-For short, equal-length recordings with different moving graphics, `--sadd --file-recovery --regional-recovery` can use independent picture detail above the graphics when the ordinary searches yield no matches. Repeats and ambiguous pictures can remain unpaired. To compare default tracking with FFmpeg, build [ffmpeg-phalign 1.1.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.1.0) against this core and use `framealign=cli_defaults=1` on identical 8-bit working pictures.
+For short, equal-length recordings with different moving graphics, `--sadd --file-recovery --regional-recovery` can use independent picture detail above the graphics when the ordinary searches yield no matches. Repeats and ambiguous pictures can remain unpaired. To compare default tracking with FFmpeg, build [ffmpeg-phalign 1.2.0](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.2.0) against this core and use `framealign=cli_defaults=1` on identical 8-bit working pictures.
 
 ## Compare trusted input positions
 
@@ -53,7 +53,7 @@ The separate [VideoBench experiments](https://github.com/groovybits/videobench/b
 
 Pair FrameAlign 0.3.0-beta.9 with ffmpeg-phalign 0.2.0-beta.9. This release adds an optional quality report and keeps Beta 8 picture matching unchanged.
 
-Use `framealign --vmaf -o quality.json reference.mp4 encode.mp4` for the matched native quality profile. This option requires separate local tools including Python 3, FFprobe and the paired FFmpeg build with libvmaf. Use `--vmaf --help` for input limits. It scores only accepted pairs. Check the reference and candidate counts against the pair list. The matching library and its ordinary CLI modes do not require Python.
+Use `framealign --vmaf -o quality.json reference.mp4 encode.mp4` for the matched native quality profile. This option requires separate local tools including Python 3, FFprobe and the paired FFmpeg build with libvmaf. Use two local progressive 1920×1080 MP4s tagged as limited-range 8-bit 4:2:0 BT.709 SDR, up to 30 fps. The paired filter budgets 2048 MiB for packed pictures, excluding overhead. Check `scoring_route` in the report. The two matching routes (`full-frame` and `full-frame+regional`) score only accepted pairs. The explicit `--alignment off` route (`index`) scores assumed positions. Check the reference and candidate counts against the pair list. The matching library and its ordinary CLI modes do not require Python.
 
 ## Beta 8
 
@@ -61,7 +61,7 @@ Optional pair limits, gap spans, timeline events and clock runs report what happ
 
 ## Regional recovery
 
-Use the same suite version for both tools. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.1.0) links the selected Rust implementation at build time. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/MULTI.md).
+Use the same suite version for both tools. This option is disabled by default. It is intended for short, completed files. The [FFmpeg adapter](https://github.com/groovybits/ffmpeg-phalign/tree/suite-v1.2.0) links the selected Rust implementation at build time. See the [generated comparisons and their limitations](https://github.com/groovybits/ffmpeg-phalign/blob/research/regional-checks/crate-test/MULTI.md).
 
 ### Same-clock picture changes
 
@@ -251,7 +251,7 @@ For the separate index retry, a gap needs four unmatched pictures on each side, 
 Install FFmpeg and ffprobe on PATH for file decoding. The library operates on decoded data without an FFmpeg runtime dependency.
 
 ```sh
-cargo install framealign --version '=1.1.0' --locked
+cargo install --git https://github.com/groovybits/framealign.git --tag suite-v1.2.0 --locked framealign
 framealign --phash mean64 --temporal --sadd --check-mixes --recover-overlays \
   --relock --texture --blend-guard --context --guard-replays --guard-chroma \
   reference.mkv candidate.mp4 -o matches.json
@@ -272,7 +272,7 @@ Audio is optional. These commands use the first audio stream in local files and 
 
 ```toml
 [dependencies]
-framealign = "=1.1.0"
+framealign = { git = "https://github.com/groovybits/framealign.git", tag = "suite-v1.2.0" }
 ```
 
 Call `framealign::align_frames` with each input’s packed thumbnails and presentation timestamps in microseconds. Each thumbnail contains 32 × 32 bytes of full-range gray followed by separate 32 × 32 Cb and Cr planes. Provide one timestamp per thumbnail. The limit is 2,048 pictures per side. This is a bounded batch API. The optional enhanced settings correspond to the command above.
