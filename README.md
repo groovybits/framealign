@@ -92,6 +92,32 @@ The CLI exits with 0 for at least one pair, 2 for none and 1 on error. Even a co
 
 Use `--gap-spans` to group unmatched pictures and `--cadence-report` to see field order and timing changes. `--max-pairs N` limits the exported pairs after matching. See the [pair report examples](https://github.com/groovybits/framealign/blob/dafd1d954afe02e0ea36bc1f96efbc04d309e056/README.md#export-a-limited-set-of-pairs).
 
+### Read matched pictures in bounded memory
+
+`matched_pairs.py` is an experimental Python reader for a `framealign/1` file-matcher JSON report. It stores the map and observed timestamps in a temporary SQLite database and decodes each input sequentially with FFmpeg. The caller supplies the output dimensions; pictures are returned as scaled RGB24 bytes. Keep the reader open while consuming the iterator:
+
+```python
+from matched_pairs import MatchedPairs, decoded_pairs
+
+with MatchedPairs("report.json") as mapping:
+    for (left, right, distance, left_us, right_us), reference, candidate in decoded_pairs(
+        mapping, "reference.mkv", "candidate.mkv", 320, 180
+    ):
+        pass  # Process this matched pair before advancing.
+```
+
+`mapping.gaps("left")` and `mapping.gaps("right")` yield reported indices and reasons. `mapping.meta` includes status and `available`, `emitted`, and `omitted` pair counts. An output-limited report only decodes its emitted matches; it does not fill in omitted pairs. Timestamps are `None` when unavailable. Supply the same inputs and video streams used to produce the map; the reader cannot verify their identity. This reader does not compute a quality score.
+
+### Experimental second-pass scoring
+
+`python3 bound_map.py report.json reference.mkv candidate.mkv --framealign target/debug/framealign` creates a map and its `report.json.identity.json` binding. `python3 full_length_vmaf.py report.json reference.mkv candidate.mkv scores.json` verifies the binding and decodes the mapped streams sequentially, stages emitted pairs as RGB on temporary disk, and scores them in one libvmaf session using the existing VMAF models and features. The JSON frame order follows the report’s pair order; `frameNum` is the score sequence index, not either source frame index. Keep the report to associate scores with source indices. An output-limited map produces only its emitted scores. The binding hashes the report and both local files in bounded memory before and after mapping and decoding. Keep files stable throughout both operations; this detects ordinary changes, not concurrent adversarial modifications. Old unbound reports cannot be scored.
+
+This prototype scales to 1920×1080 and converts RGB to YUV420P, so its results are not directly comparable to the existing native-format scoring route. Temporary disk use is about 12.4 MB per pair, plus the VMAF log; the final JSON is loaded into memory. It requires FFmpeg with libvmaf and the same model setup as `--vmaf`.
+
+The score report's `coverage` records the input frame counts, distinct scored frames on each side, unscored frames, matcher status, and the final emitted pair's zero-based indices. Unscored includes omitted pairs in an output-limited map; it does not assert that every unscored frame is an unmatched gap.
+
+Run `FRAMEALIGN_LONG_TEST=1 python3 -B -m unittest -v test_full_length_integration` for the generated 352-frame 1080p30 drop test. It requires a source-built FrameAlign CLI (`cargo build --locked --offline`, or set `FRAMEALIGN_BIN`), FFmpeg with FFV1 and libvmaf, the VMAF model, and several gigabytes of temporary disk space.
+
 ## Choose a comparison
 
 | Goal | What to run |
